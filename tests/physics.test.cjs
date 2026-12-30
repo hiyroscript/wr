@@ -14,10 +14,10 @@ const cars=[${/const garage=\[(.*?)\]/.exec(html)[1].replace(/create(\w+)/g,(nam
 for(const car of cars)car.hitbox=modules.hitbox.measure(car)
 return cars`)()
 const named=name=>garage.findIndex(c=>c.name===name)
-const coupe=named('red coupe'),halo=named('black hoop-wing car'),truck=named('flower monster truck'),turtle=named('turtle car'),raider=named('armoured muscle car'),cloud=named('cloud car'),gray=named('graphite sports car')
+const coupe=named('red coupe'),halo=named('black hoop-wing car'),truck=named('flower monster truck'),turtle=named('turtle car'),raider=named('armoured muscle car'),cloud=named('cloud car'),gray=named('graphite sports car'),box=named('cardboard box car')
 const game=Function('garage',
  'const modules={}\n'+physics+draw+'\nreturn {...modules.race,seat}')(garage)
-const {road,gap,step,seat,activateUltimate,onFire,onAutopilot,onOil,lie,spread,wetness,cooldownLeft,topSpeed,boosted,burn,refill,swell,settle,laps,lapLength,finish}=game
+const {road,gap,step,seat,activateUltimate,onFire,blooming,inBloom,bloomRadius,onAutopilot,onOil,lie,spread,wetness,cooldownLeft,topSpeed,boosted,burn,refill,swell,settle,laps,lapLength,finish}=game
 // Every driver has a car by the time the countdown starts.
 function newRace(){
  const r=game.newRace()
@@ -389,8 +389,8 @@ test('rivals never boost',()=>{
  assert.ok(r.rivals.every(c=>!c.boost&&c.surge===0&&c.fuel===1&&c.v<=topSpeed))
 })
 
-test('only the truck and the turtle car have no ultimate, and the others are ready 60 seconds after GO',()=>{
- assert.ok(halo>=0&&coupe>=0&&cloud>=0&&raider>=0&&gray>=0)
+test('the six cars with ultimates charge in 60 seconds after GO',()=>{
+ assert.ok(halo>=0&&coupe>=0&&cloud>=0&&raider>=0&&gray>=0&&truck>=0)
  const r=newRace(),p=r.player
  seat(p,halo)
  assert.ok(!activateUltimate(r))
@@ -400,7 +400,7 @@ test('only the truck and the turtle car have no ultimate, and the others are rea
  assert.ok(!activateUltimate(r))
  cruise(r,1/120,false)
  for(let i=0;i<garage.length;i++){
-  if([halo,coupe,cloud,raider,gray].includes(i))continue
+  if([halo,coupe,cloud,raider,gray,truck].includes(i))continue
   seat(p,i)
   assert.ok(!activateUltimate(r))
  }
@@ -446,6 +446,70 @@ function traffic(speed=40){
  })
  return r
 }
+
+test('the truck carries a circle for the whole speed bonus and keeps its own view clear',()=>{
+ const r=traffic(),p=r.player,[front,back,side]=r.rivals
+ seat(p,truck);seat(back,cloud)
+ Object.assign(front,{s:p.s+bloomRadius})
+ Object.assign(back,{s:p.s+lapLength-bloomRadius+.1})
+ Object.assign(side,{s:p.s+bloomRadius-1,x:6})
+ r.time=59
+ assert.ok(!blooming(r)&&!activateUltimate(r))
+ r.time=60
+ assert.equal(activateUltimate(r),'boost')
+ assert.equal(p.v,44)
+ assert.ok(!activateUltimate(r))
+ const covered=c=>inBloom(c,blooming(r))
+ assert.ok(!covered(p)&&covered(front)&&covered(back)&&!covered(side))
+ p.s+=2
+ assert.ok(covered(front)&&!covered(back)&&covered(side))
+ p.s-=2
+ assert.ok(covered(back)&&!covered(side))
+ r.time=75-1/120
+ assert.ok(covered(front))
+ step(r,0,1/120)
+ assert.ok(!blooming(r)&&!covered(front))
+ assert.ok(Math.abs(cooldownLeft(r)-60)<1e-9)
+})
+
+test('a CPU truck blinds the player even from behind, but a wreck or finish clears the view',()=>{
+ const {r,p,c}=rival(truck,{s:5,phase:5})
+ seat(p,turtle)
+ step(r,0,1/120)
+ assert.ok(!blooming(r))
+ c.s=p.s-8
+ step(r,0,1/120)
+ const covered=()=>inBloom(p,blooming(r))
+ assert.ok(covered())
+ for(const car of [c,p]){
+  car.respawnAt=r.time+2
+  assert.ok(!covered())
+  car.respawnAt=0
+  assert.ok(covered())
+  car.finishTime=r.time
+  assert.ok(!covered())
+  car.finishTime=null
+ }
+ r.done=true
+ assert.ok(!covered())
+})
+
+test('flowers hide distant traffic from CPU drivers only while they are inside the circle',()=>{
+ const {r,p,c}=rival(coupe,{s:10,phase:Math.PI})
+ p.x=4
+ // The burning coupe sees the truck ahead and turns right to chase it.
+ activateUltimate(r,c)
+ step(r,0,1/120)
+ assert.ok(c.command>0)
+ activateUltimate(r)
+ c.think=0
+ step(r,0,1/120)
+ assert.ok(inBloom(c,blooming(r))&&c.command<0)
+ // As soon as the truck pulls clear the coupe can see it again.
+ p.s+=8;c.think=0
+ step(r,0,1/120)
+ assert.ok(!inBloom(c,blooming(r))&&c.command>0)
+})
 
 test('ignition catches every touching rival, including lapped traffic, without hitting a near miss',()=>{
  const r=traffic(),[front,side,miss]=r.rivals
@@ -692,7 +756,7 @@ test('a ghost slips past a burning rival, but its driver can blow up the player 
 test('CPU drivers hold an ultimate until 60 seconds, then wait for a good moment',()=>{
  const used=c=>c.ultimateEnd>0
  // Nobody around: each waits as long as its own patience lasts.
- for(const model of [coupe,halo,cloud,raider,gray]){
+ for(const model of [coupe,halo,cloud,raider,gray,truck]){
   const {r,p,c}=rival(model,{phase:4})
   r.time=58;p.s=c.s-300;p.v=0
   drive(r,2+6-.05,0,120,true)
@@ -725,7 +789,7 @@ test('CPU drivers hold an ultimate until 60 seconds, then wait for a good moment
  step(wait.r,0,1/120)
  assert.ok(!used(wait.c))
  // The two cars without one never do.
- for(const model of [truck,turtle]){
+ for(const model of [turtle,box]){
   const {r,c}=rival(model,{phase:0})
   drive(r,2)
   assert.ok(!used(c)&&!c.ghost&&c.v<=topSpeed)
@@ -1415,6 +1479,6 @@ test('four-car races with every ultimate record three laps and finish with steer
   assert.equal(r.clock,r.player.finishTime-r.splits[0])
   assert.ok(r.cars.every(c=>!c.ghost))
  }
- assert.deepEqual(seen,new Set([coupe,halo,cloud,raider,gray]))
+ assert.deepEqual(seen,new Set([coupe,halo,cloud,raider,gray,truck]))
  assert.ok(wrecks>0&&caught>0)
 })

@@ -87,8 +87,8 @@ button:active{transform:scale(.95)}
 #ultimate span,#ultimate b{position:absolute;filter:var(--hudShadow)}
 #ultimate span{top:17%;font:700 calc(var(--pedal)*.37)/1 Condensed,sans-serif}
 #ultimate b{bottom:14%;font:700 calc(var(--pedal)*.15)/1 Race,sans-serif;letter-spacing:.06em;color:var(--cyan);transform:skew(-9deg)}
-/* One letter longer than the other labels, so keep it off the ring. */
-#ultimate.ghost b{bottom:17%;font-size:calc(var(--pedal)*.128);letter-spacing:.03em}
+/* Keep five-letter labels off the ring. */
+#ultimate.long b{bottom:17%;font-size:calc(var(--pedal)*.128);letter-spacing:.03em}
 #tank{display:flex;align-items:center;gap:.6em;transform:skewX(-22deg);margin-top:clamp(5px,.9vmin,10px);font-size:clamp(10px,1.45vmin,17px);letter-spacing:.05em}
 #tank span{transform:skewX(11deg)}
 #gauge{flex:1;height:clamp(8px,1.35vmin,15px);background:#cfc3ec4d;overflow:hidden}
@@ -368,7 +368,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 </style>
 </head>
 <body>
-<main id="game" aria-label="City Grand Prix. Three laps. Four racers. A box draws your car at random before the countdown, and no two racers share a car. You drive the car nearest the camera. Your opponents are marked CPU 1, CPU 2 and CPU 3. Hold the left or right half of the screen, the arrow keys, or A and D to steer. Press either brake pedal, the down arrow or S to brake, and brake in a turn to powerslide. Hold the flame button, the up arrow or W to boost. Emptying the boost bar locks it until it refills. The red coupe, black hoop-wing car, cloud car, violet muscle car and gray sports car charge their ultimates in 60 seconds. Tap ULT or press E for 10% extra speed for 15 seconds. The red coupe catches fire immediately. The cloud car turns half transparent, and no car can hit it or be hit by it. Cars explode if they touch the burning coupe, or if the cloud car is inside them when it turns solid again. They respawn two seconds later. In the black car, tap again while active to teleport forward once. The violet car drives itself until its ultimate ends. It avoids every car and barrier and boosts whenever it can, for 15% extra speed, but ignores your controls. The gray car leaks a puddle of oil behind it right away, with 10 seconds left and with 5 seconds left. Whoever drives on one drags it along, and left and right are swapped for them for 5 seconds. CPU cars use their ultimates too, and can blow you up. Only acceleration is automatic. Steer through every bend and away from barriers.">
+<main id="game" aria-label="City Grand Prix. Three laps. Four racers. A box draws your car at random before the countdown, and no two racers share a car. You drive the car nearest the camera. Your opponents are marked CPU 1, CPU 2 and CPU 3. Hold the left or right half of the screen, the arrow keys, or A and D to steer. Press either brake pedal, the down arrow or S to brake, and brake in a turn to powerslide. Hold the flame button, the up arrow or W to boost. Emptying the boost bar locks it until it refills. The red coupe, black hoop-wing car, cloud car, flower monster truck, violet muscle car and gray sports car charge their ultimates in 60 seconds. Tap ULT or press E for 10% extra speed for 15 seconds. The red coupe catches fire immediately. The cloud car turns half transparent, and no car can hit it or be hit by it. Cars explode if they touch the burning coupe, or if the cloud car is inside them when it turns solid again. They respawn two seconds later. In the black car, tap again while active to teleport forward once. The flower monster truck carries a large pink circle. Pink flowers block the view of other drivers while they are inside. The violet car drives itself until its ultimate ends. It avoids every car and barrier and boosts whenever it can, for 15% extra speed, but ignores your controls. The gray car leaks a puddle of oil behind it right away, with 10 seconds left and with 5 seconds left. Whoever drives on one drags it along, and left and right are swapped for them for 5 seconds. CPU cars use their ultimates too, and can blow you up. Only acceleration is automatic. Steer through every bend and away from barriers.">
   <canvas id="world" aria-hidden="true"></canvas>
   <div class="vignette"></div>
   <div id="position" class="display">
@@ -2112,10 +2112,48 @@ function createBloom(){
   const [x,y,z]=place([side*117,hub,s])
   wheels.push({x,y,z,front:s===axles[0],mesh:wheel(side,s,true),low:wheel(side,s,false),line:tyre(side,s)})
  }
- return {name:'flower monster truck',shell:shell.finish(),nose:nose.finish(),tail:rump.finish(),hood:hood.finish(),belly:belly.finish(),wheels,paints,ink:[.0135,.012],height:2.32,half:[1.25,2.2],streaks:['#ff3f92','#ffe0ee']}
+ return {name:'flower monster truck',shell:shell.finish(),nose:nose.finish(),tail:rump.finish(),hood:hood.finish(),belly:belly.finish(),wheels,paints,ink:[.0135,.012],height:2.32,half:[1.25,2.2],ultimate:'bloom',streaks:['#ff3f92','#ffe0ee']}
 }
 
-return {createBloom,Flora,run,weave,pin,along,clamp,both,left,right,once}
+// Two flowers for the windscreen, taken from the wheel hubs and the spare.
+// Paint each once, with the same ink, creases and gold stamens as the truck.
+function flower(count){
+ const canvas=document.createElement('canvas')
+ canvas.width=canvas.height=512
+ const g=canvas.getContext('2d'),colour=paints.map(([r,g,b])=>'rgb('+[r,g,b]+')')
+ g.translate(256,256);g.scale(2.5,2.5)
+ function shape(path,paint,line=0){
+  const p=new Path2D(path)
+  g.fillStyle=colour[paint];g.fill(p)
+  if(line){g.strokeStyle=colour[ink];g.lineWidth=line;g.stroke(p)}
+ }
+ function dot(x,y,r,paint){
+  g.fillStyle=colour[paint];g.beginPath();g.arc(x,y,r,0,tau);g.fill()
+ }
+ const hub=count===5
+ for(let i=0;i<count;i++){
+  g.save()
+  g.rotate(i*tau/count)
+  g.scale(hub?1.08:.89,!hub&&i===3?1:.89+.05*cos(i*4))
+  shape('M0 1C-22 -12 -44 -62 -23 -88Q-3 -108 18 -92C46 -72 26 -18 0 1Z',blush,4)
+  shape('M0 0C-29 -32 -30 -76 -11 -87C18 -97 35 -64 9 -17Z',hub?pink:rose)
+  shape('M0 0Q-22 -21 -23 -55L-8 -35L-2 -49L8 -32L22 -53Q18 -20 0 0',deep)
+  shape('M-5 -11Q-9 -39 1 -71L0 -37L6 -16Z',wine)
+  shape('M-9 -30Q-21 -49 -16 -69Q-15 -48 -9 -30M9 -30Q20 -51 16 -65Q15 -48 9 -30',deep)
+  shape('M-22 -76Q-17 -91 -1 -91Q-13 -85 -22 -76',shine)
+  g.restore()
+ }
+ for(const a of [-1.1,0,1.1]){
+  g.save();g.rotate(a)
+  shape('M-4 -10L-3 -37H3L4 -10Z',amber,2)
+  dot(0,-37,9,ink);dot(0,-37,6.5,gold);dot(-2,-39,2,shine)
+  g.restore()
+ }
+ dot(0,0,21,ink);dot(0,0,18,amber);dot(-1,-3,15,gold);dot(-6,-9,5,shine)
+ return canvas
+}
+
+return {createBloom,flower,Flora,run,weave,pin,along,clamp,both,left,right,once}
 })();
 modules.turtle=(()=>{
 const {seq,spline,diff,cross,unit,lerp,blend,abs,min,max,sin,cos,sqrt,tau,PI}=modules.mesh
@@ -4589,6 +4627,18 @@ function cooldownLeft(r,c=r.player){
 function onFire(r,c=r.player){
  return c.ultimate==='fire'&&!r.done&&c.ultimateEnd>0&&c.ultimateEnd-r.time>1e-9
 }
+// The truck carries a circle on the road. Use the same ground coordinates as
+// the wheels, so the boundary holds on bends and across the start line.
+const bloomRadius=12
+function blooming(r){
+ if(!r.done)return r.cars.find(c=>c.ultimate==='bloom'&&c.ultimateEnd>0&&c.ultimateEnd-r.time>1e-9&&!c.respawnAt&&c.finishTime===null)
+}
+function inBloom(c,truck){
+ if(!truck||c===truck||c.respawnAt||c.finishTime!==null)return false
+ const a=road(c.s),b=road(truck.s)
+ const dx=a.x+a.cos*c.x-(b.x+b.cos*truck.x),dz=a.z-a.sin*c.x-(b.z-b.sin*truck.x)
+ return dx*dx+dz*dz<=bloomRadius*bloomRadius
+}
 // The violet car drives itself for as long as its ultimate lasts.
 function onAutopilot(c){
  return c.ultimate==='autopilot'&&c.ultimateEnd>0
@@ -4800,10 +4850,13 @@ function tempted(r,c){
   const left=c.ultimateEnd-r.time
   return c.canTeleport&&left<ultimateDuration-1&&(danger||near(5,27)||left<3)
  }
+ if(danger||r.time-c.ultimateAt>c.phase*1.5)return true
+ // The truck can catch a driver on either side, even one behind it.
+ if(c.ultimate==='bloom')return r.cars.some(q=>inBloom(q,c))
  // The coupe wants prey ahead, the ghost traffic to drive through, and the gray
  // car somebody behind who could reach the oil in time.
  const [from,to]={fire:[4,35],ghost:[-6,14],teleport:[5,40],autopilot:[5,40],oil:[-60,-5]}[c.ultimate]
- return danger||near(from,to)||r.time-c.ultimateAt>c.phase*1.5
+ return near(from,to)
 }
 
 // Cars pass straight through a ghost, a wreck or a car that has finished. This
@@ -4849,10 +4902,11 @@ function pilot(r,c,dt){
  // A ghost drives straight through them, and a burning car heads for the next
  // one in reach.
  let left=-5.35,right=5.35,close=0,reach=35,prey
- const hunting=onFire(r,c)
+ const hunting=onFire(r,c),obscured=inBloom(c,blooming(r))
  for(const q of r.cars){
   if(q===c||q.respawnAt||c.ghost)continue
   const ahead=gap(q,c)
+  if(obscured&&Math.abs(ahead)>6)continue
   if(hunting){
    if(solid(q)&&ahead>0&&ahead<reach){prey=q;reach=ahead}
    continue
@@ -4871,7 +4925,8 @@ function pilot(r,c,dt){
  // Only CPU drivers read the road ahead. Aim for a point in their lane,
  // accounting for the rotation already under way, with part lock for a
  // small correction.
- const look=Math.max(8,c.v*.65)
+ // Flowers leave only a glimpse of the road immediately ahead.
+ const look=Math.max(8,c.v*(obscured?.25:.65))
  const target=road(c.s+look)
  const dx=target.x+target.cos*lane-(t.x+t.cos*c.x)
  const dz=target.z-target.sin*lane-(t.z-t.sin*c.x)
@@ -5252,7 +5307,7 @@ function progress(r,previous,dt){
  if(p.recorded){r.won=r.place===1;r.done=true;r.time=p.finishTime;for(const c of cars)c.ghost=false}
 }
 
-return {road,clamp,lapLength,gap,finish,newRace,step,activateUltimate,onFire,onAutopilot,steered,lie,spread,wetness,onOil,ultimateDuration,cooldown,cooldownLeft,topSpeed,boosted,burn,refill,swell,settle,laps}
+return {road,clamp,lapLength,gap,finish,newRace,step,activateUltimate,onFire,blooming,inBloom,bloomRadius,onAutopilot,steered,lie,spread,wetness,onOil,ultimateDuration,cooldown,cooldownLeft,topSpeed,boosted,burn,refill,swell,settle,laps}
 })();
 modules.motor=(()=>{
 const {road,clamp}=modules.race
@@ -6762,14 +6817,14 @@ function raster(world,models){
 return {raster,opacity}
 })();
 modules.renderer=(()=>{
-const {clamp,road,lapLength,gap,onFire,lie,spread,wetness,ultimateDuration,swell,settle}=modules.race
+const {clamp,road,lapLength,gap,onFire,blooming,inBloom,bloomRadius,lie,spread,wetness,ultimateDuration,swell,settle}=modules.race
 const {makeCity,tunnelStart,tunnelEnd}=modules.city
 const {raster,opacity}=modules.raster
 const {poly,makeSky,random}=modules.scenery
 const {createCars}=modules.motor
 const {createCoupe}=modules.coupe
 const {createHalo}=modules.halo
-const {createBloom}=modules.bloom
+const {createBloom,flower}=modules.bloom
 const {createTurtle}=modules.turtle
 const {createCloud}=modules.cloud
 const {createRaider}=modules.raider
@@ -6977,6 +7032,64 @@ function fire(g,cam,p,time,strength){
  g.restore()
 }
 
+// Project the circle onto the road before either renderer draws the cars.
+// Clip it at the rails and sample the hill under each point on the rim.
+function flowerRing(g,cam,c,time){
+ const t=road(c.s),x=t.x+t.cos*c.x,z=t.z-t.sin*c.x
+ g.save()
+ g.beginPath()
+ const limit=bloomRadius+3
+ for(const side of [-1,1])for(let i=-limit;i<=limit;i++){
+  const [u,v]=cam.locate(c.s+i*side,8.22*side)
+  g.lineTo(u,v)
+ }
+ g.closePath();g.clip()
+ function circle(radius){
+  const p=new Path2D()
+  for(let i=0;i<120;i++){
+   const angle=i*Math.PI/60,along=radius*cos(angle),across=radius*sin(angle)
+   const [u,v]=cam.project(x+t.cos*across+t.sin*along,road(c.s+along).h,z-t.sin*across+t.cos*along)
+   p.lineTo(u,v)
+  }
+  p.closePath()
+  return p
+ }
+ const rim=circle(bloomRadius),scale=cam.f/Math.max(8,cam.locate(c.s,c.x)[3])
+ g.fillStyle='#ff168456';g.fill(rim)
+ g.strokeStyle='#ff2789';g.lineWidth=Math.max(3,scale*.125);g.stroke(rim)
+ g.strokeStyle='#ffd3ec';g.lineWidth=Math.max(1,scale*.035);g.stroke(rim)
+ // The chase camera is often inside the circle. A ripple starts under the
+ // wheels and runs out to the edge, so the driver can see where it begins.
+ const wave=reduced.matches?.35:time%1.6/1.6
+ g.strokeStyle='#ff81c5';g.lineWidth=scale*.08;g.stroke(circle(3))
+ g.globalAlpha=1-wave;g.strokeStyle='#ffcae7';g.lineWidth=scale*.055
+ g.stroke(circle(3+(bloomRadius-3)*wave))
+ g.restore()
+}
+
+const flowers=[]
+function blossom(count){
+ return flowers[count]??=flower(count)
+}
+function windscreen(g,w,h,time){
+ const rng=random(753),step=Math.min(w,h)*.32,t=reduced.matches?0:time
+ g.save()
+ g.fillStyle='#b5005355';g.fillRect(0,0,w,h)
+ // Stagger the rows, then break them up with different sizes and angles.
+ // The seed keeps the same flowers on the glass from one frame to the next.
+ for(let j=0;j<h/step+1;j++)for(let i=0;i<w/step+1;i++){
+  const angle=rng()*Math.PI*2,phase=t+angle
+  const x=(i-.5*(j%2)+.28*rng()+.04*sin(phase))*step
+  const y=(j+.28*rng()+.04*cos(phase))*step
+  const size=step*(1.38+.53*rng())
+  g.save()
+  g.translate(x,y);g.rotate(angle+.13*sin(phase))
+  g.drawImage(blossom(rng()<.5?5:6),-size/2,-size/2,size,size)
+  g.restore()
+ }
+ g.restore()
+}
+
 // Oil for the software renderer, which paints it flat on the finished road before
 // any car. The WebGL road shader draws the same outlines with more shine.
 function puddle(g,cam,p){
@@ -7082,6 +7195,12 @@ function makeRenderer(canvas){
   const player=inspect?{...p,heading:p.heading+inspect,steer:0,roll:0,pitch:0}:p
   const layers=rivals.map(q=>({at:q.delta,car:q.car,q}))
   if(!p.respawnAt)layers.push({at:0,car:player})
+  const truck=cam.inspect?null:blooming(r)
+  if(truck){
+   const delta=gap(truck,p),age=r.time+ultimateDuration-truck.ultimateEnd
+   if(delta>-bloomRadius&&delta<85&&visibleRoof(cam,p,truck,delta))
+    layers.push({at:Infinity,effect:()=>flowerRing(g,cam,truck,age)})
+  }
   if(!cam.inspect){
    for(const {car,delta} of rivals)if(onFire(r,car)&&visibleRoof(cam,p,car,delta)){
     // It fades as it passes the camera.
@@ -7192,10 +7311,21 @@ function makeRenderer(canvas){
   }
   if(zoom&&!reduced.matches)speedLines(g,cam,r.time,zoom,garage[p.model].streaks)
   g.restore()
-  // Where to pin each rival's name, or null while it is out of sight.
+  // Flowers cover the whole view, including speed lines and rival names.
   const tags=r.rivals.map(()=>null)
-  for(const {car,i,delta,tag} of rivals)
-   if(tag&&tag[3]<=92&&tag[3]>=4.8&&tag[0]>=12*dpr&&tag[0]<=w-12*dpr&&tag[1]<=h*.84&&visibleRoof(cam,p,car,delta))tags[i]=[tag[0]/dpr,tag[1]/dpr-4,tag[3]]
+  if(inBloom(p,truck)){
+   windscreen(g,w,h,r.time)
+   return tags
+  }
+  // Mark each affected rival just below its name.
+  for(const {car,i,delta,tag} of rivals){
+   if(!tag||tag[3]>92||tag[3]<4.8||tag[0]<12*dpr||tag[0]>w-12*dpr||tag[1]>h*.84||!visibleRoof(cam,p,car,delta))continue
+   tags[i]=[tag[0]/dpr,tag[1]/dpr-4,tag[3]]
+   if(inBloom(car,truck)){
+    const size=clamp(tag[2],24*dpr,48*dpr)
+    g.drawImage(blossom(5),tag[0]-size/2,tag[1],size,size)
+   }
+  }
   return tags
  }
  // Paint one car for the draw box, all to one scale.
@@ -7439,17 +7569,18 @@ function showHUD(){
  if(!ultimate.hidden){
   const left=active?p.ultimateEnd-race.time:cooldownLeft(race)
   ultimate.disabled=!!p.respawnAt||(active?!p.canTeleport:left>0)
-  const fire=p.ultimate==='fire',ghost=p.ultimate==='ghost',oil=p.ultimate==='oil'
+  const fire=p.ultimate==='fire',ghost=p.ultimate==='ghost',oil=p.ultimate==='oil',bloom=p.ultimate==='bloom'
   ultimate.classList.toggle('active',active)
-  ultimate.classList.toggle('ghost',active&&ghost)
+  ultimate.classList.toggle('long',active&&(ghost||bloom))
   const label=fire?(active?'Fire active':'Ignite the car and gain 10% speed for 15 seconds. Rivals explode on contact.')
    :ghost?(active?'Ghost active':'Turn into a ghost and gain 10% speed for 15 seconds. Other cars pass straight through, but any you are inside at the end explode.')
    :p.ultimate==='autopilot'?(active?'Autopilot active':'Hand the car to a perfect autopilot for 15 seconds. It gains 10% speed, or 15% while it boosts, and avoids every car and barrier.')
+   :bloom?(active?'Bloom active':'Gain 10% speed for 15 seconds. Pink flowers block the view of rivals inside the circle around you.')
    :oil?(active?'Leaking oil':'Gain 10% speed for 15 seconds and leak a puddle of oil behind you, then another every 5 seconds. Rivals that drive on one steer the wrong way round for 5 seconds.')
    :p.canTeleport?'Teleport forward':active?'Ultimate active':'Ultimate ability. Gain 10% speed for 15 seconds'
   ultimate.setAttribute('aria-label',label)
   ultimate.title=label+(ultimate.disabled?'':' (E)')
-  setText(el('ultLabel'),p.canTeleport?'WARP':active&&fire?'FIRE':active&&ghost?'GHOST':active&&oil?'OIL':auto?'AUTO':'ULT')
+  setText(el('ultLabel'),p.canTeleport?'WARP':active&&fire?'FIRE':active&&ghost?'GHOST':active&&bloom?'BLOOM':active&&oil?'OIL':auto?'AUTO':'ULT')
   setText(el('cooldown'),left?String(Math.ceil(left-1e-9)):'')
   el('charge').style.strokeDashoffset=(active?1-left/ultimateDuration:left/cooldown).toFixed(4)
  }
