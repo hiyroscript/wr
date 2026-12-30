@@ -7,13 +7,23 @@ const {join}=require('node:path')
 const html=readFileSync(join(__dirname,'../index.html'),'utf8')
 const physics=html.slice(html.indexOf('modules.race='),html.indexOf('modules.motor='))
 const draw=html.slice(html.indexOf('function seat('),html.indexOf('function grid('))
-// Read model metadata without building the meshes.
-const garage=Array.from(html.matchAll(/return \{name:'([^']+)',.*half:(\[[\d.,]+\])(?:,ultimate:'(\w+)')?/g),
- m=>({name:m[1],half:JSON.parse(m[2]),ultimate:m[3]}))
-const halo=garage.findIndex(c=>c.name==='black hoop-wing car')
-const coupe=garage.findIndex(c=>c.name==='red coupe')
-const {newRace,road,step,seat,activateUltimate,onFire,cooldownLeft,topSpeed,boosted,burn,refill,laps,lapLength,finish}=Function('garage',
+// Build the real cars, so every hitbox is measured from the mesh on screen.
+const garage=Function(`const modules={}
+${html.slice(html.indexOf('modules.mesh='),html.indexOf('modules.race='))}
+const cars=[${/const garage=\[(.*?)\]/.exec(html)[1].replace(/create(\w+)/g,(name,car)=>`modules.${car.toLowerCase()}.${name}`)}]
+for(const car of cars)car.hitbox=modules.hitbox.measure(car)
+return cars`)()
+const named=name=>garage.findIndex(c=>c.name===name)
+const coupe=named('red coupe'),halo=named('black hoop-wing car'),truck=named('flower monster truck'),turtle=named('turtle car'),raider=named('armoured muscle car')
+const game=Function('garage',
  'const modules={}\n'+physics+draw+'\nreturn {...modules.race,seat}')(garage)
+const {road,gap,step,seat,activateUltimate,onFire,cooldownLeft,topSpeed,boosted,burn,refill,laps,lapLength,finish}=game
+// Every driver has a car by the time the countdown starts.
+function newRace(){
+ const r=game.newRace()
+ for(const c of r.cars)seat(c,coupe)
+ return r
+}
 
 function solo(s=0,x=0,v=0){
  const r=newRace()
@@ -23,6 +33,49 @@ function solo(s=0,x=0,v=0){
  const angle=road(s).angle
  Object.assign(r.player,{s,x,v,heading:angle,course:angle,view:angle})
  return r
+}
+// How far a model reaches ahead of its centre, and behind it.
+const nose=i=>Math.max(...garage[i].hitbox.pieces.flat().map(p=>p[1]))
+const tail=i=>-Math.min(...garage[i].hitbox.pieces.flat().map(p=>p[1]))
+const wide=i=>garage[i].hitbox.wide
+const wall=8.22
+// Hitbox corners on the ground, and the area two cars share.
+function corners(c){
+ const t=road(c.s),u=Math.cos(c.heading),v=Math.sin(c.heading),x=t.x+c.x*t.cos,z=t.z-c.x*t.sin
+ return c.hitbox.pieces.map(piece=>piece.map(([a,b])=>[x+a*u+b*v,z-a*v+b*u]))
+}
+const area=p=>p.reduce((t,[x,y],i)=>{const q=p[(i+1)%p.length];return t+x*q[1]-q[0]*y},0)/2
+function shared(a,b){
+ if(Math.hypot(gap(a,b),a.x-b.x)>5)return 0
+ let total=0
+ for(const P of corners(a))for(const Q of corners(b)){
+  let left=P
+  const way=Math.sign(area(Q))
+  Q.forEach((p,i)=>{
+   const q=Q[(i+1)%Q.length],side=([x,z])=>way*((q[0]-p[0])*(z-p[1])-(q[1]-p[1])*(x-p[0]))
+   left=left.flatMap((m,k)=>{
+    const n=left[(k+1)%left.length],d=side(m),e=side(n),f=d/(d-e)
+    return [...(d>=0?[m]:[]),...(d*e<0?[[m[0]+f*(n[0]-m[0]),m[1]+f*(n[1]-m[1])]]:[])]
+   })
+  })
+  if(left.length>2)total+=Math.abs(area(left))
+ }
+ return total
+}
+// Two cars standing still on the first straight, and whether they touch.
+function pair(i,j,{s=0,x=0,turn=0,other=0}){
+ const r=solo(20),a=r.player,b=solo(20+s,x).player
+ seat(a,i);seat(b,j)
+ a.heading+=turn;b.heading+=other
+ b.command=0;b.think=1e9
+ r.cars.push(b);r.rivals.push(b)
+ return {r,a,b}
+}
+function touch(i,j,spot){
+ const {r}=pair(i,j,spot)
+ // Too short a step to move anything.
+ step(r,0,1e-7)
+ return Object.keys(r.contacts).length>0
 }
 function drive(r,seconds,turn=0,hz=120,brake=false,boost=false){
  for(let i=0;i<Math.round(seconds*hz);i++)step(r,turn,1/hz,brake,boost)
@@ -39,23 +92,119 @@ test('the grid waits for GO and all four cars accelerate from rest',()=>{
  assert.ok(r.cars.every(c=>c.v>13&&c.v<17))
 })
 
-test('all models handle alike, including during wall contact',()=>{
+test('every hitbox follows the outline of its own car',()=>{
  assert.ok(garage.length>=6)
+ for(const car of garage){
+  const {pieces}=car.hitbox
+  // Only the widest point of the mesh in each 2 mm slice could poke out.
+  const meshes=[car.shell,car.nose,car.tail,car.hood,car.belly,...car.wheels.map(w=>w.mesh)]
+  const ends=[Infinity,-Infinity],slices=new Map()
+  for(const {data,indices} of meshes)for(const i of indices){
+   const x=Math.abs(data[i*7]),z=data[i*7+2]
+   const slice=Math.floor(z/.002)
+   if(!(slices.get(slice)?.[0]>=x))slices.set(slice,[x,z])
+   ends[0]=Math.min(ends[0],z);ends[1]=Math.max(ends[1],z)
+  }
+  const points=[...slices.values()],zs=pieces.flat().map(p=>p[1])
+  assert.ok(Math.abs(Math.min(...zs)-ends[0])<.01&&Math.abs(Math.max(...zs)-ends[1])<.01,car.name+' length')
+  const widest=points.reduce((most,[x])=>Math.max(most,x),0)
+  assert.ok(Math.abs(car.hitbox.wide-widest)<.01,car.name+' width')
+  // Nothing pokes out by more than a centimetre.
+  const width=z=>Math.max(0,...pieces.flatMap(piece=>piece.map(([x,y],i)=>{
+   const [u,v]=piece[(i+1)%piece.length]
+   return z<Math.min(y,v)||z>Math.max(y,v)?0:y===v?Math.max(x,u):x+(u-x)*(z-y)/(v-y)
+  })))
+  for(const [x,z] of points)assert.ok(x<Math.max(width(z-.01),width(z),width(z+.01))+.01,`${car.name} at ${z}`)
+  // No side of the hitbox stands in empty air: there is bodywork within six
+  // centimetres of every corner.
+  for(const [x,z] of pieces.flat()){
+   assert.ok(points.some(p=>Math.abs(p[1]-z)<.06&&p[0]>Math.abs(x)-.06),`${car.name} corner ${x},${z}`)
+  }
+  // Both sides match, and every piece is convex.
+  for(const piece of pieces)piece.forEach(([x,z,u,v],i)=>{
+   assert.ok(piece.some(p=>Math.abs(p[0]+x)<1e-9&&Math.abs(p[1]-z)<1e-9))
+   for(const p of piece)assert.ok((p[0]-x)*u+(p[1]-z)*v<1e-9)
+  })
+ }
+ assert.equal(new Set(garage.map(c=>c.hitbox.wide.toFixed(3))).size,garage.length)
+})
+
+test('each pair of cars meets exactly at its own bumpers and flanks',()=>{
+ for(let i=0;i<garage.length;i++)for(let j=0;j<garage.length;j++){
+  const length=nose(i)+tail(j),width=wide(i)+wide(j)
+  assert.ok(touch(i,j,{s:length-.02})&&!touch(i,j,{s:length+.02}),`${garage[i].name} behind ${garage[j].name}`)
+  // Slide past to find the widest points of both, which need not be level.
+  const spots=Array.from({length:81},(_,k)=>(k-40)*.05)
+  for(const side of [-1,1]){
+   assert.ok(spots.some(s=>touch(i,j,{s,x:side*(width-.03)})),`${garage[i].name} beside ${garage[j].name}`)
+   assert.ok(!spots.some(s=>touch(i,j,{s,x:side*(width+.01)})))
+  }
+ }
+})
+
+test('hitboxes turn with the car and leave the gaps beside its nose open',()=>{
+ // Side by side with room to spare, until one swings its tail round.
+ const beside={x:2*wide(raider)+.3}
+ assert.ok(!touch(raider,raider,beside)&&touch(raider,raider,{...beside,turn:.5})&&touch(raider,raider,{...beside,other:-.5}))
+ // Square across the road, a car is as wide as it is long and far shorter. Its
+ // nose meets a front wheel, but not the narrower door behind it.
+ const across={x:nose(raider)+wide(raider)-.05,turn:Math.PI/2}
+ assert.ok(touch(raider,raider,{...across,s:-1})&&!touch(raider,raider,across))
+ assert.ok(!touch(raider,raider,{s:tail(raider)+wide(raider)+.05,turn:Math.PI/2}))
+ // The old box hit the air beside these two snouts.
+ for(const i of [truck,turtle]){
+  const s=nose(i)+tail(raider)-.3
+  assert.ok(touch(i,raider,{s})&&!touch(i,raider,{s,x:1.8}))
+ }
+})
+
+test('cars never overlap or reach through the rail in a brawl',()=>{
+ let seed=7
+ const random=()=>(seed=seed*16807%2147483647)/2147483647
+ let hits=0
+ for(let run=0;run<3;run++){
+  const r=newRace(),p=r.player
+  r.cars.forEach((c,i)=>seat(c,i+run))
+  drive(r,3)
+  while(r.time<25){
+   // Chase the nearest rival and lean on it, with some wild inputs.
+   const c=r.rivals.reduce((a,b)=>Math.abs(gap(a,p))<Math.abs(gap(b,p))?a:b)
+   const drift=p.x+.5*p.v*Math.sin(p.course-road(p.s).angle)-c.x
+   const turn=random()<.2?Math.floor(random()*3)-1:-Math.sign(drift)
+   for(let i=0;i<12;i++){
+    step(r,turn,1/120,gap(c,p)<-5,gap(c,p)>0)
+    if(Object.values(r.contacts).some(t=>t===.35))hits++
+    r.cars.forEach((a,i)=>{
+     const t=road(a.s)
+     for(const [x,z] of corners(a).flat())assert.ok(Math.abs((x-t.x)*t.cos-(z-t.z)*t.sin)<wall+1e-9)
+     for(const b of r.cars.slice(i+1))assert.ok(shared(a,b)<1e-3)
+    })
+   }
+  }
+ }
+ assert.ok(hits>50)
+})
+
+test('all models handle alike, and each rests against the rail on its own bodywork',()=>{
  const runs=garage.map((_,i)=>{
-  const r=solo(0,0,45)
-  seat(r.player,i)
-  assert.equal(r.player.model,i)
+  const r=solo(0,0,45),p=r.player
+  seat(p,i)
+  assert.equal(p.model,i)
+  drive(r,.3,1);drive(r,.3,-1)
+  assert.equal(p.blocked,0)
+  const {model,ultimate,hitbox,...motion}=p
   // Hold the car into the rail until it sticks, then turn away.
   drive(r,5,1)
-  assert.equal(r.player.blocked,1)
-  assert.ok(r.player.v<.5)
+  assert.equal(p.blocked,1)
+  assert.ok(p.v<.5)
+  const t=road(p.s),reach=Math.max(...corners(p).flat().map(([x,z])=>(x-t.x)*t.cos-(z-t.z)*t.sin))
+  assert.ok(Math.abs(reach-wall)<1e-9)
   drive(r,1.2,-1)
-  const {model,ultimate,...motion}=r.player
+  assert.equal(p.blocked,0)
+  assert.ok(p.x<6.2&&p.v>5)
   return motion
  })
  for(const run of runs)assert.deepEqual(run,runs[0])
- assert.equal(runs[0].blocked,0)
- assert.ok(runs[0].x<5.9&&runs[0].v>5)
 })
 
 test('release centers the wheels and preserves the chosen direction',()=>{
@@ -259,9 +408,9 @@ function traffic(speed=40){
 
 test('ignition catches every touching rival, including lapped traffic, without hitting a near miss',()=>{
  const r=traffic(),[front,side,miss]=r.rivals
- front.s=r.player.s+lapLength+4.4
- Object.assign(side,{s:r.player.s,x:-2.32})
- Object.assign(miss,{s:r.player.s,x:2.33})
+ front.s=r.player.s+lapLength+nose(coupe)+tail(front.model)
+ Object.assign(side,{s:r.player.s,x:-wide(coupe)-wide(side.model)+.05})
+ Object.assign(miss,{s:r.player.s,x:wide(coupe)+wide(miss.model)+.03})
  activateUltimate(r)
  assert.equal(front.respawnAt,62)
  assert.equal(side.respawnAt,62)
@@ -303,8 +452,8 @@ test('respawning rivals get clear lanes even when the burning coupe stays put',(
  activateUltimate(r)
  drive(r,2,0,120,true)
  for(const c of r.rivals){
-  assert.ok(!c.respawnAt&&Math.abs(c.x)<=7.06+1e-9)
-  for(const q of r.cars)if(q!==c)assert.ok(Math.abs(c.x-q.x)>2.32)
+  assert.ok(!c.respawnAt&&Math.abs(c.x)<=wall-wide(c.model))
+  for(const q of r.cars)if(q!==c)assert.equal(shared(c,q),0)
  }
 })
 
@@ -312,12 +461,12 @@ test('a late hit still respawns after fire expires and normal collisions return'
  const r=traffic(),[c,other]=r.rivals
  activateUltimate(r)
  r.time=74.9
- c.s=r.player.s+4.41
+ c.s=r.player.s+nose(coupe)+tail(c.model)+.01
  step(r,0,1/120)
  assert.ok(c.respawnAt)
  drive(r,.2)
  assert.ok(!onFire(r)&&c.respawnAt)
- Object.assign(other,{s:r.player.s+4.41,v:10})
+ Object.assign(other,{s:r.player.s+nose(coupe)+tail(other.model)+.01,v:10})
  step(r,0,1/120)
  assert.ok(!other.respawnAt&&other.v>20&&r.player.bump>0)
  drive(r,1.8)
@@ -434,7 +583,7 @@ test('a car pinned nose first drives away when the player turns out',()=>{
   drive(r,1,side)
   assert.ok(p.v<.5)
   assert.ok(Math.abs(p.heading)<angle+.02,'the rail holds the nose')
-  while(r.time<4&&Math.abs(p.heading)>.1)drive(r,1/120,-side)
+  while(r.time<4.2&&Math.abs(p.heading)>.1)drive(r,1/120,-side)
   drive(r,1)
   assert.equal(p.blocked,0)
   assert.ok(p.v>10&&p.s>20)
