@@ -45,6 +45,9 @@ button:active{transform:scale(.95)}
 .velocity{transform:skew(-11deg);white-space:nowrap;display:flex;align-items:baseline;justify-content:center;gap:.7em;margin:0 0 1vmin}
 #speed{font:700 clamp(44px,7.8vmin,90px)/.95 Race,sans-serif;letter-spacing:-.058em;-webkit-text-stroke:.035em}
 .velocity span{font-size:clamp(13px,1.9vmin,23px);letter-spacing:.025em;color:var(--accent)}
+#meter.active .velocity{color:#52f4ff}
+#meter.active .velocity span{position:relative;color:inherit}
+#meter.active .velocity span:before{content:"+10%";position:absolute;bottom:115%;left:0;color:white}
 #revs{display:flex;gap:clamp(2px,.36vmin,5px);transform:skewX(-22deg);width:clamp(136px,26vmin,310px)}
 #revs i{height:clamp(7px,1.22vmin,14px);flex:1;background:#cfc3ec4d}
 #revs i.lit{background:var(--accent);box-shadow:0 0 6px #ffb52b3d}
@@ -71,10 +74,13 @@ button:active{transform:scale(.95)}
 #boost.spent svg{filter:grayscale(1);opacity:.45}
 #ultimate{right:var(--inset);border:0;background:radial-gradient(#008fce,#123d86 65%);box-shadow:0 0 16px #1fe9ffe0;--cyan:#3df6ff}
 #ultimate:disabled{cursor:default;background:#100e2bc7;box-shadow:inset 0 0 0 2px #ffffff66}
+#ultimate.active{background:radial-gradient(#1469a2,#0b1a49);box-shadow:inset 0 0 0 2px #ffffff55,0 0 14px #14dfffa6}
+#ultimate.active:enabled{background:radial-gradient(#beffff,#28e5fb 70%);color:#091e45;--cyan:white}
+#ultimate.active:enabled :is(span,b){filter:none;color:inherit}
 #ultimate svg{position:absolute;width:100%;height:100%}
 #charge{fill:none;stroke:var(--cyan);stroke-width:3}
 #ultimate path{fill:white;filter:var(--hudShadow)}
-#ultimate:disabled path,#ultimate:enabled #cooldown{display:none}
+#ultimate:disabled path,#ultimate.active path,#ultimate:enabled:not(.active) #cooldown{display:none}
 #ultimate span,#ultimate b{position:absolute;filter:var(--hudShadow)}
 #ultimate span{top:17%;font:700 calc(var(--pedal)*.37)/1 Condensed,sans-serif}
 #ultimate b{bottom:14%;font:700 calc(var(--pedal)*.15)/1 Race,sans-serif;letter-spacing:.06em;color:var(--cyan);transform:skew(-9deg)}
@@ -357,7 +363,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 </style>
 </head>
 <body>
-<main id="game" aria-label="City Grand Prix. Three laps. Four racers. A box draws your car at random before the countdown, and no two racers share a car. You drive the car nearest the camera. Your opponents are marked CPU 1, CPU 2 and CPU 3. Hold the left or right half of the screen, the arrow keys, or A and D to steer. Press either brake pedal, the down arrow or S to brake, and brake in a turn to powerslide. Hold the flame button, the up arrow or W to boost. Emptying the boost bar locks it until it refills. In the black hoop-wing car, tap ULT or press E to teleport forward every 30 seconds. Only acceleration is automatic. Steer through every bend and away from barriers.">
+<main id="game" aria-label="City Grand Prix. Three laps. Four racers. A box draws your car at random before the countdown, and no two racers share a car. You drive the car nearest the camera. Your opponents are marked CPU 1, CPU 2 and CPU 3. Hold the left or right half of the screen, the arrow keys, or A and D to steer. Press either brake pedal, the down arrow or S to brake, and brake in a turn to powerslide. Hold the flame button, the up arrow or W to boost. Emptying the boost bar locks it until it refills. The black hoop-wing car charges its ultimate in 60 seconds. Tap ULT or press E for 10% extra speed for 15 seconds. Tap again while active to teleport forward once. Only acceleration is automatic. Steer through every bend and away from barriers.">
   <canvas id="world" aria-hidden="true"></canvas>
   <div class="vignette"></div>
   <div id="position" class="display">
@@ -399,12 +405,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   <button id="boost" aria-label="Boost. Hold to go faster">
     <svg viewBox="0 0 64 64" aria-hidden="true"><path fill="#ff6a24" d="M35 4c3 11 17 17 17 34a20 20 0 0 1-40 1c0-9 5-14 9-20 1 5 3 7 5 8 0-9 3-17 9-23z"/><path fill="#ffe43d" d="M33 27c1 7 9 10 9 19a10 10 0 0 1-20 0c0-6 3-8 5-12 1 3 2 4 3 4 0-4 1-8 3-11z"/></svg>
   </button>
-  <button id="ultimate" aria-label="Ultimate ability. Teleport forward" aria-describedby="cooldown" title="Teleport (E)" hidden disabled>
+  <button id="ultimate" aria-label="Ultimate ability" aria-describedby="cooldown" aria-keyshortcuts="E" hidden disabled>
     <svg viewBox="0 0 64 64" aria-hidden="true">
       <circle id="charge" cx="32" cy="32" r="30.5" pathLength="1" stroke-dasharray="1" transform="rotate(-90 32 32)"/>
       <path d="M13 31 32 10l19 21-19-10zm4 9 15-16 15 16-15-8z"/>
     </svg>
-    <span id="cooldown">30</span><b>ULT</b>
+    <span id="cooldown">60</span><b id="ultLabel">ULT</b>
   </button>
   <svg class="hint" id="hintLeft" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 13 14 32l18 19M51 13 33 32l18 19"/></svg>
   <svg class="hint" id="hintRight" viewBox="0 0 64 64" aria-hidden="true"><path d="m32 13 18 19-18 19M13 13l18 19-18 19"/></svg>
@@ -3558,7 +3564,7 @@ const laps=3,topSpeed=60,lapLength=3600,finish=lapLength*laps,wall=8.22
 // Boost adds 5% to top speed. A full tank burns for BURN seconds and takes
 // REFILL seconds to fill again.
 const boosted=topSpeed*1.05,burn=3,refill=5
-const cooldown=30,teleportDistance=30
+const cooldown=60,ultimateDuration=15,ultimateSpeed=1.10,teleportDistance=30
 // All models share the same handling. Distances are metres, time is
 // seconds and forces below are per unit mass.
 const wide=1.16,long=2.2
@@ -3611,7 +3617,7 @@ function car(s,x){
 function newRace(){
  const player=car(-24,-1.65)
  const rivals=[[-18.5,1.65],[-12.5,-1.65],[-6.5,1.65]].map(([s,x])=>Object.assign(car(s,x),{phase:Math.random()*2*pi}))
- return {time:-3,ultimateAt:cooldown,player,rivals,cars:[player,...rivals],splits:[],clock:0,place:4,won:false,done:false,contacts:{},shake:0}
+ return {time:-3,ultimateAt:cooldown,ultimateEnd:0,canTeleport:false,player,rivals,cars:[player,...rivals],splits:[],clock:0,place:4,won:false,done:false,contacts:{},shake:0}
 }
 
 // Race time starts at GO and stops while paused.
@@ -3619,25 +3625,34 @@ function cooldownLeft(r){
  const left=r.ultimateAt-Math.max(0,r.time)
  return left>1e-9?left:0
 }
-function teleport(r){
+// The first tap starts the speed bonus. One more tap during those 15
+// seconds can teleport without cutting the bonus short or extending it.
+function activateUltimate(r){
  const p=r.player
- if(r.done||p.ultimate!=='teleport'||cooldownLeft(r)>0)return false
+ if(r.done||p.ultimate!=='teleport'||cooldownLeft(r)>0)return
+ if(!r.ultimateEnd){
+  r.ultimateEnd=r.time+ultimateDuration
+  r.canTeleport=true
+  p.v*=ultimateSpeed
+  return 'boost'
+ }
+ if(!r.canTeleport)return
  const previous=p.s
  p.s+=teleportDistance
  // Skip traffic on the way, but land short of an occupied spot, even
  // when the car in the way is on a different lap.
  while(r.rivals.some(c=>!c.recorded&&Math.abs(gap(c,p))<2*long&&Math.abs(c.x-p.x)<2*wide)){
   p.s--
-  if(p.s<=previous){p.s=previous;return false}
+  if(p.s<=previous){p.s=previous;return}
  }
  // Carry the same lane, steering angle and momentum through a bend.
  const turn=road(p.s).angle-road(previous).angle
  p.heading+=turn;p.course+=turn;p.view+=turn
- r.ultimateAt=r.time+cooldown
+ r.canTeleport=false
  // No driving time passes, so any stripe is crossed at the instant of the tap.
  checkFinish(p,previous)
  progress(r,previous,0)
- return true
+ return 'teleport'
 }
 
 function pilot(c,cars,dt){
@@ -3726,7 +3741,7 @@ function nitro(c,pressed,dt){
  c.flame=mix(c.flame,c.boost?1:0,1-Math.exp(-18*dt))
 }
 
-function drive(c,turn,dt,brake=false,boost=false){
+function drive(c,turn,dt,brake=false,boost=false,speedFactor=1){
  if(c.s>finish+230)return
  const t=road(c.s),previous=c.s,v=c.v
  const rough=clamp((Math.abs(c.x)-5.87)/.68,0,1)
@@ -3739,10 +3754,13 @@ function drive(c,turn,dt,brake=false,boost=false){
  const course=c.course,corner=cornering(c,dt)
  // The throttle is always open unless the driver brakes. A strong launch
  // tails off toward top speed. Corners cost little, and a long slide more.
- const engine=brake?-(18-10*c.slide):c.boost?4+15*(1-(v/65)**1.6):15*(1-(v/62)**1.6)
- const acceleration=engine-5.9*t.grade-rough*5-9*Math.abs(sin(c.slip))
- // The extra speed bleeds away over half a second once the boost ends.
- c.v=clamp(v+acceleration*dt,0,c.boost?boosted:Math.max(topSpeed,v-6*dt))
+ // The ultimate scales the whole speed range, including ordinary boost.
+ const base=v/speedFactor
+ const engine=brake?-(18-10*c.slide):c.boost?4+15*(1-(base/65)**1.6):15*(1-(base/62)**1.6)
+ const acceleration=engine*speedFactor-5.9*t.grade-rough*5-9*Math.abs(sin(c.slip))
+ // The extra speed bleeds away over half a second once ordinary boost ends.
+ const limit=c.boost?boosted:Math.max(topSpeed,base-6*dt)
+ c.v=clamp(v+acceleration*dt,0,limit*speedFactor)
  // Soft springs let the body lean out of a corner and settle with a wobble.
  c.sway+=(150*(clamp(-.0019*corner,-.1,.1)-c.roll)-13*c.sway)*dt
  c.roll+=c.sway*dt
@@ -3843,10 +3861,16 @@ function step(r,turn,dt,brake=false,boost=false){
  const previous=p.s,pairs=[]
  cars.forEach((a,i)=>cars.slice(i+1).forEach((b,j)=>pairs.push([i*cars.length+i+1+j,a,b,gap(b,a),b.x-a.x])))
  const inputs=cars.map(c=>c===p?turn:pilot(c,cars,dt))
- cars.forEach((c,i)=>drive(c,inputs[i],dt,c===p&&brake,c===p&&boost))
+ cars.forEach((c,i)=>drive(c,inputs[i],dt,c===p&&brake,c===p&&boost,c===p&&r.ultimateEnd?ultimateSpeed:1))
  for(const key in r.contacts)r.contacts[key]=Math.max(0,r.contacts[key]-dt)
  // Parting one pair can push a car into the next, so go round more than once.
  for(let i=0;i<3;i++)for(const [key,a,b,ds,dx] of pairs)touch(r,key,a,b,ds,dx)
+ if(r.ultimateEnd&&r.ultimateEnd-r.time<1e-9){
+  p.v/=ultimateSpeed
+  r.ultimateAt=r.ultimateEnd+cooldown
+  r.ultimateEnd=0
+  r.canTeleport=false
+ }
  progress(r,previous,dt)
 }
 function progress(r,previous,dt){
@@ -3865,7 +3889,7 @@ function progress(r,previous,dt){
  if(p.recorded){r.won=r.place===1;r.done=true;r.time=p.finishTime}
 }
 
-return {road,clamp,lapLength,gap,finish,newRace,step,teleport,cooldown,cooldownLeft,topSpeed,boosted,burn,refill,laps}
+return {road,clamp,lapLength,gap,finish,newRace,step,activateUltimate,ultimateDuration,cooldown,cooldownLeft,topSpeed,boosted,burn,refill,laps}
 })();
 modules.motor=(()=>{
 const {road,clamp}=modules.race
@@ -5293,7 +5317,7 @@ function raster(world,models){
 return {raster}
 })();
 modules.renderer=(()=>{
-const {clamp,road,lapLength,gap}=modules.race
+const {clamp,road,lapLength,gap,ultimateDuration}=modules.race
 const {makeCity,tunnelStart,tunnelEnd}=modules.city
 const {raster}=modules.raster
 const {poly,makeSky,random}=modules.scenery
@@ -5309,16 +5333,17 @@ const {createRaider}=modules.raider
 const garage=[createCoupe(),createHalo(),createBloom(),createTurtle(),createCloud(),createRaider()],drawCar=createCars()
 const sin=Math.sin,cos=Math.cos
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
-function camera(w,h,r,inspect){
+function camera(w,h,r,inspect,zoom){
  const p=r.player,t=road(p.s),a=w/h
  // The grid camera settles into the chase view before launch. Its orbit
  // only changes the eye position, never the car's heading.
  const k=reduced.matches?0:clamp((-r.time-.13)/2.87,0,1)
  const arc=k*k*(3-2*k),show=inspect==null?0:Math.min(1,Math.abs(inspect)*2.5)
- const f=Math.min(.94*h,1.19*w)
+ // Widen the lens and pull the chase camera back without moving the horizon.
+ const lens=Math.min(.94*h,1.19*w),f=lens*(1-.12*zoom)
  const seg=(p.s+lapLength)%lapLength
  const panorama=clamp(Math.min((seg-715)/115,(1300-seg)/115),0,1)
- const distance=2.15+panorama*1.75+f*Math.max(5.25/h,4.04/w)+arc*clamp(3.45-2.45*a,.23,1.6)+show*(a<1?1.25:0)
+ const distance=2.15+panorama*1.75+lens*Math.max(5.25/h,4.04/w)+arc*clamp(3.45-2.45*a,.23,1.6)+show*(a<1?1.25:0)+.55*zoom
  // Look over the roof of the tall truck once the chase view settles. An
  // upright screen is already high enough.
  const rise=(1-arc)*(1-show)*clamp(1.7*a-1,0,1)*Math.max(0,garage[p.model].height-1.7)*.2
@@ -5368,6 +5393,30 @@ function visibleRoof(cam,p,c,delta){
  }
  return true
 }
+// Tapered streaks run from the vanishing point toward the screen edges.
+// Keep the centre clear and use race time so they freeze with the game.
+const rng=random(731)
+const streaks=Array.from({length:76},(_,i)=>{
+ const edge=i%4
+ return {x:edge<2?edge:rng(),y:edge<2?rng():edge-2,
+  phase:rng(),rate:1.6+1.8*rng(),length:.09+.17*rng(),width:.002+.007*rng()}
+})
+function speedLines(g,cam,time,strength){
+ const {w,h,horizon}=cam
+ const glow=g.createLinearGradient(0,0,w,0)
+ glow.addColorStop(0,'#32eaff55');glow.addColorStop(.14,'#32eaff00')
+ glow.addColorStop(.86,'#32eaff00');glow.addColorStop(1,'#32eaff55')
+ g.globalAlpha=strength;g.fillStyle=glow;g.fillRect(0,0,w,h)
+ g.translate(w/2,horizon)
+ for(const [i,s] of streaks.entries()){
+  const t=(s.phase+time*s.rate)%1
+  const x=(s.x-.5)*w,y=s.y*h-horizon
+  const start=.60+.46*t,end=start+s.length
+  const k=s.width*Math.min(w,h)*(.4+.6*t)/Math.hypot(x,y)
+  g.globalAlpha=strength*.72*sin(Math.PI*t)
+  poly(g,i%3?'#e1ffff':'#44edff',x*start,y*start,x*end-y*k,y*end+x*k,x*end+y*k,y*end-x*k)
+ }
+}
 function makeRenderer(canvas){
  const g=canvas.getContext('2d',{alpha:false}),world=raster(makeCity(),garage),sky=makeSky()
  let w=0,h=0,dpr,slow=0,frames=0
@@ -5378,7 +5427,10 @@ function makeRenderer(canvas){
  }
  resize()
  function draw(r,inspect){
-  const cam=camera(w,h,r,inspect),p=r.player
+  const left=r.ultimateEnd-r.time
+  const fade=r.ultimateEnd&&!r.done&&inspect==null?clamp(Math.min((ultimateDuration-left)/.32,left/.45),0,1):0
+  const power=fade*fade*(3-2*fade)
+  const cam=camera(w,h,r,inspect,reduced.matches?0:power),p=r.player
   cam.inspect=inspect!=null
   g.save()
   const tile=Math.ceil(cam.f*2.0943951),skyHeight=Math.ceil(tile*768/2048)
@@ -5456,6 +5508,7 @@ function makeRenderer(canvas){
    }
    g.globalAlpha=1
   }
+  if(power&&!reduced.matches)speedLines(g,cam,r.time,power)
   g.restore()
   // Where to pin each rival's name, or null while it is out of sight.
   const tags=r.rivals.map(()=>null)
@@ -5488,7 +5541,7 @@ function makeRenderer(canvas){
 return {makeRenderer,garage}
 })();
 modules.game=(()=>{
-const {clamp,newRace,step,teleport,cooldown,cooldownLeft,topSpeed,lapLength,laps,road}=modules.race
+const {clamp,newRace,step,activateUltimate,ultimateDuration,cooldown,cooldownLeft,topSpeed,lapLength,laps,road}=modules.race
 const {makeRenderer,garage}=modules.renderer
 const el=id=>document.getElementById(id)
 const view=makeRenderer(el('world'))
@@ -5626,11 +5679,18 @@ function showHUD(){
  el('gauge').setAttribute('aria-valuenow',String(Math.round(p.fuel*10)*10))
  for(const name of ['tank','boost'])el(name).classList.toggle('spent',p.spent)
  ultimate.hidden=!!draw||paused||race.done||p.ultimate!=='teleport'
+ const active=!!race.ultimateEnd
+ el('meter').classList.toggle('active',active&&!ultimate.hidden)
  if(!ultimate.hidden){
-  const left=cooldownLeft(race)
-  ultimate.disabled=left>0
-  setText(el('cooldown'),left?String(Math.ceil(left)):'')
-  el('charge').style.strokeDashoffset=(left/cooldown).toFixed(4)
+  const left=active?race.ultimateEnd-race.time:cooldownLeft(race)
+  ultimate.disabled=active?!race.canTeleport:left>0
+  ultimate.classList.toggle('active',active)
+  const label=race.canTeleport?'Teleport forward':active?'Ultimate active':'Ultimate ability. Gain 10% speed for 15 seconds'
+  ultimate.setAttribute('aria-label',label)
+  ultimate.title=label+(ultimate.disabled?'':' (E)')
+  setText(el('ultLabel'),race.canTeleport?'WARP':'ULT')
+  setText(el('cooldown'),left?String(Math.ceil(left-1e-9)):'')
+  el('charge').style.strokeDashoffset=(active?1-left/ultimateDuration:left/cooldown).toFixed(4)
  }
  setText(el('speed'),String(Math.round(p.v*3.6)))
  setText(el('clock'),timeFormat(race.clock))
@@ -5742,7 +5802,8 @@ for(let name of ['pointerup','pointercancel','lostpointercapture'])game.addEvent
 })
 pause.addEventListener('click',()=>{togglePause();pause.blur()})
 sound.addEventListener('click',()=>{toggleSound();sound.blur()})
-ultimate.addEventListener('click',useUltimate)
+// Pointers fire on press. Only keyboard and accessibility clicks need dispatch here.
+ultimate.addEventListener('click',e=>{if(e.detail===0)useUltimate()})
 game.addEventListener('contextmenu',e=>e.preventDefault())
 window.addEventListener('keydown',e=>{
  if(e.metaKey||e.ctrlKey||e.altKey||e.repeat)return
@@ -5766,9 +5827,10 @@ function advance(now,activate=false){
   const slice=Math.min(dt,1/120)
   step(race,steer,slice,brake,boost);dt-=slice
  }
- if(activate&&teleport(race)){
-  flashUntil=now+240
-  if(!race.done)render()
+ if(activate){
+  const action=activateUltimate(race)
+  if(action==='teleport')flashUntil=now+240
+  if(action&&!race.done)render()
  }
  if(race.done){
   finishDelay=now;clear()
