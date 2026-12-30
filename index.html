@@ -49,17 +49,39 @@ button:active{transform:scale(.95)}
 #revs i{height:clamp(7px,1.22vmin,14px);flex:1;background:#cfc3ec4d}
 #revs i.lit{background:var(--accent);box-shadow:0 0 6px #ffb52b3d}
 #revs i.hot.lit{background:#ff6139}
-.turn{bottom:calc(var(--bottom) + 1.6vmin);width:clamp(80px,13.5vmin,152px);aspect-ratio:1;border:2px solid #ffffff9c;background:linear-gradient(145deg,#ffffff2e,#ffffff0d);box-shadow:inset 0 0 15px #ffffff0c,0 4px 14px #10062021;transition:background-color .08s,transform .09s,border-color .08s}
-.turn svg{width:62%;height:62%;stroke:currentColor;fill:none;stroke-width:7;stroke-linejoin:round;stroke-linecap:butt;filter:var(--hudShadow)}
-.turn.held{border-color:var(--accent);color:var(--accent);background-color:#ffe43d38;transform:scale(.93)}
-#left{left:calc(var(--x) + 1.5vmin)}
-#right{right:calc(var(--x) + 1.5vmin)}
-/* A brake above each arrow, for whichever thumb is not steering. */
-#game{--turn:clamp(80px,13.5vmin,152px);--lift:calc(var(--bottom) + 1.6vmin)}
-.brake{bottom:calc(var(--lift) + var(--turn) + clamp(10px,2vmin,20px));width:var(--turn);height:clamp(44px,6.4vmin,66px);border-radius:999px;border:2px solid #ffffff9c;background:linear-gradient(145deg,#ff61394d,#ff61391f);font:700 clamp(13px,2vmin,22px)/1 Race,sans-serif;letter-spacing:.04em;text-shadow:0 2px 3px #130b2799;transition:background-color .08s,transform .09s,border-color .08s}
-.brake.held{border-color:#ff7a4d;color:#fff;background-color:#ff6139b3;transform:scale(.94)}
-#brakeLeft{left:calc(var(--x) + 1.5vmin)}
-#brakeRight{right:calc(var(--x) + 1.5vmin)}
+/* Two brake pedals, for whichever thumb is not steering, with the boost above
+   the right one. The rest of the screen steers. */
+#game{--pedal:clamp(80px,13.5vmin,152px);--lift:calc(var(--bottom) + 1.6vmin);--side:calc(var(--x) + 1.5vmin)}
+.pad,#boost{transition:background-color .08s,transform .09s,border-color .08s}
+.pad{bottom:var(--lift);width:var(--pedal);aspect-ratio:1.163;border:0;border-radius:18%;background:none;box-shadow:none;filter:drop-shadow(0 5px 5px #130b2780)}
+.pad:hover{background:none}
+.pad svg{width:100%;height:100%;stroke:#130b27;stroke-width:3.5;stroke-linejoin:round;stroke-linecap:round;transform-origin:50% 0;transition:transform .09s}
+.pad .steel{fill:#cdc6e2}
+.pad .rubber{fill:#2b2046;stroke-width:2.5}
+.pad .grip{fill:none;stroke:#8f84b4;stroke-width:5.5}
+.pad.held .steel{fill:#ff8a63}
+.pad.held .grip{stroke:#ffd9cb}
+.pad.held svg{transform:perspective(300px) rotateX(-24deg) scale(.95)}
+#brakeLeft{left:var(--side)}
+#brakeRight{right:var(--side)}
+#boost{right:calc(var(--side) + var(--pedal)*.09);bottom:calc(var(--lift) + var(--pedal)*.862 + clamp(12px,2.4vmin,24px));width:calc(var(--pedal)*.82);aspect-ratio:1;border:2.5px solid var(--accent);background:radial-gradient(circle at 50% 62%,#ff8a3a73,#170d38a6 72%)}
+#boost svg{width:66%;height:66%;filter:var(--hudShadow)}
+#boost.held{background-color:#ff6139b3;transform:scale(.94);box-shadow:0 0 0 5px #ffb52b59,0 0 22px #ff7a2bb3}
+#boost.spent{border-color:#ffffff66;background:#170d3899;box-shadow:none}
+#boost.spent svg{filter:grayscale(1);opacity:.45}
+#tank{display:flex;align-items:center;gap:.6em;transform:skewX(-22deg);margin-top:clamp(5px,.9vmin,10px);font-size:clamp(10px,1.45vmin,17px);letter-spacing:.05em}
+#tank span{transform:skewX(11deg)}
+#gauge{flex:1;height:clamp(8px,1.35vmin,15px);background:#cfc3ec4d;overflow:hidden}
+#fuel{display:block;height:100%;background:linear-gradient(90deg,#ff6a24,#ffb52b);transform-origin:left}
+#tank.spent{color:#ffffff99}
+#tank.spent #fuel{background:#b9aed0}
+/* Points the way off the barrier when the car is stuck. */
+.hint{top:46%;width:clamp(64px,11vmin,120px);stroke:var(--accent);fill:none;stroke-width:8;stroke-linejoin:round;visibility:hidden;filter:var(--hudShadow)}
+#hintLeft{left:var(--side)}
+#hintRight{right:var(--side)}
+.hint.recover{visibility:visible;animation:recover 1.15s ease-in-out infinite}
+@keyframes recover{50%{opacity:.35}}
+@media(prefers-reduced-motion:reduce){.hint.recover{animation:none}}
 #result{inset:0;display:flex;align-items:center;flex-direction:column;justify-content:center;background:linear-gradient(#130b282b,#10081c99 30%,#10082405 60%,#12092042);padding-bottom:38vh;z-index:3;text-align:center;text-shadow:0 4px 12px #1a0e2a}
 #outcome{transform:skew(-11deg);font-size:clamp(46px,10.8vmin,136px);color:var(--accent);line-height:1.2;margin:0;letter-spacing:-.055em;-webkit-text-stroke:.035em;text-shadow:0 .06em 0 #b53545,0 .11em 0 #1e0d38}
 #message{font-size:clamp(14px,2.3vmin,26px);margin:2vmin 0 0}
@@ -73,8 +95,7 @@ button:active{transform:scale(.95)}
 #position>div:first-child{font-size:clamp(11px,2.8vw,17px)}
 .rank strong{font-size:clamp(34px,10vw,65px)}
 .rank{font-size:clamp(22px,5.8vw,40px)}
-.turn{bottom:calc(var(--bottom) + 2.5vh);width:22vw}
-#game{--turn:22vw;--lift:calc(var(--bottom) + 2.5vh)}
+#game{--pedal:22vw;--lift:calc(var(--bottom) + 2.5vh)}
 #meter{bottom:calc(var(--bottom) + 3vh)}
 #speed{font-size:11vw}
 .velocity{gap:.42em;margin-bottom:1.8vw}
@@ -90,8 +111,7 @@ button:active{transform:scale(.95)}
 .time{font-size:21px}
 .rank strong{font-size:36px}
 .rank{font-size:21px}
-.turn{width:19vmin}
-#game{--turn:19vmin}
+#game{--pedal:19vmin}
 #speed{font-size:9vmin}
 .velocity span{font-size:12px}
 #revs{width:33vmin}
@@ -99,9 +119,6 @@ button:active{transform:scale(.95)}
 #callout{font-size:18vmin;top:29%}
 }
 
-.turn.recover{border-color:var(--accent);color:var(--accent);animation:recover 1.15s ease-in-out infinite}
-@keyframes recover{50%{background-color:#ffe43d36;box-shadow:0 0 0 7px #ffe43d40}}
-@media(prefers-reduced-motion:reduce){.turn.recover{animation:none}}
 
 :root{--hudShadow:drop-shadow(0 2px 2px #060e27d9) drop-shadow(0 0 6px #0c0d296b)}
 #lap{left:var(--x);top:calc(var(--top) + clamp(64px,11.2vmin,122px));padding:.2em .6em .22em;line-height:1;background:#0c162cde;border-left:.25em solid var(--accent);font-size:clamp(13px,2vmin,21px);transform:skew(-9deg);display:flex;align-items:baseline;gap:.22em;letter-spacing:.03em}
@@ -331,7 +348,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 </style>
 </head>
 <body>
-<main id="game" aria-label="City Grand Prix. Three laps. Four racers. A box draws your car at random before the countdown, and no two racers share a car. You drive the car nearest the camera. Your opponents are marked CPU 1, CPU 2 and CPU 3. Hold the left or right half of the screen, the arrow keys, or A and D to steer. Press either brake button, the down arrow or S to brake, and brake in a turn to powerslide. Only acceleration is automatic. Steer through every bend and away from barriers.">
+<main id="game" aria-label="City Grand Prix. Three laps. Four racers. A box draws your car at random before the countdown, and no two racers share a car. You drive the car nearest the camera. Your opponents are marked CPU 1, CPU 2 and CPU 3. Hold the left or right half of the screen, the arrow keys, or A and D to steer. Press either brake pedal, the down arrow or S to brake, and brake in a turn to powerslide. Hold the flame button, the up arrow or W to boost. Emptying the boost bar locks it until it refills. Only acceleration is automatic. Steer through every bend and away from barriers.">
   <canvas id="world" aria-hidden="true"></canvas>
   <div class="vignette"></div>
   <div id="position" class="display">
@@ -362,15 +379,19 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   <div id="meter" class="display">
     <div class="velocity"><strong id="speed">0</strong><span>KM/H</span></div>
     <div id="revs"></div>
+    <div id="tank"><span>BOOST</span><div id="gauge" role="meter" aria-label="Boost" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="fuel"></i></div></div>
   </div>
-  <button class="turn" id="left" aria-label="Steer left">
-    <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 13 14 32l18 19M51 13 33 32l18 19"/></svg>
+  <button class="pad" id="brakeLeft" aria-label="Brake. Press while turning to powerslide">
+    <svg viewBox="0 0 100 86" aria-hidden="true"><path class="steel" d="M42 2h16l4 28H38z"/><path class="steel" d="M20 20h60q12 0 13 12l3 34q1 16-14 16H18Q3 82 4 66l3-34q1-12 13-12z"/><path class="rubber" d="M24 28h52q8 0 9 8l2 28q1 10-9 10H22q-10 0-9-10l2-28q1-8 9-8z"/><path class="grip" d="M28 38 26 64M39 38l-1 26M50 38v26M61 38l1 26M72 38l2 26"/></svg>
   </button>
-  <button class="turn" id="right" aria-label="Steer right">
-    <svg viewBox="0 0 64 64" aria-hidden="true"><path d="m32 13 18 19-18 19M13 13l18 19-18 19"/></svg>
+  <button class="pad" id="brakeRight" aria-label="Brake. Press while turning to powerslide">
+    <svg viewBox="0 0 100 86" aria-hidden="true"><path class="steel" d="M42 2h16l4 28H38z"/><path class="steel" d="M20 20h60q12 0 13 12l3 34q1 16-14 16H18Q3 82 4 66l3-34q1-12 13-12z"/><path class="rubber" d="M24 28h52q8 0 9 8l2 28q1 10-9 10H22q-10 0-9-10l2-28q1-8 9-8z"/><path class="grip" d="M28 38 26 64M39 38l-1 26M50 38v26M61 38l1 26M72 38l2 26"/></svg>
   </button>
-  <button class="brake" id="brakeLeft" aria-label="Brake. Press while turning to powerslide">BRAKE</button>
-  <button class="brake" id="brakeRight" aria-label="Brake. Press while turning to powerslide">BRAKE</button>
+  <button id="boost" aria-label="Boost. Hold to go faster">
+    <svg viewBox="0 0 64 64" aria-hidden="true"><path fill="#ff6a24" d="M35 4c3 11 17 17 17 34a20 20 0 0 1-40 1c0-9 5-14 9-20 1 5 3 7 5 8 0-9 3-17 9-23z"/><path fill="#ffe43d" d="M33 27c1 7 9 10 9 19a10 10 0 0 1-20 0c0-6 3-8 5-12 1 3 2 4 3 4 0-4 1-8 3-11z"/></svg>
+  </button>
+  <svg class="hint" id="hintLeft" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 13 14 32l18 19M51 13 33 32l18 19"/></svg>
+  <svg class="hint" id="hintRight" viewBox="0 0 64 64" aria-hidden="true"><path d="m32 13 18 19-18 19M13 13l18 19-18 19"/></svg>
   <div id="result" hidden aria-live="polite"><h1 id="outcome"></h1><p id="message"></p></div>
 </main>
 <script type="module">
@@ -923,7 +944,7 @@ function createCoupe(){
  for(const [a,b,x] of [[86,685,94],[273,540,150],[93,136,144],[678,695,138]]){
   belly.solid([[-x,19,a],[x,19,a],[x,19,b],[-x,19,b]],[[-x,29,a],[x,29,a],[x,29,b],[-x,29,b]],under)
  }
- return {name:'red coupe',shell:body.finish(),nose:nose.finish(),tail:tail.finish(),hood:hood.finish(),belly:belly.finish(),wheels,paints,height:1.43,half:[1.09,2.19]}
+ return {name:'red coupe',shell:body.finish(),nose:nose.finish(),tail:tail.finish(),hood:hood.finish(),belly:belly.finish(),wheels,paints,pipes:[[.593,.29,-2.12],[.763,.29,-2.12]],height:1.43,half:[1.09,2.19]}
 }
 
 return {createCoupe}
@@ -3010,7 +3031,7 @@ function createCloud(){
   const inset=s===axles[0]?0:6,[x,y,z]=place([side*(track-inset),hub,s])
   wheels.push({x,y,z,front:!inset,mesh:wheel(side,s,inset,true),low:wheel(side,s,inset,false)})
  }
- return {name:'cloud car',shell:shell.finish(),nose:nose.finish(),tail:rump.finish(),hood:mascot.finish(),belly:under.finish(),wheels,paints,ink:[.024,.004],height:1.64,half:[1.06,2.25]}
+ return {name:'cloud car',shell:shell.finish(),nose:nose.finish(),tail:rump.finish(),hood:mascot.finish(),belly:under.finish(),wheels,paints,ink:[.024,.004],pipes:[[.593,.228,-2.05]],height:1.64,half:[1.06,2.25]}
 }
 
 return {createCloud,Cruiser,rail,path}
@@ -3508,7 +3529,7 @@ function createRaider(){
   const back=s===axles[1],[x,y,z]=place([k*130,hub,s])
   wheels.push({x,y,z,front:!back,mesh:wheel(k,s,back,true),low:wheel(k,s,back,false),line:drum(k,s,back)})
  }
- return {name:'armoured muscle car',shell:shell.finish(),nose:nose.finish(),tail:rump.finish(),hood:roof.finish(),belly:under.finish(),wheels,paints,ink:[.024,.004],height:1.82,half:[1.06,2.24]}
+ return {name:'armoured muscle car',shell:shell.finish(),nose:nose.finish(),tail:rump.finish(),hood:roof.finish(),belly:under.finish(),wheels,paints,ink:[.024,.004],pipes:[[.475,.25,-2.12],[.625,.25,-2.12]],height:1.82,half:[1.06,2.24]}
 }
 
 return {createRaider}
@@ -3518,6 +3539,9 @@ modules.race=(()=>{
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
 const mix=(a,b,t)=>a+(b-a)*t
 const laps=3,topSpeed=60,lapLength=3600,finish=lapLength*laps,wall=8.22
+// Boost adds 5% to top speed. A full tank burns for BURN seconds and takes
+// REFILL seconds to fill again.
+const boosted=topSpeed*1.05,burn=3,refill=5
 // The draw only changes the bodywork. All distances are metres, time is
 // seconds and forces below are per unit mass, for every driver and model.
 const wide=1.16,long=2.2
@@ -3563,7 +3587,7 @@ function gap(a,b){
 }
 function car(s,x){
  const heading=road(s).angle
- return {s,x,model:0,travel:0,v:0,heading,course:heading,view:heading,yaw:0,lock:0,steer:0,slide:0,slip:0,shove:0,roll:0,sway:0,pitch:0,dive:0,rumble:0,bump:0,blocked:0,finishTime:null}
+ return {s,x,model:0,travel:0,v:0,heading,course:heading,view:heading,yaw:0,lock:0,steer:0,slide:0,slip:0,shove:0,roll:0,sway:0,pitch:0,dive:0,rumble:0,bump:0,blocked:0,fuel:1,spent:false,boost:false,flame:0,finishTime:null}
 }
 // Four racers line up in staggered boxes. The player starts from the back.
 // Rivals pick different lines but use the same controls as the player.
@@ -3634,6 +3658,8 @@ function cornering(c,dt){
  // Nose against the barrier, the car can pivot away from it even at rest.
  if(c.blocked*c.lock<0)rate=Math.max(rate,1.5)
  let target=c.lock*rate*(1+.35*c.slide)
+ // The rail holds the nose, so pushing harder cannot turn it any further in.
+ if(c.blocked*c.lock>0)target=c.yaw=0
  // Hold a full slide at about 34 degrees rather than spinning round.
  if(Math.abs(c.slip)>.6&&c.slip*target>0)target*=.25
  c.yaw=mix(c.yaw,target,1-Math.exp(-20*dt))
@@ -3647,7 +3673,17 @@ function cornering(c,dt){
  return v*swing/dt
 }
 
-function drive(c,turn,dt,brake=false){
+// Boost lasts as long as the driver holds it. Letting go refills the tank.
+// Running it dry locks the boost out until the tank is full again.
+function nitro(c,pressed,dt){
+ c.boost=pressed&&!c.spent
+ c.fuel=clamp(c.fuel+(c.boost?-dt/burn:dt/refill),0,1)
+ if(c.fuel===0)c.spent=true
+ else if(c.fuel===1)c.spent=false
+ c.flame=mix(c.flame,c.boost?1:0,1-Math.exp(-18*dt))
+}
+
+function drive(c,turn,dt,brake=false,boost=false){
  if(c.s>finish+230)return
  const t=road(c.s),previous=c.s,v=c.v
  const rough=clamp((Math.abs(c.x)-5.87)/.68,0,1)
@@ -3656,12 +3692,14 @@ function drive(c,turn,dt,brake=false){
 
  steering(c,turn,dt)
  powerslide(c,turn,brake,dt)
+ nitro(c,boost,dt)
  const course=c.course,corner=cornering(c,dt)
  // The throttle is always open unless the driver brakes. A strong launch
  // tails off toward top speed. Corners cost little, and a long slide more.
- const engine=brake?-(18-10*c.slide):15*(1-(v/62)**1.6)
+ const engine=brake?-(18-10*c.slide):c.boost?4+15*(1-(v/65)**1.6):15*(1-(v/62)**1.6)
  const acceleration=engine-5.9*t.grade-rough*5-9*Math.abs(sin(c.slip))
- c.v=clamp(v+acceleration*dt,0,topSpeed)
+ // The extra speed bleeds away over half a second once the boost ends.
+ c.v=clamp(v+acceleration*dt,0,c.boost?boosted:Math.max(topSpeed,v-6*dt))
  // Soft springs let the body lean out of a corner and settle with a wobble.
  c.sway+=(150*(clamp(-.0019*corner,-.1,.1)-c.roll)-13*c.sway)*dt
  c.roll+=c.sway*dt
@@ -3724,7 +3762,7 @@ function collide(a,b,side,impact){
  function push(c,angle,dv){
   const forward=c.v+dv*cos(angle),across=dv*sin(angle)
   c.course+=Math.atan2(across,forward)
-  c.v=Math.min(topSpeed,Math.hypot(forward,across))
+  c.v=Math.min(Math.max(topSpeed,c.v),Math.hypot(forward,across))
  }
  push(a,da,-impulse)
  push(b,db,impulse)
@@ -3748,7 +3786,7 @@ function touch(r,key,p,c,ds,dx){
  }
  r.contacts[key]=.35
 }
-function step(r,turn,dt,brake=false){
+function step(r,turn,dt,brake=false,boost=false){
  if(r.done)return
  const prev=r.time,{player:p,rivals,cars}=r
  r.time+=dt
@@ -3757,7 +3795,7 @@ function step(r,turn,dt,brake=false){
  const previous=p.s,pairs=[]
  cars.forEach((a,i)=>cars.slice(i+1).forEach((b,j)=>pairs.push([i*cars.length+i+1+j,a,b,gap(b,a),b.x-a.x])))
  const inputs=cars.map(c=>c===p?turn:pilot(c,cars,dt))
- cars.forEach((c,i)=>drive(c,inputs[i],dt,c===p&&brake))
+ cars.forEach((c,i)=>drive(c,inputs[i],dt,c===p&&brake,c===p&&boost))
  for(const key in r.contacts)r.contacts[key]=Math.max(0,r.contacts[key]-dt)
  // Parting one pair can push a car into the next, so go round more than once.
  for(let i=0;i<3;i++)for(const [key,a,b,ds,dx] of pairs)touch(r,key,a,b,ds,dx)
@@ -3775,7 +3813,7 @@ function step(r,turn,dt,brake=false){
  if(p.recorded){r.won=r.place===1;r.done=true;r.time=p.finishTime}
 }
 
-return {road,clamp,lapLength,gap,finish,newRace,step,topSpeed,laps}
+return {road,clamp,lapLength,gap,finish,newRace,step,topSpeed,boosted,burn,refill,laps}
 })();
 modules.motor=(()=>{
 const {road,clamp}=modules.race
@@ -5205,7 +5243,8 @@ const {createBloom}=modules.bloom
 const {createTurtle}=modules.turtle
 const {createCloud}=modules.cloud
 const {createRaider}=modules.raider
-// Every car in the draw. A driver's MODEL is an index into this list.
+// Every car in the draw. A driver's MODEL is an index into this list. PIPES
+// are the exhausts on the right of the cars that have them.
 const garage=[createCoupe(),createHalo(),createBloom(),createTurtle(),createCloud(),createRaider()],drawCar=createCars()
 const sin=Math.sin,cos=Math.cos
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
@@ -5326,6 +5365,26 @@ function makeRenderer(canvas){
    }
    g.globalAlpha=1
   }
+  // Fire from the exhausts while boosting: orange, yellow and a pale core.
+  const pipes=garage[p.model].pipes
+  if(pipes&&p.flame>.05&&!inspect){
+   const t=road(p.s),hs=sin(p.heading),hc=cos(p.heading),grade=t.grade*cos(p.heading-t.angle)
+   for(const [tint,size,reach] of [['#ff4f1c',.135,1],['#ffb01f',.095,.74],['#fff7cf',.052,.48]]){
+    g.fillStyle=tint;g.beginPath()
+    pipes.forEach(([across,height,behind],i)=>{for(const side of [-1,1]){
+     // Each pipe licks to its own beat.
+     const beat=r.time*47+i*2.1+side,length=reach*p.flame*(.82+.13*sin(beat)+.09*sin(beat*2.3))
+     for(let j=0;j<=24;j++){
+      const k=j/24,z=behind-length*k,x=side*across,lift=height-x*p.roll+z*p.pitch+z*grade+.1*k*k
+      const at=cam.project(t.x+t.cos*p.x+hs*z+hc*x,t.h+lift,t.z-t.sin*p.x+hc*z-hs*x)
+      if(at[3]<1)continue
+      const radius=at[2]*size*(.72+.9*k)*(1-k)**.7*(.7+.3*p.flame)
+      g.moveTo(at[0]+radius,at[1]);g.arc(at[0],at[1],radius,0,Math.PI*2)
+     }
+    }})
+    g.fill()
+   }
+  }
   const scrape=p.blocked&&p.v>6?.55:0
   if((p.rumble>0&&p.v>1)||p.bump>0){
    const side=p.x>0?1:-1,origin=cam.locate(p.s-2,p.x+side,0.2)
@@ -5375,7 +5434,7 @@ const view=makeRenderer(el('world'))
 const game=el('game'),pause=el('pause'),sound=el('sound'),result=el('result'),callout=el('callout')
 const pointer=new Map(),keys=new Set()
 let inspection=0,drag=null
-let race,draw,paused=false,last=0,finishDelay=0,steer=0,brake=false
+let race,draw,paused=false,last=0,finishDelay=0,steer=0,brake=false,boost=false
 // The box runs through every car, slows down and lands on the player's. The
 // cars on the grid change with it. The rivals draw from the others at random, so
 // one race never has the same car twice.
@@ -5495,10 +5554,13 @@ function drawMap(p,rivals){
 }
 function showHUD(){
  const p=race.player
- // Highlight the way off the barrier during a scrape.
- const pinned=p.blocked&&!paused&&!race.done
- el('left').classList.toggle('recover',!!pinned&&p.blocked>0)
- el('right').classList.toggle('recover',!!pinned&&p.blocked<0)
+ // Point the way off the barrier when the car is stuck on it.
+ const pinned=p.v<22&&!paused&&!race.done?p.blocked:0
+ el('hintLeft').classList.toggle('recover',pinned>0)
+ el('hintRight').classList.toggle('recover',pinned<0)
+ el('fuel').style.transform='scaleX('+p.fuel.toFixed(3)+')'
+ el('gauge').setAttribute('aria-valuenow',String(Math.round(p.fuel*10)*10))
+ for(const name of ['tank','boost'])el(name).classList.toggle('spent',p.spent)
  setText(el('speed'),String(Math.round(p.v*3.6)))
  setText(el('clock'),timeFormat(race.clock))
  const n=race.splits.length
@@ -5544,12 +5606,13 @@ function input(){
  // the car, and the previous input never carries over after release.
  if(!paused&&!race.done&&!document.hidden)advance(performance.now())
  const left=keys.has('ArrowLeft')||keys.has('KeyA'),right=keys.has('ArrowRight')||keys.has('KeyD')
- // Each finger steers left (-1), steers right (1) or brakes (0).
+ // Each finger steers left (-1), steers right (1), brakes or boosts.
  const fingers=Array.from(pointer.values())
- steer=fingers.findLast(v=>v)??Number(right)-Number(left)
- brake=fingers.includes(0)||keys.has('ArrowDown')||keys.has('KeyS')
+ steer=fingers.findLast(v=>typeof v==='number')??Number(right)-Number(left)
+ brake=fingers.includes('brake')||keys.has('ArrowDown')||keys.has('KeyS')
+ boost=fingers.includes('boost')||keys.has('ArrowUp')||keys.has('KeyW')
  for(const name of ['brakeLeft','brakeRight'])el(name).classList.toggle('held',brake)
- el('left').classList.toggle('held',steer<0);el('right').classList.toggle('held',steer>0)
+ el('boost').classList.toggle('held',boost)
 }
 function clear(){drag=null;keys.clear();pointer.clear();input()}
 function togglePause(){
@@ -5574,7 +5637,7 @@ game.addEventListener('pointerdown',e=>{
  }
  if(race.done){restart();return}
  game.setPointerCapture(e.pointerId)
- pointer.set(e.pointerId,e.target.closest('.brake')?0:side(e));input()
+ pointer.set(e.pointerId,e.target.closest('.pad')?'brake':e.target.closest('#boost')?'boost':side(e));input()
 })
 game.addEventListener('pointermove',e=>{
  if(paused&&drag?.id===e.pointerId){
@@ -5586,7 +5649,8 @@ game.addEventListener('pointermove',e=>{
   }
   return
  }
- if(pointer.get(e.pointerId)&&pointer.get(e.pointerId)!==side(e)){
+ // A finger that began on a pedal or the boost stays on it.
+ if(pointer.get(e.pointerId)===-side(e)){
   pointer.set(e.pointerId,side(e));input()
  }
 })
@@ -5607,7 +5671,7 @@ window.addEventListener('keydown',e=>{
  if(e.code==='KeyR'&&!race.done){if(paused)togglePause();restart();return}
  if(race.done){if(['Space','Enter','KeyR'].includes(e.code))restart();return}
  if(['Space','KeyP','Escape'].includes(e.code)){e.preventDefault();togglePause();return}
- if(!paused&&['ArrowLeft','ArrowRight','ArrowDown','KeyA','KeyD','KeyS'].includes(e.code)){e.preventDefault();keys.add(e.code);input()}
+ if(!paused&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyA','KeyD','KeyW','KeyS'].includes(e.code)){e.preventDefault();keys.add(e.code);input()}
 })
 window.addEventListener('keyup',e=>{keys.delete(e.code);input()})
 window.addEventListener('blur',clear)
@@ -5619,7 +5683,7 @@ function advance(now){
  if(draw)dt=spin(dt)
  while(dt>0&&!race.done){
   const slice=Math.min(dt,1/120)
-  step(race,steer,slice,brake);dt-=slice
+  step(race,steer,slice,brake,boost);dt-=slice
  }
  if(race.done){
   finishDelay=now;clear()
