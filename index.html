@@ -3568,10 +3568,10 @@ const {Raider,inset}=modules.raider
 // drawings: X from the centreline, Y above the road, S from nose to tail, all
 // in pixels of the side drawing. Every tone is the drawings' own and flat.
 const ink=0,pearl=1,hi=2,light=3,silver=4,soft=5,mid=6,base=7,dusk=8,dark=9,deep=10,roof=11,roofLow=12,band=13,glass=14,pane=15,sheen=16,coal=17,slat=18,
- white=19,ice=20,red=21,redHi=22,wine=23,blood=24,rubber=25,tread=26,wall=27,rim=28,alloy=29,alloyLow=30,barrel=31,discs=32,crimson=33,trim=34
+ white=19,ice=20,red=21,redHi=22,wine=23,blood=24,rubber=25,tread=26,wall=27,rim=28,alloy=29,alloyLow=30,barrel=31,discs=32,crimson=33,trim=34,gloss=35
 const paints=[
- [5,5,6],[218,218,220],[192,192,194],[174,173,176],[158,157,160],[142,141,144],[123,122,126],[109,108,111],[92,91,94],[78,78,80],[68,68,70],[46,46,47],[38,38,39],[60,60,61],[20,20,21],[28,28,29],[43,43,44],[13,13,14],[36,36,37],
- [248,250,250],[214,228,226],[226,30,24],[250,98,94],[116,8,10],[62,12,14],[27,27,28],[34,34,35],[46,46,47],[208,208,210],[156,156,158],[106,106,108],[50,50,52],[30,30,31],[172,12,10],[96,96,98]
+ [5,5,6],[203,203,206],[186,186,189],[174,173,176],[158,157,160],[142,141,144],[123,122,126],[109,108,111],[92,91,94],[78,78,80],[68,68,70],[46,46,47],[38,38,39],[60,60,61],[20,20,21],[28,28,29],[43,43,44],[13,13,14],[36,36,37],
+ [248,250,250],[214,228,226],[226,30,24],[250,98,94],[116,8,10],[62,12,14],[27,27,28],[34,34,35],[46,46,47],[208,208,210],[156,156,158],[106,106,108],[50,50,52],[30,30,31],[172,12,10],[96,96,98],[218,218,220]
 ].map(c=>[...c,8])
 const size=.0065,axles=[210,618.5],hubs=[60.5,63.5],arches=[66,70]
 const place=([x,y,s])=>[x*size,y*size,(386-s)*size]
@@ -3642,10 +3642,11 @@ const ridge=rail([296,149],[302,152.4],[310,157],[318,161.8],[326,166.2],[342,17
 const vault=(x,s)=>{const [w,y]=eave(s),k=min(1,abs(x)/max(.01,w));return [x,y+(ridge(s)-y)*(1-k**3.1),s]}
 const window=(s,y)=>{const [a,b]=foot(s),[c,d]=eave(s),k=clamp((y-b)/max(1,d-b),-.1,1);return y>d?[c*(1-clamp((y-d)/max(.5,ridge(s)-d),0,1))**(1/3.1),y,s]:[lerp(a,c,k)+4*sin(PI*clamp(k,0,1)),y,s]}
 
-// Both halves meet in the middle, so nothing there may lean to one side.
+// Both halves meet in the middle, so nothing there may lean to one side. The
+// skin comes to a point at the nose and tail, which face up and outward.
 class Coupe extends Raider{
  constructor(){super(place)}
- add(p,n,m,s){return super.add(p,abs(p[0])<1e-4?unit([0,n[1],n[2]]):n,m,s)}
+ add(p,n,m,s){return super.add(p,abs(p[0])>1e-4?n:m%1||abs(n[1])+abs(n[2])>.01?unit([0,n[1],n[2]]):p[2]<386?[0,.53,-.85]:[0,1,0],m,s)}
 }
 
 // Where the light upper half of the flanks and bumpers meets the dark lower one.
@@ -3661,15 +3662,15 @@ function body(m){
  const rows=[cols.map(([u,b])=>{const [x,y,s]=low(u,b()),r=at(u);return [max(0,x-12*r[6]),y,s-12*r[7]]})]
  for(let j=0;j<=14;j++)rows.push(cols.map(([u,b])=>{const [,s,top]=at(u),y=b(),mid=clamp(shade(s),y,top);return low(u,j<=6?lerp(y,mid,j/6):lerp(mid,top-(j===14?0:.01),(j-6)/8))}))
  for(let j=1;j<=10;j++)rows.push(cols.map(([u],i)=>{const [,s,y]=at(u);return i&&i<cols.length-1?shoulder(s)(1-j/10):[0,y,s]}))
- for(let j=1;j<=7;j++)rows.push(cols.map(([u])=>{
-  const [,s]=at(u),[xc]=crest(s),inside=s>296&&s<636?foot(s)[0]-3:0,x=lerp(xc,min(xc,inside),j/7)
-  return inside?[x,min(crest(s)[1],foot(s)[1]+.4)-(j===7?6:0),s]:over(x,s)
+ for(let j=1;j<=14;j++)rows.push(cols.map(([u])=>{
+  const [,s]=at(u),[xc,yc]=crest(s),inside=s>296&&s<636?max(0,foot(s)[0]-3):0,x=lerp(xc,min(xc,inside),j/14)
+  return inside?[x,lerp(yc,min(yc,foot(s)[1]+.4),j/14),s]:over(x,s)
  }))
- m.loft(rows,(j,i)=>j<1?coal:j<7?dark:j<15&&at(cols[i][0])[1]<128?dusk:base,{out:([x,y,s])=>[x,(y-90)*1.2,(s-386)*.4]})
+ m.loft(rows,(j,i)=>j<1?coal:j<7?dark:j<15&&at(cols[i][0])[1]<150&&rows[j+1][i][1]<109?dusk:base,{out:([x,y,s])=>[x,(y-90)*1.2,(s-386)*.4]})
  // The arches close into the dark.
  for(const k of [0,1]){
   const e=seq(33,i=>{const a=PI*i/32;return beside(axles[k]-arches[k]*cos(a),max(k?26:16,hubs[k]+arches[k]*sin(a)))})
-  for(const side of both)m.stitch(e.map(([x,y,s])=>[[x-.3,y,s],[x-52,y,s]].map(p=>m.add(p,[0,0,0],ink,side))))
+  for(const side of both)m.stitch(e.map(([x,y,s])=>[[x-11.6,y,s],[x-52,y,s]].map(p=>m.add(p,[0,0,0],ink,side))))
  }
 }
 
@@ -3679,7 +3680,7 @@ function flanks(m){
  const arc=(q,r,a,b,n=20)=>seq(n+1,i=>{const w=lerp(a,b,i/n)*PI/180;return [axles[q]-r*cos(w),hubs[q]+r*sin(w)]}),fade=t=>min(1,5*t,5*(1-t))
  // The fender: light on its shoulder, running out along the crease in the door.
  fill([[150,109.6],[158,116],[166,122.5],[180,130.5],[195,136],[215,139.6],[235,139.8],[260,137],[290,132.6],[320,127],[345,123.6],[380,121.4],[405,121.8],[425,123],[450,125],[470,126.4,1],[450,124.4],[400,120.4],[330,114.4],[276,110.4,1],...arc(0,71,136,44,18).map(p=>[...p,1]),[158,109.6,1]],silver)
- fill([[206,138.8],[215,139.6],[235,139.8],[260,137],[290,132.6],[320,127],[345,123.6],[380,121.4],[405,121.8],[425,123],[450,125],[470,126.4,1],[450,124.4],[400,120.4],[330,114.4],[291,112,1],[263,121],[249,121.6,1],[236,127.4],[222,131],[206,131.8,1]],light,1.15)
+ fill([[184,133.2,1],[195,136],[206,138.8],[215,139.6],[235,139.8],[260,137],[290,132.6],[320,127],[345,123.6],[380,121.4],[405,121.8],[425,123],[450,125],[470,126.4,1],[450,124.4],[400,120.4],[330,114.4],[291,112,1],[263,121],[249,121.6,1],[236,127.4],[222,131],[206,131.2],[194,131.4]],light,1.15)
  fill([[249,121.6],[263,121],[291,112,1],[276,110.4,1],[262.4,110.6,1],[256.4,116,1]],mid,1.4)
  fill([[255,144],[290,142.6],[326,139.6],[330,134],[326,127.6,1],[312,130.4],[290,135.6]],dusk,.6)
  // The door: a shadow under the crease and a second light along its foot.
@@ -3721,11 +3722,11 @@ function lids(m,back){
  fill([[67,239],[76,232],[95,280],[103,302,1],[88,280]],dusk,.6)
  const vent=[[29,137],[36,143],[44,152],[51,163],[58,178],[63.4,198],[66,220],[66,234],[63,238.4],[50,230],[36,224.4],[33,182],[29,142]]
  fill(vent,ink,1);for(const [a,b,c,d] of [[33,152,43,159],[34,166,51,176],[35,180,56,191],[36,195,60,207],[38,210,62,224]])draw([[a,b],[c,d]],2,slat,{lift:1.3,n:1})
- draw([[21,93.6],[30,97],[40,101],[50,107],[60,115],[70,126],[80,140],[88,155],[95,172],[101,190],[105,208],[108,225],[110,250],[111,280],[113,318]],1.5,barrel,{taper:t=>min(1,4*(1-t)+.4)})
+ draw([[0,92.4],[12,92.6],[21,93.8],[30,97],[40,101],[50,107],[60,115],[70,126],[80,140],[88,155],[95,172],[101,190],[105,208],[108,225],[110,250],[111,280],[113,318]],1.3,barrel,{taper:t=>min(1,4*(1-t)+.4)})
  // The black cowl at the foot of the windscreen.
  fill([[0,277],[45,280.6],[72,287.6],[100,302],[113,320],[115,338,1],[104,338],[93,326],[70,312],[48,304],[20,298.4],[0,297.6,1]],ink,1);draw([[0,289.6],[44,292.6],[70,299.6],[92,314],[104,328]],2.6,band,{lift:1.3})
  // The deck behind the cabin falls to a vent, in a ring of light.
- const deck=back.panel(over,[60,650],[0,1,0]),lay=(l,mat,k,o)=>back.art(deck,path(l,3),mat,k,{cell:8,step:8,...o}),edge=[[81,621],[73,645],[63,668],[51,685],[41,691],[30,694],[0,695.6]]
+ const deck=back.panel(over,[60,650],[0,1,0]),lay=(l,mat,k,o)=>back.art(deck,path(l,3),mat,k,{cell:8,step:8,...o}),edge=[[81,621],[73,645],[63,668],[51,685],[41,691],[30,694],[14,695.4],[0,695.6]]
  lay([...edge.map((p,i)=>i===6?[...p,1]:p),[0,628,1]],dusk,.5)
  lay([[107,556],[102.6,580],[98,602],[92,624],[84,645],[74,664],[63,682],[51,694],[36,701.4],[0,704,1],...[...edge].reverse(),[88.6,602],[95,578]],light,.6)
  lay([[0,670],[36,669],[60,667,1],[62,669.4],[50.6,684],[41,689.6],[30,692.4],[0,694,1]],ink,.8);lay([[0,675],[34,674.4],[50,673],[44,684],[32,688.4],[0,690,1]],coal,1)
@@ -3737,9 +3738,9 @@ const lower=rail([0,8],[5,15],[13,21.5],[20,28],[30,36.5],[57,61.5],[74.5,77],[9
 function face(m){
  const on=m.panel(ahead,[60,60],[0,.2,-1]),fill=(l,mat,k=.5,o)=>m.art(on,A(path(l,3)),mat,k,{cell:7,step:7,...o}),draw=(l,w,mat,o)=>m.line(on,A(l),w,mat,{n:3,lift:1.2,...o})
  const crease=[[149.4,111],[148,104],[146,99],[143,95],[138,91.5],[130,89],[120,87],[105,84.6],[90,82.4],[75,80.3],[60,78.2],[45,76.6],[30,75.5],[15,74.9],[0,74.7]]
- fill([...crease.slice(0,11),[54,78.4,1],[62,83],[70,88],[76,91,1],[90,92.4],[100,94],[115,97],[126,100],[131,104],[133,109,1]],silver,.8)
- fill([[149.4,111],[148,104],[146,99],[143,95],[138,91.5],[130,89],[120,87],[107,85,1],[118,93],[127,100.4,1],[131,104],[133,109,1]],light,1)
- draw(crease,1.6,pearl)
+ fill([[149.4,108,1],...crease.slice(1,11),[54,78.4,1],[62,83],[70,88],[76,91,1],[90,92.4],[100,94],[115,97],[126,100],[131,104],[133,108,1]],silver,.8)
+ fill([[149.4,108,1],[148,104],[146,99],[143,95],[138,91.5],[130,89],[120,87],[107,85,1],[118,93],[127,100.4,1],[131,104],[133,108,1]],light,1)
+ draw(crease,1.4,pearl,{taper:t=>min(1,7*t)})
  // The slot in the middle and the bright keel below it.
  fill([[0,100],[11,100],[10.4,90],[9.8,80],[11,75,1],[0,74.6,1]],light,.6);fill([[0,101],[11.6,101],[10,94.4,1],[0,94.4,1]],soft,.8);fill([[16,109.4],[10.6,101],[9.8,91.6],[12.6,97]],dusk,.9)
  fill([[0,111.4,1],[15,111.4,1],[16.6,110],[15.8,106.4],[14,103.4],[12,102.2,1],[0,102.2,1]],ink,1)
@@ -3750,7 +3751,7 @@ function face(m){
  fill([[127.2,126.5],[124.5,127.4],[122.5,126],[123,121],[122,114],[119.5,108.5],[115.5,105.6],[113,104],[115,103.2],[119,104],[123.5,106.5],[126.5,111],[127.8,118]],white,1.5,{cell:5})
  const bulb=(l,mat,k)=>fill(l,mat,k,{cell:20,step:20});bulb([[120,118],[118.4,121],[116.4,120],[115,116],[116,112.6],[118.6,113.4]],hi,1.5);bulb([[117.6,117],[116.6,117.6],[116,114.8],[117.2,114]],slat,1.7)
  bulb([[112,111.6],[110,115.6],[105,115.2],[102.5,111.5],[102.3,107],[105,105.2],[109,106],[111.6,108.6]],white,1.5);bulb([[110,111],[108.4,113.6],[105.6,113.2],[104.2,110.6],[104.2,107.8],[106,106.8],[108.6,107.6]],ice,1.7);bulb([[98.6,107.4],[96.5,109.4],[92,106.2],[88,101.8],[89.4,100.6],[93,101.2],[97,103]],white,1.5);bulb([[96.6,106],[95.4,107],[92,104.2],[90.6,102.4],[93.4,102.8],[95.8,104]],ice,1.7)
- draw([[108,126.8],[100,120],[90,110.6],[80,101],[72,94],[64,87.4],[56,81]],1.9,pearl,{taper:t=>min(1,6*t,2*(1-t))})
+ draw([[108,126.8],[100,120],[90,110.6],[80,101],[72,94],[64,87.4],[56,81]],1.5,hi,{taper:t=>min(1,6*t,2*(1-t))})
  // One dark opening from side to side. Body coloured struts cut it in three.
  fill([[0,57],[48,57.6],[60,59.6],[80,64],[100,67.6],[118,70.6],[126,70.6],[131,69],[135,65],[138,57],[141,45],[142.6,34],[142,30.5],[139.5,28.6],[125,27],[110,25.6],[100,24],[90,19],[80,17],[66,16],[0,15.4,1]],ink,.8)
  fill([[80,31],[67,41],[52,24],[78,25]],coal,1);for(const [a,b,c] of [[60,46,44.6],[60,38,36.8],[55,31,29.6],[62,23.4,21.6]])draw([[a,b],[a*.5,(b+c)/2-.2],[0,c]],1.5,slat,{lift:1.1})
@@ -3765,9 +3766,9 @@ function face(m){
  // The chin and the splitter follow the nose round.
  const sweep=(row,tones,xs)=>m.prism([...xs.slice(1).reverse().map(x=>row(x).map(([x,...p])=>[-x,...p])),...xs.map(row)],(j,i)=>tones[i],{sides:once,ends:[dark,dark]})
  const plan=rail([0,39.5],[30,41],[56,45.6],[78,54.6],[96,66],[112,80.6],[126,95.6],[136,111],[143,128],[146.4,142],[147.4,147])
- sweep(x=>{const s=ahead(x,30)[2]-2;return [[x*.9,33,s+12],[x*.98,32.6,s+2],[x,30.4,s-.6],[x,28,s],[x*.94,26.4,s+9]]},[soft,hi,band,ink,ink],[0,16,32,48,60,70,77])
+ sweep(x=>{const s=ahead(x,30)[2]-2;return [[x*.9,33,s+12],[x*.98,32.6,s+2],[x,30.4,s-.6],[x,28,s],[x*.94,26.4,s+9]]},[soft,hi,band,coal,coal],[0,16,32,48,60,70,77])
  const lift=x=>8*clamp((x-128)/14,0,1)**1.4
- sweep(x=>{const s=plan(x),k=lift(x),b=d=>min(148,s+d);return [[x*.9,23,b(14)],[x*.985,20+k,b(4)],[x,17.6+k*.3,s],[x,14.8+k*.2,b(.4)],[x*.97,12,b(5)],[x*.85,12,b(18)]]},[ink,dark,barrel,ink,ink,ink],[0,20,40,56,70,84,98,110,121,130,137,143,147.4])
+ sweep(x=>{const s=plan(x),k=lift(x),b=d=>min(148,s+d);return [[x*.9,23,b(14)],[x*.985,20+k,b(4)],[x,17.6+k*.3,s],[x,14.8+k*.2,b(.4)],[x*.97,12,b(5)],[x*.85,12,b(18)]]},[coal,dark,barrel,coal,coal,coal],[0,20,40,56,70,84,98,110,121,130,137,143,147.4])
  m.wire([0,20,40,56,70,84,98,110,121,130,137,143,147.4].map(x=>[x,17.8+lift(x)*.3,plan(x)-.7]),1,silver)
  m.prism([[[137,18,112],[144.6,18,130],[148,18,148],[142,18,148]],[[142.4,27,123],[145.6,27.6,134],[148,27.6,147],[144,27,147]]],()=>deep,{ends:[deep,deep]});m.wire([[137.6,18.6,111],[142.6,27.4,122.4],[145.8,28,134],[148,28,147]],1,soft)
 }
@@ -3779,7 +3780,7 @@ function rear(m){
  fill([[0,152.6],[60,152.4],[100,151],[116,149.6,1],[56,147,1],[52,141,1],[0,141,1]],dark,.6);fill([[0,141],[53,141,1],[61,133],[67,127,1],[0,127,1]],mid,.6)
  fill([[0,127],[66,127,1],[74,126],[84,124],[130,124],[137,127],[140,136],[143,140,1],[142.6,126],[140,117],[135,113],[128,111.6],[100,111],[0,111,1]],silver,.6);fill([[0,127],[66,127,1],[74,126],[80,124,1],[92,111,1],[0,111,1]],light,.8)
  draw([[142.4,132],[141.4,122],[138.4,115],[132,112],[120,111.4],[100,111.2],[50,111.2],[0,111.2]],1.8,pearl,{taper:t=>min(1,5*t)});draw([[53,144.6],[26,144.6],[0,144.6]],2.6)
- fill([[0,110],[128,110],[146,106],[148,98],[126,97],[0,98,1]],dusk,.5)
+ fill([[0,109.6,1],[126,109.6,1],[146,106],[148,98],[126,97],[0,98,1]],dusk,1)
  // Lamps: a glowing hook in dark red glass.
  const lamp=path([[139.5,139],[138.5,131],[135,124.5],[129,121.5],[115,121],[85,121],[74,125],[63,134],[52.6,144.8,1],[70,148],[90,149.4],[115,149.8],[128,148.5],[136,146],[139,143]],3)
  m.slab(on,R(lamp),ink,{h:1.6,rim:0,cell:6});const glow=(l,mat,k)=>m.art(on,path(l,3),mat,k,{cell:6,step:3})
@@ -3792,15 +3793,15 @@ function rear(m){
  const half=path([[0,88.5,1],[36,88.5,1],[43,87],[48,81],[54,75],[57,73.4],[80,72.8],[96,71.6],[103,68],[112,59],[120,49],[128,37],[133,33.4],[147,31,1],[148,27],[142,23],[132,21.4],[0,21,1]],3)
  const ring=R(half);m.slab(on,ring,pane,{h:5,rim:0,cell:9,wall:ink});m.line(on,ring.slice(0,-1).slice(0,30),2.4,ink,{n:1,lift:5.2})
  const put=(l,mat,k=5.4,o)=>fill(l,mat,k,{cell:12,step:9,...o}),rule=(l,w,mat,k=5.7,o)=>draw(l,w,mat,{lift:k,...o})
- put([[0,45],[52,45],[60,41],[66,33],[72,24],[74,21.4,1],[0,21.4,1]],coal);put([[0,85.6],[36.4,85.6,1],[37,84.4,1],[37,61.4,1],[36.4,60.2,1],[0,60.2,1]],ink);put([[0,84],[34.6,84,1],[35.6,83,1],[35.6,62.8,1],[34.6,61.8,1],[0,61.8,1]],glass,5.7)
+ put([[0,45],[40,45],[50,44.8],[58,42],[66,33],[72,24],[74,21.4,1],[0,21.4,1]],coal);put([[0,85.6],[36.4,85.6,1],[37,84.4,1],[37,61.4,1],[36.4,60.2,1],[0,60.2,1]],ink);put([[0,84],[34.6,84,1],[35.6,83,1],[35.6,62.8,1],[34.6,61.8,1],[0,61.8,1]],glass,5.7)
  put([[101,63.6],[95,67.2],[62.5,68.6],[67,64.2]].map(p=>[...p,1]),crimson,5.7)
- rule([[130,33],[124,41],[116,51],[110,56],[104,58.6],[96,59.6],[72,60],[62,59.2],[57,55.6],[52,54.6,1],[0,54.6]],3,trim);rule([[122,29],[118,25.6],[76,25],[70,28],[64,36],[58,43],[50,45.8,1],[0,45.8]],2.4,band)
+ rule([[130,33],[124,41],[116,51],[110,56],[104,58.6],[96,59.6],[72,60],[62,59.2],[57,56],[50,54.6],[40,54.6],[0,54.6]],3,trim);rule([[122,29],[118,25.6],[76,25],[70,28],[64,36],[58,43],[50,45.8],[40,46],[0,46]],2.4,band)
  const pipe=path([[117.4,31.4],[115,29.7,1],[79,29.7,1],[74.4,32],[72,35.4,1],[67.6,44,1],[67,47.6],[69,50.4],[73,51.4,1],[97,50.8,1],[101,49.8],[104.4,47,1],[116.6,33.4,1]],3)
- const mouth=R(pipe),back=x=>730.5-(abs(x)-67)*.13,flat=m.panel((x,y)=>[x,y,back(x)],[80,40],[0,0,1]),tip=(k,s)=>inset(mouth,k).map(([x,y])=>[x,y,back(x)-s])
- m.prism([tip(-.6,22),tip(-.6,1.6),tip(0,0)],j=>j?rim:barrel,{ends:[ink,rim]});m.art(flat,inset(mouth,2.3),ink,.3,{cell:12});m.line(flat,[...inset(mouth,1),inset(mouth,1)[0]],.8,white,{n:1,lift:.4})
+ const mouth=R(pipe),back=x=>730-(abs(x)-67)*.23,flat=m.panel((x,y)=>[x,y,back(x)],[80,40],[0,0,1]),tip=(k,s)=>inset(mouth,k).map(([x,y])=>[x,y,back(x)-s])
+ m.prism([tip(-.6,22),tip(-.6,1.6),tip(0,0)],j=>j?alloy:barrel,{ends:[ink,alloy]});m.art(flat,inset(mouth,2.3),ink,.3,{cell:12});m.line(flat,[...inset(mouth,1),inset(mouth,1)[0]],.9,gloss,{n:1,lift:.4})
  for(const x of [33])m.slab(on,[[x-2.6,43],[x+2.6,43],[x+2.6,20],[x-2.6,20]],band,{h:9,rim:0,cell:10})
  // Lines that run up the haunch, and light along the lip.
- const top=m.panel(over,[60,690],[0,1,0]);m.line(top,[[125,652],[119,676],[111,697]],1.3,barrel,{lift:2,n:4})
+ const top=m.panel(over,[60,690],[0,1,0]);m.line(top,[[129,604],[128.6,630],[125,654],[119,677],[110,699]],1.2,barrel,{lift:2,n:5,taper:t=>min(1,3*t)})
  m.wire(seq(30,i=>{const [x,s,y]=at(lerp(abreast(684),whole,i/29));return [x,y+.3,s+.4]}),1,pearl)
 }
 
@@ -3821,39 +3822,41 @@ function cabin(m){
  // From the side: the windows and the pillar between them.
  const by=m.panel(window,[450,170],[1,0,0]),lay=(l,mat,k=.4,o)=>m.art(by,path(l,3),mat,k,{cell:10,step:7,...o}),rule=(l,w,mat,o)=>m.line(by,l,w,mat,{n:3,lift:1,...o})
  const view=[[352,149.4],[372,161],[390,173],[405,184.4],[414,190.6],[425,191.4],[445,191],[470,188.6],[490,185.6],[511,181.4],[530,176.6],[548,171.6],[562,167.6,1],[540,161.6],[510,157],[450,151.8],[400,149.4]]
- lay(inset(path(view,3),-1.7),ink,.35);lay(view,glass,.7);lay([[514,180.8],[530,176.6],[548,171.6],[562,167.6,1],[540,161.8],[511,157.4,1]],pane,.9);lay([[528,177],[548,171.6],[562,167.6,1],[550,166.6],[538,170]],slat,1.1);rule([[511.6,182],[512.4,174],[509.6,165],[508,156.6]],2.2,ink,{lift:1.3})
- m.wire(seq(16,i=>{const s=lerp(333,404,i/15),[x,y]=eave(s);return [x+.6,y+.9,s]}),1.3,hi);m.wire(seq(26,i=>{const s=lerp(341,620,i/25),[x,y]=foot(s);return [x+.8,y+.4,s]}),1.5)
+ lay(inset(path(view,3),-1.4),ink,.35);lay(view,glass,.7);lay([[366,157],[420,160],[470,163.6],[508,167,1],[507.4,157,1],[450,151.8],[400,149.4],[352,149.4,1]],pane,.9);lay([[514,180.8],[530,176.6],[548,171.6],[562,167.6,1],[540,161.8],[511,157.4,1]],pane,.9);lay([[528,177],[548,171.6],[562,167.6,1],[550,166.6],[538,170]],slat,1.1);rule([[511.6,182],[512.4,174],[509.6,165],[508,156.6]],2.2,ink,{lift:1.3})
+ m.line(on,seq(18,i=>{const s=lerp(333,412,i/17);return [eave(s)[0]*.975,s]}),2.8,hi,{n:1,lift:1.1,taper:t=>min(1,4*(1-t))});m.wire([...seq(26,i=>lerp(341,620,i/25)),624,627.4,630.4,632.8,634.4,635.2,635.8,636].map(s=>{const [x,y]=foot(s);return [x+.8*min(1,x/40),y+.5,s+.6]}),1.5)
 }
 
 // Mirrors on black stalks.
 function mirrors(m){
- const ring=(x,k,s,y)=>seq(16,i=>{const a=tau*i/16,c=cos(a),d=sin(a);return [x,y+10.6*k*d*(d>0?1:.92),s+18.6*k*(c>0?c:c*.96)]})
- const stops=[[113.6,.5,380,157],[116,.82,381,157],[120.6,1,382.4,156.8],[127,1,384.4,156.6],[134.6,.9,387,156.6],[142,.68,390,157],[147,.42,392.4,157.4],[149,.18,394,157.6]]
- m.prism(stops.map(p=>ring(...p)),(j,i)=>i<8?j<1?mid:i<2||i>5?soft:silver:i<9||i>14?dusk:dark,{ends:[dark,soft]})
- m.wire(stops.slice(0,-1).map(([x,k,s,y])=>[x,y+.6,s-18*k]),.9,pearl);m.wire(stops.slice(1,-2).map(([x,k,s,y])=>[x,y+9.4*k,s-8.4*k]),.8,hi)
+ const ring=(x,k,s,y)=>seq(18,i=>{const a=tau*i/18,c=cos(a),d=sin(a);return [x,y+k*d*(d>0?9.4:6.6),s+18.6*k*(c>0?c:c*.96)]})
+ const stops=[[113.6,.5,380,158.6],[115.4,.8,381,158.4],[119.6,1,382.4,158.2],[126,1.02,384.2,158],[133,.95,386.4,158],[139.6,.82,388.6,158.2],[144.6,.64,390.6,158.4],[147.6,.44,392,158.6],[149.2,.22,393,158.8],[149.6,.06,393.4,158.8]]
+ m.prism(stops.map(p=>ring(...p)),(j,i)=>i<9?j<1?mid:i<2||i>6?soft:silver:i<10||i>16?dusk:dark,{ends:[dark,silver]})
+ const edge=(l,w,mat,h,d)=>m.wire(l.map(([x,k,s,y])=>[x,y+h*k,s-d*k]),w,mat)
+ edge(stops.slice(0,-2),.8,pearl,.4,18);edge(stops.slice(1,-3),.7,hi,8.4,8.4)
  const stalk=(x,y,s,a,b)=>seq(10,i=>[x+a*cos(tau*i/10),y,s+b*sin(tau*i/10)])
- m.prism([stalk(140,129,354,5,7.4),stalk(139.4,133.6,356,6,8.4),stalk(135,141,368,6,7.6),stalk(128,149,380,7,9)],(j,i)=>(i<2||i>7?sheen:coal)+.5,{ends:[coal+.5,coal+.5]})
+ m.prism([stalk(140.4,132,355,5,8.4),stalk(139.6,136,357.4,6,9.4),stalk(135,142.6,367,6,9.6),stalk(128,151,379,7,11)],(j,i)=>(i<1||i>8?sheen:coal)+.5,{ends:[coal+.5,coal+.5]})
 }
 
 // Blades along the sills.
 function skirts(m){
- const stops=[277,300,330,370,420,470,500,530,550],top=rail([277,17.6],[300,20],[330,23.6],[400,27.6],[460,31.6],[490,32.6],[520,31.4],[550,27]),lip=rail([277,17],[330,19.4],[400,22],[470,24],[550,25.6]),out=s=>147+3.4*clamp((s-277)/40,0,1)+max(0,s-500)*.06
- m.prism(stops.map(s=>{const k=clamp((s-277)/40,0,1),x=out(s);return [[132,top(s)+1,s],[x-9*k-2,top(s)+.6,s],[x,lip(s)+.4,s],[x,lip(s)-4.6,s],[x-5,lip(s)-6,s],[126,lip(s)-6,s]]}),(j,i)=>[ink,mid,deep,ink,ink,ink][i],{ends:[deep,deep]})
+ const stops=[279,300,330,370,420,470,500,530,546],top=rail([277,17.6],[300,20],[330,23.6],[400,27.6],[460,31.6],[490,32.6],[520,31.4],[550,27]),lip=rail([277,17],[330,19.4],[400,22],[470,24],[550,25.6]),out=s=>147+3.4*clamp((s-277)/40,0,1)+max(0,s-500)*.06
+ m.prism(stops.map(s=>{const k=clamp((s-277)/40,0,1),x=out(s);return [[132,top(s)+1,s],[x-9*k-2,top(s)+.6,s],[x,lip(s)+.4,s],[x,lip(s)-4.6,s],[x-5,lip(s)-6,s],[126,lip(s)-6,s]]}),(j,i)=>[coal,mid,deep,coal,coal,coal][i],{ends:[deep,deep]})
  m.wire(stops.map(s=>[out(s)+.2,lip(s)+.6,s]),1.1,pearl)
 }
 
 function floor(m){
  const box=(x,lo,hi,a,b)=>m.brick([-x,x],[lo,hi],[a,b],{top:ink,wall:ink},{b:.5,sides:once})
- box(98,18,120,146,290);box(118,18,130,284,540);box(96,24,140,530,684);box(100,30,118,660,700);box(76,16,60,64,146);box(60,14,30,60,90)
+ box(98,18,120,146,290);box(118,18,130,284,540);box(96,24,140,530,684);box(100,30,118,660,700);box(72,16,60,68,146);box(60,14,30,60,90)
  axles.forEach((c,q)=>{for(const k of both){const n=[0,0,0],v=seq(28,i=>m.add([102,max(16,hubs[q]+(arches[q]+1)*sin(tau*i/28)),c+(arches[q]+1)*cos(tau*i/28)],n,ink,k));for(let i=2;i<28;i++)m.indices.push(v[0],v[i-1],v[i])}})
 }
 
-// Wheels: five pairs of slim spokes. FACE is the outside of the tyre.
+// Wheels: five pairs of slim spokes. FACE is the outside of the tyre. The discs
+// stop short of the axle, as needles that meet there would draw specks.
 const face0=[151,151.6]
 const spun=(q,s)=>(r,a,x)=>[face0[q]-150+x,hubs[q]+r*sin(a),s-r*cos(a)]
 function wheel(side,q,detail){
- const m=new Coupe(),R=hubs[q],n=detail?48:24,sides=[side],P=spun(q,axles[q]),gleam=a=>{const c=cos(a-2.1);return c>.7?pearl:c>-.5?rim:alloy}
- m.turn(P,[[106,.1],[106,R-16],[109,R-3],[114,R],[143,R],[147.6,R-1.6],[150,R-4.4],[150,R-7.2],[149,R-8.2],[151,R-8.4],[151,R-10.6],[149.6,R-12.8],[146,R-13.4],[145,R-16.4],[131,R-17],[131,.1]],
+ const m=new Coupe(),R=hubs[q],n=detail?48:24,sides=[side],P=spun(q,axles[q]),gleam=a=>{const c=cos(a-2.1);return c>.7?gloss:c>-.5?rim:alloy}
+ m.turn(P,[[106,3],[106,R-16],[109,R-3],[114,R],[143,R],[147.6,R-1.6],[150,R-4.4],[150,R-7.2],[149,R-8.2],[151,R-8.4],[151,R-10.6],[149.6,R-12.8],[146,R-13.4],[145,R-16.4],[131,R-17],[131,3]],
   [ink,rubber,rubber,tread,rubber,rubber,wall,rubber,ink,gleam,alloy,ink,barrel,ink,ink],{n,sides,bare:()=>true})
  if(detail)for(const x of [116,125,134])m.turn(P,[[x-.8,R+.2],[x+.8,R+.2]],[ink],{n,sides,bare:()=>true})
  const dish=m.panel((u,v)=>{const r=Math.hypot(u,v);return [face0[q]-150+143.4+3.4*min(1,r/(R-12))**2,hubs[q]+v,axles[q]-u]},[0,0],[1,0,0],sides,.3),o={sides,cell:detail?16:80,step:80},end=R-11.8
@@ -3867,7 +3870,7 @@ function wheel(side,q,detail){
    if(detail)m.art(dish,bar(8,end-1,[6.6,6],[1.5,.8]),alloy,2.9,o)
   }
  }
- if(detail)for(let i=0;i<5;i++){const a=tau*i/5+1.69,x=12.4*cos(a),y=12.4*sin(a);m.art(dish,disc(3.2,x,y,12),ink,3.2,o);m.art(dish,disc(2.2,x,y,10),pearl,3.5,o)}
+ if(detail)for(let i=0;i<5;i++){const a=tau*i/5+1.69,x=12.4*cos(a),y=12.4*sin(a);m.art(dish,disc(3.2,x,y,12),ink,3.2,o);m.art(dish,disc(2.2,x,y,10),gloss,3.5,o)}
  m.art(dish,disc(8.9),ink,3.8,o);m.art(dish,disc(7.4),silver,4.2,o);if(detail)m.art(dish,[...seq(11,i=>[7.2*cos(PI*(i/10)+.5),7.2*sin(PI*(i/10)+.5)])],hi,4.5,o)
  return m.finish()
 }
