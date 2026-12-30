@@ -19,7 +19,7 @@ async function setup(){
   decodeAudioData:bytes=>bytes,
   createGain:()=>({gain:param(),connect(){}}),
   createBiquadFilter:()=>({frequency:param(),Q:param(),connect(){}}),
-  createBufferSource:()=>({playbackRate:param(),connect(){},
+  createBufferSource:()=>({playbackRate:param(),connect(volume){this.level=volume.gain},
    start(t,offset){this.offset=offset;started.push(this)},stop(){this.stopped=true}})
  }
  const modules={race:{topSpeed:60}}
@@ -49,13 +49,20 @@ test('only the black hoop-wing car makes sound, from GO until the finish',async(
  update({enabled:false});update({draw:true});update({paused:true});update({hidden:true})
  race.time=-1;update()
  assert.equal(started.length,0)
- race.time=0;update()
- const [motor]=started,rate=motor.playbackRate.value
+ race.time=0;race.player.v=0;update()
+ const [motor,road]=started,rate=motor.playbackRate.value
+ assert.equal(motor.level.value,0)
+ assert.equal(road.level.value,0)
+ race.player.v=20;update()
+ const load=motor.level.value,rolling=road.level.value
+ update({brake:true})
+ assert.ok(motor.level.value<load&&road.level.value===rolling)
  race.player.v=55;update()
  assert.ok(motor.loop&&motor.playbackRate.value>rate)
+ assert.ok(road.loop&&road.level.value>rolling)
  race.done=true;update()
- assert.ok(motor.stopped)
- assert.equal(started.length,1)
+ assert.ok(motor.stopped&&road.stopped)
+ assert.equal(started.length,2)
 })
 
 test('boost and ultimate share a jet, and teleport plays a single separate hit',async()=>{
@@ -64,21 +71,22 @@ test('boost and ultimate share a jet, and teleport plays a single separate hit',
  race.player.boost=true;update()
  race.ultimateEnd=16;update()
  race.player.boost=false;update()
- assert.equal(started.length,2)
- const [motor,jet]=started
+ assert.equal(started.length,3)
+ const [motor,road,jet]=started
  assert.ok(jet.loop&&!jet.stopped)
  update({warp:true});update()
- assert.equal(started.length,3)
- assert.ok(!started[2].loop)
+ assert.equal(started.length,4)
+ assert.ok(!started[3].loop)
  update({paused:true})
  assert.ok(started.every(s=>s.stopped))
  update()
- const resumed=started[4]
+ const [newMotor,newRoad,resumed]=started.slice(4)
  assert.equal(resumed.buffer,jet.buffer)
  assert.equal(resumed.offset,jet.loopStart,'skip the initial rush on resume')
  race.ultimateEnd=0;update()
- assert.ok(resumed.stopped&&!started[3].stopped)
- assert.equal(started[3].buffer,motor.buffer)
+ assert.ok(resumed.stopped&&!newMotor.stopped&&!newRoad.stopped)
+ assert.equal(newMotor.buffer,motor.buffer)
+ assert.equal(newRoad.buffer,road.buffer)
  update({enabled:false})
  assert.ok(started.every(s=>s.stopped))
 })
