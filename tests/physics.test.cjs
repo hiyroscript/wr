@@ -17,7 +17,7 @@ const named=name=>garage.findIndex(c=>c.name===name)
 const coupe=named('red coupe'),halo=named('black hoop-wing car'),truck=named('flower monster truck'),turtle=named('turtle car'),raider=named('armoured muscle car'),cloud=named('cloud car')
 const game=Function('garage',
  'const modules={}\n'+physics+draw+'\nreturn {...modules.race,seat}')(garage)
-const {road,gap,step,seat,activateUltimate,onFire,cooldownLeft,topSpeed,boosted,burn,refill,swell,settle,laps,lapLength,finish}=game
+const {road,gap,step,seat,activateUltimate,onFire,onAutopilot,cooldownLeft,topSpeed,boosted,burn,refill,swell,settle,laps,lapLength,finish}=game
 // Every driver has a car by the time the countdown starts.
 function newRace(){
  const r=game.newRace()
@@ -380,8 +380,8 @@ test('rivals never boost',()=>{
  assert.ok(r.rivals.every(c=>!c.boost&&c.surge===0&&c.fuel===1&&c.v<=topSpeed))
 })
 
-test('only the hoop-wing car, red coupe and cloud car charge an ultimate, 60 seconds after GO',()=>{
- assert.ok(halo>=0&&coupe>=0&&cloud>=0)
+test('only the hoop-wing car, red coupe, cloud car and violet car charge an ultimate, 60 seconds after GO',()=>{
+ assert.ok(halo>=0&&coupe>=0&&cloud>=0&&raider>=0)
  const r=newRace(),p=r.player
  seat(p,halo)
  assert.ok(!activateUltimate(r))
@@ -391,7 +391,7 @@ test('only the hoop-wing car, red coupe and cloud car charge an ultimate, 60 sec
  assert.ok(!activateUltimate(r))
  cruise(r,1/120,false)
  for(let i=0;i<garage.length;i++){
-  if([halo,coupe,cloud].includes(i))continue
+  if([halo,coupe,cloud,raider].includes(i))continue
   seat(p,i)
   assert.ok(!activateUltimate(r))
  }
@@ -683,7 +683,7 @@ test('a ghost slips past a burning rival, but its driver can blow up the player 
 test('CPU drivers hold an ultimate until 60 seconds, then wait for a good moment',()=>{
  const used=c=>c.ultimateEnd>0
  // Nobody around: each waits as long as its own patience lasts.
- for(const model of [coupe,halo,cloud]){
+ for(const model of [coupe,halo,cloud,raider]){
   const {r,p,c}=rival(model,{phase:4})
   r.time=58;p.s=c.s-300;p.v=0
   drive(r,2+6-.05,0,120,true)
@@ -707,8 +707,8 @@ test('CPU drivers hold an ultimate until 60 seconds, then wait for a good moment
  flee.c.s=flee.p.s+30
  step(flee.r,0,1/120)
  assert.ok(flee.c.ghost)
- // The three cars without one never do.
- for(const model of [truck,turtle,raider]){
+ // The two cars without one never do.
+ for(const model of [truck,turtle]){
   const {r,c}=rival(model,{phase:0})
   drive(r,2)
   assert.ok(!used(c)&&!c.ghost&&c.v<=topSpeed)
@@ -738,6 +738,162 @@ test('a burning rival steers for the car ahead, on either side',()=>{
  for(const x of [-3.5,3.5])assert.ok(chase(x,60)<1.2)
  // Without the fire it keeps to its own line, which cannot be near both.
  assert.ok(Math.max(chase(-3.5,Infinity),chase(3.5,Infinity))>2.5)
+})
+
+// A violet car with a charged ultimate among three moving rivals.
+function convoy(run,spot={}){
+ let seed=run*7919+17
+ const random=()=>(seed=seed*16807%2147483647)/2147483647
+ const r=newRace(),start=random()*lapLength,others=[coupe,halo,truck,turtle,cloud].sort(()=>random()-.5)
+ r.time=60
+ r.splits=[2]
+ r.cars.forEach((c,i)=>{
+  seat(c,i?others[i-1]:raider)
+  // Nobody starts within five metres of anyone else.
+  const s=start+(i?[-22,16,45][i-1]+8*random():0),angle=road(s).angle
+  Object.assign(c,{s,x:random()*8-4,v:45+random()*15,heading:angle,course:angle,view:angle,ultimateAt:i?60+random()*12:0})
+  if(i)c.phase=random()*2*Math.PI
+ })
+ Object.assign(r.player,spot)
+ return r
+}
+
+test('the violet car drives itself for exactly 15 seconds and ignores every control',()=>{
+ function run(press){
+  const r=convoy(3),p=r.player
+  assert.equal(activateUltimate(r),'boost')
+  assert.ok(onAutopilot(p)&&!activateUltimate(r))
+  for(let i=0;i<15*120-1;i++)step(r,...press(i))
+  assert.ok(onAutopilot(p))
+  const {boostHeld,...last}={...p,plan:null}
+  step(r,0,1/120)
+  assert.ok(!onAutopilot(p)&&!p.plan&&!activateUltimate(r))
+  assert.ok(Math.abs(cooldownLeft(r)-60)<1e-9)
+  return last
+ }
+ const alone=run(()=>[0,1/120])
+ assert.deepEqual(run(i=>[i%200<100?1:-1,1/120,i%90<45,i%70<35]),alone)
+})
+
+test('the autopilot stacks boost on its bonus for 15%, and boosts again as soon as the tank refills',()=>{
+ const r=solo(0,0,topSpeed),p=r.player
+ seat(p,raider)
+ r.time=60
+ activateUltimate(r)
+ let top=0,start=null
+ const boosts=[],pauses=[]
+ while(onAutopilot(p)){
+  const {boost,fuel}=p
+  step(r,0,1/120)
+  top=Math.max(top,p.v)
+  assert.ok(p.v<=topSpeed*1.15+1e-9)
+  if(p.boost===boost)continue
+  if(!p.boost)assert.equal(fuel,0,'empty the tank before letting go')
+  else if(boosts.length)assert.equal(fuel,1,'wait for a full one')
+  if(start!==null)(boost?boosts:pauses).push(r.time-start)
+  start=r.time
+ }
+ assert.ok(Math.abs(top-topSpeed*1.15)<1e-9)
+ assert.ok(boosts.length+(p.fuel<1)>=2&&pauses.length===1)
+ assert.ok(boosts.every(t=>Math.abs(t-burn)<.03)&&pauses.every(t=>Math.abs(t-refill)<.03))
+})
+
+test('the autopilot boosts at once even if the player was already holding the button',()=>{
+ const r=solo(0,0,topSpeed),p=cruise(r,burn+refill+1,true)
+ seat(p,raider)
+ assert.ok(!p.boost&&p.boostHeld&&p.fuel===1,'the player needs a new press')
+ r.time=60
+ activateUltimate(r)
+ drive(r,.1,0,120,false,true)
+ assert.ok(p.boost)
+})
+
+test('a boost the autopilot started carries on only if the player holds the button',()=>{
+ for(const held of [false,true]){
+  const r=solo(0,0,topSpeed),p=r.player
+  seat(p,raider)
+  r.time=60
+  activateUltimate(r)
+  // Let the time run out in the middle of a boost.
+  drive(r,1,0,120,false,held)
+  assert.ok(p.boost)
+  p.ultimateEnd=r.time+.1
+  drive(r,.2,0,120,false,held)
+  assert.ok(!onAutopilot(p)&&p.boost===held)
+  // Steering works again at once.
+  const {lock}=p
+  drive(r,.1,1,120,false,held)
+  assert.ok(p.lock>lock+.3)
+ }
+})
+
+test('the autopilot never touches a car or the rail, nor leaves the road, in any part of the lap',()=>{
+ const met=new Set()
+ let passed=0
+ // In the last two, a coupe catches fire the moment the car has passed it.
+ for(const run of [...Array(12).keys(),42,118]){
+  const r=convoy(run),p=r.player
+  activateUltimate(r)
+  const behind=new Set()
+  while(onAutopilot(p)){
+   step(r,0,1/120)
+   const where=`run ${run} at ${(r.time-60).toFixed(2)}`
+   for(const key of [1,2,3])assert.ok(!(r.contacts[key]>0),where)
+   assert.ok(!p.blocked&&!p.bump&&!p.respawnAt&&Math.abs(p.x)<6.6,where)
+   r.rivals.forEach((c,i)=>{
+    if(Math.abs(gap(c,p))<6&&!c.respawnAt)met.add(c.model)
+    if(gap(c,p)>4.5)behind.add(i)
+    else if(gap(c,p)<-4.5&&behind.delete(i))passed++
+   })
+  }
+  // The driver gets the car back in the middle of the road, pointing along it.
+  assert.ok(Math.abs(p.x)<4&&Math.abs(p.course-road(p.s).angle)<.15,`run ${run} hands over`)
+ }
+ assert.deepEqual(met,new Set([coupe,halo,truck,turtle,cloud]))
+ assert.ok(passed>14)
+})
+
+test('the autopilot outruns a burning coupe on its tail',()=>{
+ for(const x of [-3,0,3]){
+  const {r,p,c}=rival(coupe,{x})
+  seat(p,raider)
+  Object.assign(p,{s:300,v:55,ultimateAt:0,heading:road(300).angle,course:road(300).angle})
+  Object.assign(c,{s:291,v:55,heading:road(291).angle,course:road(291).angle})
+  activateUltimate(r)
+  activateUltimate(r,c)
+  while(onAutopilot(p)){
+   step(r,0,1/120)
+   assert.ok(!p.respawnAt)
+  }
+ }
+})
+
+test('the autopilot frees a car that is stuck against the rail',()=>{
+ for(const side of [-1,1]){
+  const r=solo(20,side*7,0),p=r.player
+  seat(p,raider)
+  p.heading=p.course=side*1.2
+  drive(r,1,side)
+  assert.ok(p.blocked===side&&p.v<.5)
+  r.time=60
+  activateUltimate(r)
+  drive(r,2.5)
+  assert.ok(!p.blocked&&p.v>25&&Math.abs(p.x)<6.2)
+ }
+})
+
+test('a wreck on autopilot respawns and drives itself again',()=>{
+ const {r,p,c}=rival(coupe,{})
+ seat(p,raider)
+ p.ultimateAt=0
+ activateUltimate(r)
+ c.s=p.s-nose(coupe)-tail(raider)-.005
+ activateUltimate(r,c)
+ assert.ok(p.respawnAt)
+ drive(r,2,1,120,false,true)
+ assert.ok(!p.respawnAt&&onAutopilot(p))
+ drive(r,2,1,120,false,true)
+ assert.ok(!p.blocked&&p.v>25&&p.boost)
 })
 
 test('a ghost is solid again when it crosses the finish',()=>{
@@ -963,13 +1119,13 @@ test('four-car races with every ultimate record three laps and finish with steer
  for(let run=0;run<garage.length;run++){
   const r=newRace()
   r.cars.forEach((c,i)=>seat(c,run+i))
-  r.rivals.forEach((c,i)=>c.phase=i*2)
+  r.rivals.forEach((c,i)=>c.phase=(i*2+.7*run)%(2*Math.PI))
   for(let i=0;i<300*120&&!r.done;i++){
    const p=r.player,out=r.cars.map(c=>c.respawnAt)
    const drift=p.x+.5*p.v*Math.sin(p.course-road(p.s).angle)
    step(r,Math.abs(drift)>1?-Math.sign(drift):0,1/120)
    r.cars.forEach((c,j)=>{
-    assert.ok(c.v>=0&&c.v<=topSpeed*1.1&&Math.abs(c.x)<wall-.9)
+    assert.ok(c.v>=0&&c.v<=topSpeed*(onAutopilot(c)?1.15:1.1)+1e-9&&Math.abs(c.x)<wall-.9)
     assert.ok(Math.abs(c.heading-road(c.s).angle)<.6)
     if(c.ultimateEnd){assert.ok(c!==p&&c.ultimate&&r.time>60-1e-6);seen.add(c.model)}
     if(c.respawnAt&&!out[j])wrecks++
@@ -984,6 +1140,6 @@ test('four-car races with every ultimate record three laps and finish with steer
   assert.equal(r.clock,r.player.finishTime-r.splits[0])
   assert.ok(r.cars.every(c=>!c.ghost))
  }
- assert.deepEqual(seen,new Set([coupe,halo,cloud]))
+ assert.deepEqual(seen,new Set([coupe,halo,cloud,raider]))
  assert.ok(wrecks>0)
 })
