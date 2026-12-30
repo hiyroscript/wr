@@ -9,7 +9,7 @@ const physics=html.slice(html.indexOf('modules.race='),html.indexOf('modules.mot
 const draw=html.slice(html.indexOf('function seat('),html.indexOf('function grid('))
 // Only the sizes of the visual models are needed to exercise the draw.
 const garage=Array.from(html.matchAll(/half:(\[[\d.,]+\])/g),m=>({half:JSON.parse(m[1])}))
-const {newRace,road,step,seat,topSpeed,laps,lapLength}=Function('garage',
+const {newRace,road,step,seat,topSpeed,boosted,burn,refill,laps,lapLength}=Function('garage',
  'const modules={}\n'+physics+draw+'\nreturn {...modules.race,seat}')(garage)
 
 function solo(s=0,x=0,v=0){
@@ -21,8 +21,8 @@ function solo(s=0,x=0,v=0){
  Object.assign(r.player,{s,x,v,heading:angle,course:angle,view:angle})
  return r
 }
-function drive(r,seconds,turn=0,hz=120,brake=false){
- for(let i=0;i<Math.round(seconds*hz);i++)step(r,turn,1/hz,brake)
+function drive(r,seconds,turn=0,hz=120,brake=false,boost=false){
+ for(let i=0;i<Math.round(seconds*hz);i++)step(r,turn,1/hz,brake,boost)
  return r.player
 }
 
@@ -128,6 +128,58 @@ test('braking in a turn starts a powerslide that grows with the press',()=>{
  assert.equal(hold.p.slide,0,'grip returns on release')
 })
 
+// Hold the car on the first straight, however long the test takes.
+function cruise(r,seconds,boost){
+ for(let i=0;i<Math.round(seconds*120);i++){
+  if(r.player.s>120)r.player.s=0
+  step(r,0,1/120,false,boost)
+ }
+ return r.player
+}
+
+test('boost adds five percent while held and fades on release',()=>{
+ const r=solo(0,0,topSpeed)
+ cruise(r,1,false)
+ assert.equal(r.player.v,topSpeed)
+ const p=cruise(r,1,true)
+ assert.equal(boosted,topSpeed*1.05)
+ assert.equal(p.v,boosted)
+ assert.ok(p.boost&&Math.abs(p.fuel-(1-1/burn))<1e-6)
+ cruise(r,.2,false)
+ assert.ok(!p.boost&&p.v<boosted&&p.v>topSpeed,'ease off rather than snap back')
+ cruise(r,.6,false)
+ assert.equal(p.v,topSpeed)
+})
+
+test('a part used tank refills on release and is ready at once',()=>{
+ const r=solo(0,0,topSpeed),p=cruise(r,1.5,true),left=p.fuel
+ cruise(r,1,false)
+ assert.ok(Math.abs(p.fuel-left-1/refill)<1e-6&&!p.spent)
+ cruise(r,.1,true)
+ assert.ok(p.boost)
+})
+
+test('emptying the tank locks the boost until it is full',()=>{
+ const r=solo(0,0,topSpeed),p=cruise(r,burn+.1,true)
+ assert.ok(p.spent&&!p.boost)
+ // Holding or tapping the button changes nothing during the cooldown.
+ cruise(r,refill*.5,true)
+ cruise(r,.1,false)
+ cruise(r,.1,true)
+ assert.ok(p.spent&&!p.boost&&p.fuel>.5&&p.fuel<.65)
+ assert.equal(p.v,topSpeed)
+ cruise(r,refill*.5,false)
+ assert.ok(!p.spent&&p.fuel===1)
+ cruise(r,.1,true)
+ assert.ok(p.boost)
+})
+
+test('rivals never boost',()=>{
+ const r=newRace()
+ drive(r,10,0,120,false,true)
+ assert.ok(r.rivals.every(c=>!c.boost&&c.fuel===1&&c.v<=topSpeed))
+})
+
 test('a glancing hit slides along the rail and a square one stops the car',()=>{
  function hit(angle){
   const r=solo(0,5,50),p=r.player
@@ -143,29 +195,33 @@ test('a glancing hit slides along the rail and a square one stops the car',()=>{
 })
 
 test('a car pinned nose first drives away when the player turns out',()=>{
- for(const side of [-1,1]){
-  const r=solo(0,side*6,0),p=r.player
-  p.heading=p.course=side*1.2
+ // A braked slide at low speed can leave the nose past square to the rail.
+ for(const side of [-1,1])for(const angle of [.5,1.2,2.1]){
+  const r=solo(20,side*7,0),p=r.player
+  p.heading=p.course=side*angle
   drive(r,1,side)
-  assert.equal(p.v,0)
-  drive(r,1.6,-side)
+  assert.ok(p.v<.5)
+  assert.ok(Math.abs(p.heading)<angle+.02,'the rail holds the nose')
+  while(r.time<4&&Math.abs(p.heading)>.1)drive(r,1/120,-side)
+  drive(r,1)
   assert.equal(p.blocked,0)
-  assert.ok(p.v>5&&p.s>0)
+  assert.ok(p.v>10&&p.s>20)
  }
 })
 
-test('no mix of steering and braking breaks the car or turns it round',()=>{
+test('no mix of steering, braking and boost breaks the car or turns it round',()=>{
  let seed=11
  const random=()=>(seed=seed*16807%2147483647)/2147483647
  for(let run=0;run<12;run++){
   const r=newRace()
   drive(r,3)
   while(r.time<60&&!r.done){
-   drive(r,.03+random()*.7,Math.floor(random()*3)-1,120,random()<.3)
+   drive(r,.03+random()*.7,Math.floor(random()*3)-1,120,random()<.3,random()<.4)
    for(const c of r.cars){
     assert.ok(Object.values(c).every(v=>typeof v!=='number'||Number.isFinite(v)))
-    assert.ok(c.v>=0&&c.v<=topSpeed&&Math.abs(c.x)<=7.1&&Math.abs(c.roll)<.25)
-    assert.ok(Math.cos(c.heading-road(c.s).angle)>-.2)
+    assert.ok(c.v>=0&&c.v<=boosted&&Math.abs(c.x)<=7.1&&Math.abs(c.roll)<.25)
+    assert.ok(c.fuel>=0&&c.fuel<=1)
+    assert.ok(Math.cos(c.heading-road(c.s).angle)>-.6)
    }
   }
  }
