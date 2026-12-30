@@ -1279,9 +1279,11 @@ test('a car pinned nose first drives away when the player turns out',()=>{
  }
 })
 
-test('no mix of steering, braking and boost breaks the car or turns it round',()=>{
+test('no mix of steering, braking and boost breaks the car or turns it round',t=>{
  let seed=11
  const random=()=>(seed=seed*16807%2147483647)/2147483647
+ // The rivals draw at random too. Seed them, so that a failure comes back.
+ t.mock.method(Math,'random',random)
  for(let run=0;run<12;run++){
   const r=newRace()
   // From 60 seconds on, every ultimate in the draw joins in.
@@ -1294,9 +1296,23 @@ test('no mix of steering, braking and boost breaks the car or turns it round',()
     assert.ok(Object.values(c).every(v=>typeof v!=='number'||Number.isFinite(v)))
     assert.ok(c.v>=0&&c.v<=boosted*1.1&&Math.abs(c.x)<=wall-.9&&Math.abs(c.roll)<.25)
     assert.ok(c.fuel>=0&&c.fuel<=1)
-    assert.ok(Math.cos(c.heading-road(c.s).angle)>-.6)
+    assert.ok(Math.cos(c.heading-road(c.s).angle)>-.1)
    }
   }
+ }
+})
+
+test('a long slide from rail to rail leaves the car side on at most',()=>{
+ for(let s=0;s<lapLength;s+=60)for(const side of [-1,1])for(const v of [20,28,40,60])for(const seconds of [.9,1.6,3]){
+  const r=solo(s,-side*5.8,v),p=r.player,start=p.s
+  for(let i=0;i<4*120;i++){
+   step(r,side,1/120,i<seconds*120)
+   assert.ok(Math.cos(p.heading-road(p.s).angle)>-.1)
+   assert.ok(p.s>start-.5,'it never drives backwards')
+  }
+  // Steering the other way brings the nose back round to the road.
+  drive(r,2,-side)
+  assert.ok(p.v>8&&Math.cos(p.heading-road(p.s).angle)>0)
  }
 })
 
