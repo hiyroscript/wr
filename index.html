@@ -84,6 +84,8 @@ button:active{transform:scale(.95)}
 #ultimate span,#ultimate b{position:absolute;filter:var(--hudShadow)}
 #ultimate span{top:17%;font:700 calc(var(--pedal)*.37)/1 Condensed,sans-serif}
 #ultimate b{bottom:14%;font:700 calc(var(--pedal)*.15)/1 Race,sans-serif;letter-spacing:.06em;color:var(--cyan);transform:skew(-9deg)}
+/* One letter longer than the other labels, so keep it off the ring. */
+#ultimate.ghost b{bottom:17%;font-size:calc(var(--pedal)*.128);letter-spacing:.03em}
 #tank{display:flex;align-items:center;gap:.6em;transform:skewX(-22deg);margin-top:clamp(5px,.9vmin,10px);font-size:clamp(10px,1.45vmin,17px);letter-spacing:.05em}
 #tank span{transform:skewX(11deg)}
 #gauge{flex:1;height:clamp(8px,1.35vmin,15px);background:#cfc3ec4d;overflow:hidden}
@@ -363,7 +365,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 </style>
 </head>
 <body>
-<main id="game" aria-label="City Grand Prix. Three laps. Four racers. A box draws your car at random before the countdown, and no two racers share a car. You drive the car nearest the camera. Your opponents are marked CPU 1, CPU 2 and CPU 3. Hold the left or right half of the screen, the arrow keys, or A and D to steer. Press either brake pedal, the down arrow or S to brake, and brake in a turn to powerslide. Hold the flame button, the up arrow or W to boost. Emptying the boost bar locks it until it refills. The red coupe and black hoop-wing car charge their ultimates in 60 seconds. Tap ULT or press E for 10% extra speed for 15 seconds. The red coupe catches fire immediately. Cars that touch it explode and respawn two seconds later. In the black car, tap again while active to teleport forward once. Only acceleration is automatic. Steer through every bend and away from barriers.">
+<main id="game" aria-label="City Grand Prix. Three laps. Four racers. A box draws your car at random before the countdown, and no two racers share a car. You drive the car nearest the camera. Your opponents are marked CPU 1, CPU 2 and CPU 3. Hold the left or right half of the screen, the arrow keys, or A and D to steer. Press either brake pedal, the down arrow or S to brake, and brake in a turn to powerslide. Hold the flame button, the up arrow or W to boost. Emptying the boost bar locks it until it refills. The red coupe, black hoop-wing car and cloud car charge their ultimates in 60 seconds. Tap ULT or press E for 10% extra speed for 15 seconds. The red coupe catches fire immediately. Cars that touch it explode and respawn two seconds later. The cloud car turns half transparent, and no car can hit it or be hit by it. In the black car, tap again while active to teleport forward once. Only acceleration is automatic. Steer through every bend and away from barriers.">
   <canvas id="world" aria-hidden="true"></canvas>
   <div class="vignette"></div>
   <div id="position" class="display">
@@ -3053,7 +3055,7 @@ function createCloud(){
   const inset=s===axles[0]?0:6,[x,y,z]=place([side*(track-inset),hub,s])
   wheels.push({x,y,z,front:!inset,mesh:wheel(side,s,inset,true),low:wheel(side,s,inset,false)})
  }
- return {name:'cloud car',shell:shell.finish(),nose:nose.finish(),tail:rump.finish(),hood:mascot.finish(),belly:under.finish(),wheels,paints,ink:[.024,.004],pipes:[[.593,.228,-2.05]],height:1.64,half:[1.06,2.25],streaks:['#ffffff','#8fd3ff']}
+ return {name:'cloud car',shell:shell.finish(),nose:nose.finish(),tail:rump.finish(),hood:mascot.finish(),belly:under.finish(),wheels,paints,ink:[.024,.004],pipes:[[.593,.228,-2.05]],height:1.64,half:[1.06,2.25],ultimate:'ghost',streaks:['#ffffff','#8fd3ff']}
 }
 
 return {createCloud,Cruiser,rail,path}
@@ -3701,7 +3703,7 @@ function gap(a,b){
 }
 function car(s,x){
  const heading=road(s).angle
- return {s,x,model:0,hitbox:null,travel:0,v:0,heading,course:heading,view:heading,yaw:0,lock:0,steer:0,slide:0,slip:0,shove:0,roll:0,sway:0,pitch:0,dive:0,rumble:0,bump:0,blocked:0,fuel:1,spent:false,boost:false,boostHeld:false,flame:0,surge:0,finishTime:null,respawnAt:0}
+ return {s,x,model:0,hitbox:null,travel:0,v:0,heading,course:heading,view:heading,yaw:0,lock:0,steer:0,slide:0,slip:0,shove:0,roll:0,sway:0,pitch:0,dive:0,rumble:0,bump:0,blocked:0,fuel:1,spent:false,boost:false,boostHeld:false,flame:0,surge:0,finishTime:null,respawnAt:0,ghost:false}
 }
 // Four racers line up in staggered boxes. The player starts from the back.
 // Rivals pick different lines but use the same controls as the player.
@@ -3776,7 +3778,8 @@ function contact(a,b,margin=0,before){
 }
 // Bumpers within a centimetre are touching.
 const touching=.01
-// A tap ignites the coupe immediately, even if the bumpers already touch.
+// A tap ignites the coupe immediately, even if the bumpers already touch, and
+// turns the cloud car into a ghost that no car can touch.
 // Only the hoop-wing car gets a second action during the speed bonus.
 function activateUltimate(r){
  const p=r.player
@@ -3784,6 +3787,7 @@ function activateUltimate(r){
  if(!r.ultimateEnd){
   r.ultimateEnd=r.time+ultimateDuration
   r.canTeleport=p.ultimate==='teleport'
+  p.ghost=p.ultimate==='ghost'
   p.v*=ultimateSpeed
   if(onFire(r))for(const c of r.rivals)burnOnContact(r,c)
   return 'boost'
@@ -3809,8 +3813,13 @@ function activateUltimate(r){
  return 'teleport'
 }
 
+// Cars pass straight through a ghost, a wreck or a car that has finished. This
+// comes before any contact, so not even the burning coupe can hurt a ghost.
+function solid(c){
+ return !c.ghost&&!c.respawnAt&&c.finishTime===null
+}
 function burnOnContact(r,c){
- if(c.respawnAt||c.finishTime!==null||!contact(r.player,c,touching))return
+ if(!solid(c)||!contact(r.player,c,touching))return
  c.respawnAt=r.time+respawnDelay
  c.blastSpeed=(r.player.v+c.v)*.5
  c.v=0
@@ -4032,7 +4041,7 @@ function collide(a,b,normal,impact){
 }
 // Resolve one pair. BEFORE holds copies of both from before this step.
 function touch(r,key,p,c,before){
- if(p.respawnAt||c.respawnAt||p.finishTime!==null||c.finishTime!==null)return
+ if(!solid(p)||!solid(c))return
  if(p===r.player&&onFire(r))return burnOnContact(r,c)
  const hit=contact(p,c,0,before)
  if(!hit)return
@@ -4062,6 +4071,9 @@ function step(r,turn,dt,brake=false,boost=false){
   r.ultimateEnd=0
   r.canTeleport=false
  }
+ // A ghost whose time runs out inside another car turns solid once it is clear,
+ // so neither of them is thrown aside.
+ if(p.ghost&&!r.ultimateEnd&&!r.rivals.some(c=>solid(c)&&contact(p,c)))p.ghost=false
  progress(r,previous,dt)
 }
 function progress(r,previous,dt){
@@ -4077,7 +4089,7 @@ function progress(r,previous,dt){
  r.shake=p.bump*.95+p.rumble*.22
  // A rival is ahead if it is further along, or if it crossed the line first.
  r.place=1+rivals.filter(c=>p.recorded?c.recorded&&c.finishTime<p.finishTime:c.recorded||c.s>p.s).length
- if(p.recorded){r.won=r.place===1;r.done=true;r.time=p.finishTime}
+ if(p.recorded){r.won=r.place===1;r.done=true;r.time=p.finishTime;p.ghost=false}
 }
 
 return {road,clamp,lapLength,gap,finish,newRace,step,activateUltimate,onFire,respawnDelay,ultimateDuration,cooldown,cooldownLeft,topSpeed,boosted,burn,refill,swell,settle,laps}
@@ -5269,6 +5281,8 @@ const {road}=modules.race
 // perspective-correct texture coordinates, atmospheric haze and near clipping.
 const {sin,cos,min,max,abs,ceil,floor,sqrt}=Math
 const near=.36,far=810
+// A ghost is half transparent, and so is its shadow.
+const opacity=car=>car.ghost?.5:1
 function visible(cam,b){
  const s=sin(cam.yaw),c=cos(cam.yaw),dx=b.x-cam.x,dz=b.z-cam.z
  const z=dx*s+dz*c,side=abs(dx*c-dz*s)
@@ -5308,7 +5322,7 @@ function hardware(canvas,gl,world,models){
  in vec2 tex;
  in vec2 ground;
  uniform vec4 cars[4];
- uniform vec2 girth[4];
+ uniform vec3 girth[4];
  float shadow(vec4 car,vec2 size){
   vec2 d=ground-car.xy;
   vec2 q=abs(vec2(dot(d,vec2(car.w,-car.z)),dot(d,car.zw)));
@@ -5320,7 +5334,7 @@ function hardware(canvas,gl,world,models){
   vec3 color=mix(tint.rgb,texture(atlas,tex).rgb,tint.a);
   if(tint.a>.5&&tex.x<.5&&tex.y<.75){
    float lit=1.;
-   for(int i=0;i<4;i++)lit=min(lit,shadow(cars[i],girth[i]));
+   for(int i=0;i<4;i++)lit=min(lit,mix(1.,shadow(cars[i],girth[i].xy),girth[i].z));
    color*=mix(vec3(.23,.21,.31),vec3(1.),lit);
   }
   result=vec4(mix(color,vec3(.70,.845,1.),clamp((1./gl_FragCoord.w-40.)*.00128,0.,1.)),1.);
@@ -5358,7 +5372,7 @@ function hardware(canvas,gl,world,models){
   shade.forEach(([place,girth],i)=>{
    const car=cars[i]
    const half=car&&models[car.model].half
-   shadow(place,car);gl.uniform2f(girth,half?half[0]-.25:0,half?half[1]-.24:0)
+   shadow(place,car);gl.uniform3f(girth,half?half[0]-.25:0,half?half[1]-.24:0,half?opacity(car):0)
   })
   const {w,h,f,horizon,yaw,x,y,z}=cam
   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h)}
@@ -5375,16 +5389,21 @@ function hardware(canvas,gl,world,models){
    end=b.end
   }
   if(end>start)gl.drawArrays(gl.TRIANGLES,start,end-start)
-  for(const car of cars)if(!cam.beforePlayer||car!==cars[0])drawVehicle(cam,car)
-  if(cam.beforePlayer){
-   // Composite the burst behind the player. Keep the scene's depth when
-   // drawing the car so nearby traffic can still pass in front of it.
+  const [player]=cars,apart=cam.beforePlayer||player.ghost
+  for(const car of cars)if(!apart||car!==player)drawVehicle(cam,car)
+  if(apart){
+   // Composite a burst behind the player, or the player as a ghost. A ghost
+   // is blended as one layer, so its far side never shows through the near.
+   // Keep the scene's depth when drawing the car so nearby traffic can still
+   // pass in front of it.
    g.drawImage(canvas,0,0)
    gl.clear(gl.COLOR_BUFFER_BIT)
-   cam.beforePlayer()
-   drawVehicle(cam,cars[0])
+   cam.beforePlayer?.()
+   drawVehicle(cam,player)
+   g.globalAlpha=opacity(player)
   }
   g.drawImage(canvas,0,0)
+  g.globalAlpha=1
   return true
  }
  // One car on a clear background.
@@ -5513,12 +5532,12 @@ function raster(world,models){
  return {draw:(g,cam,cars)=>draw(g,cam,cars),portrait}
 }
 
-return {raster}
+return {raster,opacity}
 })();
 modules.renderer=(()=>{
 const {clamp,road,lapLength,gap,onFire,respawnDelay,ultimateDuration,swell,settle}=modules.race
 const {makeCity,tunnelStart,tunnelEnd}=modules.city
-const {raster}=modules.raster
+const {raster,opacity}=modules.raster
 const {poly,makeSky,random}=modules.scenery
 const {createCars}=modules.motor
 const {createCoupe}=modules.coupe
@@ -5812,7 +5831,9 @@ function makeRenderer(canvas){
    const paint=q=>{q.tag=drawCar(g,q.car,cam,garage[q.car.model])}
    for(const q of rivals)if(q.delta>=0)paint(q)
    cam.beforePlayer?.()
+   g.globalAlpha=opacity(player)
    drawCar(g,player,cam,garage[p.model])
+   g.globalAlpha=1
    for(const q of rivals)if(q.delta<0){
     g.globalAlpha=clamp((cam.distance-2.22+q.delta)*.8,0,1);paint(q)
     g.globalAlpha=1
@@ -6117,13 +6138,15 @@ function showHUD(){
  if(!ultimate.hidden){
   const left=active?race.ultimateEnd-race.time:cooldownLeft(race)
   ultimate.disabled=active?!race.canTeleport:left>0
+  const fire=p.ultimate==='fire',ghost=p.ultimate==='ghost'
   ultimate.classList.toggle('active',active)
-  const fire=p.ultimate==='fire'
+  ultimate.classList.toggle('ghost',active&&ghost)
   const label=fire?(active?'Fire active':'Ignite the car and gain 10% speed for 15 seconds. Rivals explode on contact.')
+   :ghost?(active?'Ghost active':'Turn into a ghost and gain 10% speed for 15 seconds. Other cars pass straight through.')
    :race.canTeleport?'Teleport forward':active?'Ultimate active':'Ultimate ability. Gain 10% speed for 15 seconds'
   ultimate.setAttribute('aria-label',label)
   ultimate.title=label+(ultimate.disabled?'':' (E)')
-  setText(el('ultLabel'),race.canTeleport?'WARP':active&&fire?'FIRE':'ULT')
+  setText(el('ultLabel'),race.canTeleport?'WARP':active&&fire?'FIRE':active&&ghost?'GHOST':'ULT')
   setText(el('cooldown'),left?String(Math.ceil(left-1e-9)):'')
   el('charge').style.strokeDashoffset=(active?1-left/ultimateDuration:left/cooldown).toFixed(4)
  }

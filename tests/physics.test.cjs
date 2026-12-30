@@ -14,7 +14,7 @@ const cars=[${/const garage=\[(.*?)\]/.exec(html)[1].replace(/create(\w+)/g,(nam
 for(const car of cars)car.hitbox=modules.hitbox.measure(car)
 return cars`)()
 const named=name=>garage.findIndex(c=>c.name===name)
-const coupe=named('red coupe'),halo=named('black hoop-wing car'),truck=named('flower monster truck'),turtle=named('turtle car'),raider=named('armoured muscle car')
+const coupe=named('red coupe'),halo=named('black hoop-wing car'),truck=named('flower monster truck'),turtle=named('turtle car'),raider=named('armoured muscle car'),cloud=named('cloud car')
 const game=Function('garage',
  'const modules={}\n'+physics+draw+'\nreturn {...modules.race,seat}')(garage)
 const {road,gap,step,seat,activateUltimate,onFire,cooldownLeft,topSpeed,boosted,burn,refill,swell,settle,laps,lapLength,finish}=game
@@ -380,8 +380,8 @@ test('rivals never boost',()=>{
  assert.ok(r.rivals.every(c=>!c.boost&&c.surge===0&&c.fuel===1&&c.v<=topSpeed))
 })
 
-test('only the hoop-wing car and red coupe charge an ultimate, 60 seconds after GO',()=>{
- assert.ok(halo>=0&&coupe>=0)
+test('only the hoop-wing car, red coupe and cloud car charge an ultimate, 60 seconds after GO',()=>{
+ assert.ok(halo>=0&&coupe>=0&&cloud>=0)
  const r=newRace(),p=r.player
  seat(p,halo)
  assert.ok(!activateUltimate(r))
@@ -391,7 +391,7 @@ test('only the hoop-wing car and red coupe charge an ultimate, 60 seconds after 
  assert.ok(!activateUltimate(r))
  cruise(r,1/120,false)
  for(let i=0;i<garage.length;i++){
-  if(i===halo||i===coupe)continue
+  if([halo,coupe,cloud].includes(i))continue
   seat(p,i)
   assert.ok(!activateUltimate(r))
  }
@@ -501,6 +501,119 @@ test('a late hit still respawns after fire expires and normal collisions return'
  assert.ok(!other.respawnAt&&other.v>20&&r.player.bump>0)
  drive(r,1.8)
  assert.ok(!c.respawnAt&&c.v>0)
+})
+
+test('the cloud car is a ghost for exactly 15 seconds, with no second action',()=>{
+ const r=solo(0,0,topSpeed),p=r.player
+ seat(p,cloud)
+ r.time=60-1/120
+ assert.ok(!activateUltimate(r)&&!p.ghost)
+ cruise(r,1/120,false)
+ assert.equal(activateUltimate(r),'boost')
+ assert.ok(p.ghost&&!r.canTeleport&&!onFire(r))
+ assert.equal(p.v,topSpeed*1.1)
+ assert.ok(!activateUltimate(r))
+ cruise(r,15-1/120,false)
+ assert.ok(p.ghost)
+ cruise(r,1/120,false)
+ assert.ok(!p.ghost&&!activateUltimate(r))
+ assert.ok(Math.abs(p.v-topSpeed)<1e-9)
+ assert.ok(Math.abs(cooldownLeft(r)-60)<1e-9)
+ // No other car's ultimate makes a ghost.
+ for(const i of [halo,coupe]){
+  const r=solo()
+  seat(r.player,i)
+  r.time=60
+  assert.ok(activateUltimate(r)&&!r.player.ghost)
+ }
+})
+
+test('a ghost and the cars it meets drive on exactly as if they were alone',()=>{
+ // Run into one car, get run into by another, and start on top of a third.
+ function run(ghost,others){
+  const r=traffic(),p=r.player,[front,back,inside]=r.rivals
+  r.cars.forEach((c,i)=>seat(c,cloud+i))
+  Object.assign(front,{s:p.s+9,v:10})
+  Object.assign(back,{s:p.s-9,v:topSpeed})
+  Object.assign(inside,{s:p.s+.5,x:.6})
+  if(!others)r.cars.length=1,r.rivals.length=0
+  if(ghost)activateUltimate(r)
+  let overlap=0
+  for(let i=0;i<240;i++){
+   step(r,0,1/120)
+   overlap+=r.rivals.filter(c=>shared(p,c)>.5).length
+  }
+  return {r,p,front,back,inside,overlap}
+ }
+ const met=run(true,true),alone=run(true,false)
+ assert.ok(met.overlap>30,'drive right through them')
+ assert.deepEqual(met.p,alone.p)
+ assert.ok(met.p.s>met.front.s)
+ // The same meeting without the ultimate is a pile-up.
+ const crash=run(false,true)
+ assert.equal(crash.overlap,0)
+ assert.ok(crash.p.bump>0||Object.keys(crash.r.contacts).length>0)
+ // Every rival stays in its lane and in one piece.
+ const {contacts,rivals}=met.r
+ assert.ok(!Object.keys(contacts).some(key=>Number(key)<met.r.cars.length),'no contact with the player')
+ for(const c of rivals)assert.ok(!c.respawnAt)
+})
+
+test('a burning coupe cannot blow up a ghost, on ignition or afterwards',()=>{
+ for(const late of [false,true]){
+  const r=traffic(),[ghost,other]=r.rivals,p=r.player
+  seat(ghost,cloud)
+  ghost.ghost=true
+  const place=()=>{
+   Object.assign(ghost,{s:p.s+1,x:p.x})
+   Object.assign(other,{s:p.s-1,x:p.x})
+  }
+  if(!late)place()
+  activateUltimate(r)
+  if(late){place();step(r,0,1/120)}
+  assert.ok(onFire(r)&&other.respawnAt,'an ordinary car explodes')
+  assert.ok(!ghost.respawnAt&&ghost.v>0)
+  drive(r,.2)
+  assert.ok(!ghost.respawnAt&&ghost.bump===0&&p.bump===0)
+  // The fire catches it again as soon as it is solid.
+  ghost.ghost=false
+  Object.assign(ghost,{s:p.s+1,x:p.x})
+  step(r,0,1/120)
+  assert.ok(ghost.respawnAt)
+ }
+})
+
+test('a ghost that runs out of time inside a car turns solid only once clear of it',()=>{
+ const r=traffic(),p=r.player,c=r.rivals[0]
+ r.cars.length=2;r.rivals.length=1
+ seat(p,cloud)
+ activateUltimate(r)
+ r.time=75-1/240
+ Object.assign(c,{s:p.s+1,x:.3,v:20})
+ const {v}=p
+ step(r,0,1/120)
+ assert.ok(!r.ultimateEnd&&p.ghost)
+ assert.ok(Math.abs(p.v-v/1.1)<.5,'the speed bonus still ends on time')
+ for(let i=0;i<600&&p.ghost;i++){
+  assert.ok(shared(p,c)>0)
+  step(r,0,1/120)
+ }
+ assert.ok(!p.ghost&&shared(p,c)===0&&p.s>c.s)
+ assert.ok(p.bump===0&&c.bump===0&&p.x===c.x-.3)
+ // From here on the car hits others as usual.
+ Object.assign(c,{s:p.s+nose(cloud)+tail(c.model)+.01,x:p.x,v:10})
+ step(r,0,1/120)
+ assert.ok(p.bump>0&&c.v>20)
+})
+
+test('a ghost is solid again when it crosses the finish',()=>{
+ const r=solo(finish-10,0,45)
+ seat(r.player,cloud)
+ r.time=200
+ r.splits=[2,72,139]
+ activateUltimate(r)
+ drive(r,.5)
+ assert.ok(r.done&&!r.player.ghost)
 })
 
 test('one optional teleport keeps the full 15-second bonus, then charging takes 60 seconds',()=>{
