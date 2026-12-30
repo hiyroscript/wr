@@ -14,10 +14,10 @@ const cars=[${/const garage=\[(.*?)\]/.exec(html)[1].replace(/create(\w+)/g,(nam
 for(const car of cars)car.hitbox=modules.hitbox.measure(car)
 return cars`)()
 const named=name=>garage.findIndex(c=>c.name===name)
-const coupe=named('red coupe'),halo=named('black hoop-wing car'),truck=named('flower monster truck'),turtle=named('turtle car'),raider=named('armoured muscle car'),cloud=named('cloud car')
+const coupe=named('red coupe'),halo=named('black hoop-wing car'),truck=named('flower monster truck'),turtle=named('turtle car'),raider=named('armoured muscle car'),cloud=named('cloud car'),gray=named('graphite sports car')
 const game=Function('garage',
  'const modules={}\n'+physics+draw+'\nreturn {...modules.race,seat}')(garage)
-const {road,gap,step,seat,activateUltimate,onFire,onAutopilot,cooldownLeft,topSpeed,boosted,burn,refill,swell,settle,laps,lapLength,finish}=game
+const {road,gap,step,seat,activateUltimate,onFire,onAutopilot,onOil,lie,spread,wetness,cooldownLeft,topSpeed,boosted,burn,refill,swell,settle,laps,lapLength,finish}=game
 // Every driver has a car by the time the countdown starts.
 function newRace(){
  const r=game.newRace()
@@ -389,8 +389,8 @@ test('rivals never boost',()=>{
  assert.ok(r.rivals.every(c=>!c.boost&&c.surge===0&&c.fuel===1&&c.v<=topSpeed))
 })
 
-test('only the hoop-wing car, red coupe, cloud car and violet car charge an ultimate, 60 seconds after GO',()=>{
- assert.ok(halo>=0&&coupe>=0&&cloud>=0&&raider>=0)
+test('only the truck and the turtle car have no ultimate, and the others are ready 60 seconds after GO',()=>{
+ assert.ok(halo>=0&&coupe>=0&&cloud>=0&&raider>=0&&gray>=0)
  const r=newRace(),p=r.player
  seat(p,halo)
  assert.ok(!activateUltimate(r))
@@ -400,7 +400,7 @@ test('only the hoop-wing car, red coupe, cloud car and violet car charge an ulti
  assert.ok(!activateUltimate(r))
  cruise(r,1/120,false)
  for(let i=0;i<garage.length;i++){
-  if([halo,coupe,cloud,raider].includes(i))continue
+  if([halo,coupe,cloud,raider,gray].includes(i))continue
   seat(p,i)
   assert.ok(!activateUltimate(r))
  }
@@ -692,7 +692,7 @@ test('a ghost slips past a burning rival, but its driver can blow up the player 
 test('CPU drivers hold an ultimate until 60 seconds, then wait for a good moment',()=>{
  const used=c=>c.ultimateEnd>0
  // Nobody around: each waits as long as its own patience lasts.
- for(const model of [coupe,halo,cloud,raider]){
+ for(const model of [coupe,halo,cloud,raider,gray]){
   const {r,p,c}=rival(model,{phase:4})
   r.time=58;p.s=c.s-300;p.v=0
   drive(r,2+6-.05,0,120,true)
@@ -716,6 +716,14 @@ test('CPU drivers hold an ultimate until 60 seconds, then wait for a good moment
  flee.c.s=flee.p.s+30
  step(flee.r,0,1/120)
  assert.ok(flee.c.ghost)
+ // The gray car leaks with somebody behind it, not ahead.
+ const lead=rival(gray,{phase:6})
+ lead.c.s=lead.p.s+30
+ step(lead.r,0,1/120)
+ assert.ok(used(lead.c)&&lead.r.puddles.length===1)
+ const wait=rival(gray,{phase:6})
+ step(wait.r,0,1/120)
+ assert.ok(!used(wait.c))
  // The two cars without one never do.
  for(const model of [truck,turtle]){
   const {r,c}=rival(model,{phase:0})
@@ -903,6 +911,245 @@ test('a wreck on autopilot respawns and drives itself again',()=>{
  assert.ok(!p.respawnAt&&onAutopilot(p))
  drive(r,2,1,120,false,true)
  assert.ok(!p.blocked&&p.v>25&&p.boost)
+})
+
+// The gray car leaking at 60 seconds, 100 metres down the road, and one rival out
+// of the way halfway round the lap until the test puts it somewhere.
+function spill(model=truck){
+ const r=solo(100,0,50),c=solo(1800).player
+ seat(r.player,gray);seat(c,model)
+ Object.assign(c,{command:0,think:1e9,phase:1,ultimateAt:Infinity})
+ r.cars.push(c);r.rivals.push(c)
+ r.time=60
+ assert.equal(activateUltimate(r),'boost')
+ return {r,p:r.player,c}
+}
+// Put a car on the road, pointing along it.
+function place(c,s,x,v=0){
+ const {angle}=road(s)
+ Object.assign(c,{s,x,v,heading:angle,course:angle,view:angle,lock:0,yaw:0,slick:c.slick})
+}
+
+test('the gray car leaks right away, with 10 seconds left and with 5 left, always behind it',()=>{
+ const {r,p}=spill(),born=[...r.puddles]
+ assert.equal(born.length,1)
+ assert.ok(!activateUltimate(r))
+ while(r.time<79){
+  // Hold the car on the first straight.
+  if(p.s>120)p.s=40
+  step(r,0,1/120)
+  const fresh=r.puddles.filter(q=>!born.includes(q))
+  born.push(...fresh)
+  for(const q of fresh)assert.ok(gap(p,q)>3.5&&gap(p,q)<7&&!onOil(r,p,q))
+ }
+ assert.deepEqual(born.map(q=>Math.round(q.born*120)),[60,65,70].map(t=>t*120))
+ assert.ok(!p.ultimateEnd&&!p.leaks&&!p.slick)
+ // It stays off the rail however close to it the car leaks.
+ const wide=spill()
+ Object.assign(wide.p,{x:7,ultimateAt:0,ultimateEnd:0})
+ activateUltimate(wide.r)
+ assert.ok(Math.abs(wide.r.puddles.at(-1).x)<=5.5)
+})
+
+test('every puddle has a shape of its own and covers the same area',()=>{
+ const shapes=Array.from({length:60},()=>spill().r.puddles[0])
+ assert.equal(new Set(shapes.map(q=>q.phase.join())).size,60)
+ // Each number of lobes gets its turn to stand out.
+ const bold=q=>q.wave.findIndex((a,i)=>a/[.3,.25,.17,.12][i]>=Math.max(...q.wave.map((b,j)=>b/[.3,.25,.17,.12][j])))
+ assert.equal(new Set(shapes.map(bold)).size,4)
+ for(const q of shapes)assert.ok(Math.abs(Math.abs(area(q.outlines[0]))-4*Math.PI)<.05)
+})
+
+test('a puddle lies there for five seconds and then dries up without catching anyone',()=>{
+ for(const late of [false,true]){
+  const {r,p,c}=spill(),[q]=r.puddles
+  p.leaks=0
+  // Drive on it in the last step of its five seconds, or in the one after.
+  drive(r,5-(late?1:2)/120)
+  assert.ok(r.puddles.includes(q)&&wetness(r,q)===1)
+  place(c,q.s,q.x)
+  step(r,0,1/120)
+  assert.equal(q.holder,late?null:c)
+  assert.equal(c.slick>0,!late)
+  if(!late)continue
+  // It takes a moment to fade away, and is harmless by then.
+  drive(r,.3)
+  assert.ok(!c.slick&&wetness(r,q)>0&&wetness(r,q)<1)
+  drive(r,.5)
+  assert.equal(r.puddles.length,0)
+ }
+})
+
+test('the first car on a puddle takes it along and steers the wrong way for exactly five seconds',()=>{
+ const {r,p,c}=spill(),[q]=r.puddles
+ p.leaks=0
+ drive(r,3)
+ // Two metres short of the edge, and then on it.
+ place(c,q.s-q.reach-nose(truck)-2,q.x,30)
+ step(r,0,1/120)
+ assert.ok(!q.holder&&!c.slick)
+ while(!q.holder&&r.time<64)step(r,0,1/120)
+ assert.ok(q.holder===c&&Math.abs(c.slick-r.time-5)<1e-9&&q.end===c.slick)
+ // The driver steers right all along, and the wheel turns left meanwhile.
+ let last=0
+ for(let i=0;i<700;i++){
+  // Keep it off the rail, where a CPU driver would steer back out.
+  Object.assign(c,{x:0,command:.3,heading:road(c.s).angle,course:road(c.s).angle})
+  step(r,0,1/120)
+  if(Math.abs(c.lock+.3)<1e-9)last=i
+  if(i>90&&i<590){
+   // The puddle ends up under the car and goes where the car goes.
+   const at=lie(q),t=road(c.s)
+   assert.ok(Math.hypot(at.x-t.x-c.x*t.cos,at.z-t.z+c.x*t.sin)<.05)
+   assert.equal(wetness(r,q),1)
+  }
+ }
+ assert.equal(last,599)
+ assert.ok(Math.abs(c.lock-.3)<1e-9)
+ assert.equal(r.puddles.length,0)
+})
+
+test('oil swaps left and right for the player, and nothing else',()=>{
+ function run(slick,turn){
+  const r=solo(20,0,40),p=r.player
+  r.time=60;p.slick=slick
+  drive(r,.4,turn,120,true,true)
+  const {slick:_,...rest}=p
+  return rest
+ }
+ for(const turn of [-1,1])assert.deepEqual(run(65,turn),run(0,-turn))
+ // A CPU gray car catches the player just the same.
+ const {r,p,c}=rival(gray,{phase:0})
+ c.s=p.s+30
+ activateUltimate(r,c)
+ const [q]=r.puddles
+ while(!q.holder&&r.time<65)step(r,0,1/120)
+ assert.ok(q.holder===p&&p.slick===q.end)
+ drive(r,.3,1)
+ assert.ok(p.lock<-.9)
+ drive(r,5,1)
+ assert.ok(p.lock>.9)
+})
+
+test('driving on a second puddle starts another five seconds',()=>{
+ const {r,p,c}=spill(),[q]=r.puddles
+ p.leaks=0
+ place(c,q.s,q.x)
+ drive(r,2)
+ assert.equal(q.holder,c)
+ const first=c.slick
+ Object.assign(p,{s:c.s+20,x:c.x,ultimateEnd:0,ultimateAt:0})
+ activateUltimate(r)
+ const other=r.puddles.at(-1)
+ p.leaks=0
+ place(c,other.s,other.x)
+ // Let it spread before the car lands on it.
+ step(r,0,1/120)
+ assert.ok(other.holder===c&&c.slick===other.end&&c.slick>first+1.9&&q.end===first)
+})
+
+test('oil catches a car exactly where the two outlines on the road meet',()=>{
+ // Work out both from scratch on a fine grid. The oil is what the renderers draw.
+ const wet=(q,at,size,X,Z)=>{
+  const dx=X-at.x,dz=Z-at.z,u=Math.cos(at.turn),v=Math.sin(at.turn),x=(dx*u-dz*v)/size,z=(dx*v+dz*u)/size,a=Math.atan2(x,z)
+  return Math.hypot(x,z)<q.radius*q.wave.reduce((sum,w,i)=>sum+w*Math.cos((i+2)*a-q.phase[i]),1)||q.drops.some(([i,j,s])=>Math.hypot(x-i,z-j)<s)
+ }
+ const results=[0,0]
+ for(let i=0;i<280;i++){
+  const {r,c}=spill(i%garage.length),[q]=r.puddles
+  Object.assign(q,{s:Math.random()*lapLength})
+  r.time+=Math.random()*.4
+  const s=q.s+(Math.random()-.5)*10
+  Object.assign(c,{s:s+lapLength*(i%3),x:q.x+(Math.random()-.5)*8,heading:road(s).angle+(Math.random()-.5)*2})
+  const hit=onOil(r,c,q),at=lie(q),size=spread(r,q),t=road(c.s),u=Math.cos(c.heading),v=Math.sin(c.heading)
+  // Anything within two centimetres of the edge may go either way.
+  let found=false
+  for(let a=-1.3;a<1.3&&!found;a+=.02)for(let b=-1.9;b<1.7&&!found;b+=.02){
+   if(c.hitbox.tread.every(([X,Z,n,m])=>(a-X)*n+(b-Z)*m<=(hit?.02:-.02)))
+    found=wet(q,at,size,t.x+c.x*t.cos+a*u+b*v,t.z-c.x*t.sin-a*v+b*u)
+  }
+  assert.equal(found,hit,`${garage[c.model].name} at ${c.x-q.x}, ${gap(c,q)}`)
+  results[+hit]++
+ }
+ assert.ok(Math.min(...results)>50)
+})
+
+test('the patch a car stands on is the ground between its own tyres',()=>{
+ for(const car of garage){
+  const xs=car.hitbox.tread.map(p=>p[0]),zs=car.hitbox.tread.map(p=>p[1]),tyres=car.wheels.filter(w=>!w.still)
+  assert.ok(Math.max(...xs)<=car.hitbox.wide+1e-9&&Math.max(...xs)>Math.max(...tyres.map(w=>w.x)))
+  // A little past the hubs, where the tyres touch the road, but short of the bumpers.
+  const hubs=tyres.map(w=>w.z),ends=[Math.min(...zs)-Math.min(...hubs),Math.max(...zs)-Math.max(...hubs)]
+  assert.ok(ends[0]<-.05&&ends[0]>-.2&&ends[1]>.05&&ends[1]<.2,car.name)
+  for(const p of car.hitbox.tread)for(const q of car.hitbox.tread)assert.ok((q[0]-p[0])*p[2]+(q[1]-p[1])*p[3]<1e-9)
+ }
+})
+
+test('oil spares the gray car and ghosts, and burns away with a wreck',()=>{
+ const own=spill(),[q]=own.r.puddles
+ place(own.p,q.s,q.x)
+ step(own.r,0,1/120)
+ assert.ok(!q.holder&&!own.p.slick)
+ const spook=spill(cloud),[puddle]=spook.r.puddles
+ drive(spook.r,.5)
+ place(spook.c,puddle.s,puddle.x)
+ spook.c.ghost=true
+ step(spook.r,0,1/120)
+ assert.ok(!puddle.holder)
+ spook.c.ghost=false
+ step(spook.r,0,1/120)
+ assert.equal(puddle.holder,spook.c)
+ // A burning car hits the one with the oil.
+ const blaze=solo(0).player
+ seat(blaze,coupe)
+ Object.assign(blaze,{phase:1,command:0,think:1e9,ultimateEnd:90,s:spook.c.s-nose(coupe)-tail(cloud)-.005,x:spook.c.x})
+ spook.r.cars.push(blaze);spook.r.rivals.push(blaze)
+ step(spook.r,0,1/120)
+ assert.ok(spook.c.respawnAt&&!spook.c.slick&&!spook.r.puddles.includes(puddle))
+})
+
+test('a wrecked gray car makes up for the leak it missed when it respawns',()=>{
+ const {r,p}=spill()
+ drive(r,4)
+ Object.assign(p,{respawnAt:66,v:0})
+ drive(r,2-1/120)
+ assert.ok(p.respawnAt&&p.leaks===2)
+ drive(r,1/60)
+ assert.ok(!p.respawnAt&&p.leaks===1&&Math.abs(r.puddles.at(-1).born-66)<.02)
+ drive(r,4.1)
+ assert.equal(p.leaks,0)
+})
+
+test('the autopilot goes round oil, and is not fooled by any that it already has',t=>{
+ // Give the puddles the same shapes every time.
+ let seed=5
+ t.mock.method(Math,'random',()=>(seed=seed*16807%2147483647)/2147483647)
+ for(let run=0;run<12;run++){
+  // One puddle lies in its way. The gray car is about to leak another, which leaves
+  // so little time that only a straight has the room.
+  for(const soon of [false,true]){
+   const start=run%2&&!soon?1300:60,r=solo(start,run%3*2-2,60),p=r.player,c=solo(start+(soon?45:125),p.x,60).player
+   seat(p,raider);seat(c,gray)
+   Object.assign(c,{phase:run,ultimateAt:0})
+   r.cars.push(c);r.rivals.push(c)
+   r.time=60
+   activateUltimate(r);activateUltimate(r,c)
+   if(soon){r.puddles=[];Object.assign(c,{leaks:1,ultimateEnd:67})}
+   else c.leaks=0
+   let passed=false
+   while(r.time<65){
+    step(r,0,1/120)
+    passed||=r.puddles.length>0&&gap(p,r.puddles[0])>4
+    assert.ok(!p.slick&&!p.blocked,`run ${run} at ${r.time-60}`)
+   }
+   assert.ok(passed)
+  }
+ }
+ const r=solo(300,0,55),p=r.player
+ seat(p,raider)
+ r.time=60;p.slick=65
+ activateUltimate(r)
+ for(let i=0;i<600;i++){step(r,1,1/120);assert.ok(!p.blocked&&Math.abs(p.x)<6.6)}
 })
 
 test('a ghost is solid again when it crosses the finish',()=>{
@@ -1124,7 +1371,7 @@ test('a sideswipe transfers lateral momentum without steering the wheels',()=>{
 
 test('four-car races with every ultimate record three laps and finish with steering alone',()=>{
  const seen=new Set()
- let wrecks=0
+ let wrecks=0,caught=0
  for(let run=0;run<garage.length;run++){
   const r=newRace()
   r.cars.forEach((c,i)=>seat(c,run+i))
@@ -1135,7 +1382,10 @@ test('four-car races with every ultimate record three laps and finish with steer
    step(r,Math.abs(drift)>1?-Math.sign(drift):0,1/120)
    r.cars.forEach((c,j)=>{
     assert.ok(c.v>=0&&c.v<=topSpeed*(onAutopilot(c)?1.15:1.1)+1e-9&&Math.abs(c.x)<wall-.9)
-    assert.ok(Math.abs(c.heading-road(c.s).angle)<.6)
+    // Oil sends a CPU car the wrong way, into the rail. It gets back out by itself.
+    if(c.slick>r.time)caught++
+    if(!c.slick||r.time>c.slick+4)assert.ok(Math.abs(c.heading-road(c.s).angle)<.6)
+    else assert.ok(Math.abs(c.heading-road(c.s).angle)<1.6)
     if(c.ultimateEnd){assert.ok(c!==p&&c.ultimate&&r.time>60-1e-6);seen.add(c.model)}
     if(c.respawnAt&&!out[j])wrecks++
     // Cars still racing never end up inside each other, however an ultimate ends.
@@ -1149,6 +1399,6 @@ test('four-car races with every ultimate record three laps and finish with steer
   assert.equal(r.clock,r.player.finishTime-r.splits[0])
   assert.ok(r.cars.every(c=>!c.ghost))
  }
- assert.deepEqual(seen,new Set([coupe,halo,cloud,raider]))
- assert.ok(wrecks>0)
+ assert.deepEqual(seen,new Set([coupe,halo,cloud,raider,gray]))
+ assert.ok(wrecks>0&&caught>0)
 })
