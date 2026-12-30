@@ -323,7 +323,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 </style>
 </head>
 <body>
-<main id="game" aria-label="City Grand Prix. Three laps. Four racers. A box draws your car at random before the countdown, and no two racers share a car. You drive the car nearest the camera. Your opponents are marked CPU 1, CPU 2 and CPU 3. Hold the left or right half of the screen, the arrow keys, or A and D to steer. Acceleration and braking are automatic.">
+<main id="game" aria-label="City Grand Prix. Three laps. Four racers. A box draws your car at random before the countdown, and no two racers share a car. You drive the car nearest the camera. Your opponents are marked CPU 1, CPU 2 and CPU 3. Hold the left or right half of the screen, the arrow keys, or A and D to steer. Only acceleration is automatic. Steer through every bend and away from barriers.">
   <canvas id="world" aria-hidden="true"></canvas>
   <div class="vignette"></div>
   <div id="position" class="display">
@@ -3510,7 +3510,7 @@ const mix=(a,b,t)=>a+(b-a)*t
 const laps=3,topSpeed=60,lapLength=3600,finish=lapLength*laps,wall=8.22
 // The draw only changes the bodywork. All distances are metres, time is
 // seconds and forces below are per unit mass, for every driver and model.
-const wide=1.16,long=2.2,wheelbase=2.65,grip=14.5,braking=9.5,stiffness=365
+const wide=1.16,long=2.2,wheelbase=2.65,grip=14.5,stiffness=445
 const sin=Math.sin,cos=Math.cos,pi=Math.PI,half=lapLength/2
 const bends=[[0,0],[172,0],[340,.63],[568,-.44],[630,-.44],[905,1.06],[1110,1.06],[1370,2.4],[1490,2.13],[1700,pi],[1800,pi]]
 const hills=[[0,10],[85,10],[350,4],[650,9],[1060,17],[1270,14],[1470,5],[1720,10],[1800,10]]
@@ -3539,21 +3539,12 @@ for(let i=0;i<=lapLength;i++){
  const yaw=value(i+.5,bends),dy=value(i+1,hills)-h,run=Math.sqrt(1-dy*dy)
  X+=sin(yaw)*run; Z+=cos(yaw)*run
 }
-// Work backwards from each bend using v² = u² + 2as. Automatic braking
-// leaves some grip in reserve for line changes. Samples are one metre apart.
-let approach=topSpeed
-for(let i=lapLength;i>=0;i--){
- const t=track[i]
- const corner=t.k?Math.sqrt(.74*grip/Math.abs(t.k)):topSpeed
- t.speedLimit=Math.min(topSpeed,corner,approach)
- approach=Math.sqrt(t.speedLimit**2+2*braking)
-}
 function road(s){
  const n=Math.floor(s/lapLength),idx=s-n*lapLength,i=Math.floor(idx)
  const a=track[i],b=track[i+1]||track[1],t=idx-i
  if(!t&&!n)return a
  const angle=mix(a.angle,b.angle,t)+n*2*pi
- return {x:mix(a.x,b.x,t),z:mix(a.z,b.z,t),h:mix(a.h,b.h,t),angle,sin:sin(angle),cos:cos(angle),k:mix(a.k,b.k,t),grade:mix(a.grade,b.grade,t),speedLimit:mix(a.speedLimit,b.speedLimit,t)}
+ return {x:mix(a.x,b.x,t),z:mix(a.z,b.z,t),h:mix(a.h,b.h,t),angle,sin:sin(angle),cos:cos(angle),k:mix(a.k,b.k,t),grade:mix(a.grade,b.grade,t)}
 }
 // Distance between cars on the physical circuit, including lapped traffic.
 function gap(a,b){
@@ -3562,7 +3553,7 @@ function gap(a,b){
 }
 function car(s,x){
  const heading=road(s).angle
- return {s,x,model:0,travel:0,v:0,heading,course:heading,yaw:0,steer:0,roll:0,pitch:0,rumble:0,bump:0,blocked:0,finishTime:null}
+ return {s,x,model:0,travel:0,v:0,heading,course:heading,yaw:0,steer:0,hold:0,roll:0,pitch:0,rumble:0,bump:0,blocked:0,finishTime:null}
 }
 // Four racers line up in staggered boxes. The player starts from the back.
 // Rivals pick different lines but use the same controls as the player.
@@ -3575,9 +3566,9 @@ function newRace(){
 function pilot(c,cars,dt){
  c.think=(c.think||0)-dt
  if(c.think>0&&!c.blocked)return c.command
- c.think=.21
+ c.think=.30
  const t=road(c.s)
- let lane=1.55*cos(c.s*.012+c.phase)+1.35*sin(c.s*.023+c.phase)-clamp(t.k*150,-1,1)
+ let lane=1.25*cos(c.s*.012+c.phase)+1.15*sin(c.s*.023+c.phase)
  // Steer around slow cars, and stay in the room left by those alongside.
  let left=-5.35,right=5.35,close=0
  for(const q of cars){
@@ -3592,33 +3583,36 @@ function pilot(c,cars,dt){
   }
  }
  lane=mix(lane,left>right?(left+right)/2:clamp(lane,left,right),close)
- // Allow for the distance the car will coast sideways after release.
- const error=lane-c.x-.48*c.v*sin(c.course-t.angle)
- c.command=c.blocked?-c.blocked:Math.abs(error)>.75?Math.sign(error):0
+ // Only CPU drivers read the road ahead. Aim for a point in their lane,
+ // accounting for the rotation already under way.
+ const look=Math.max(8,c.v*.65)
+ const target=road(c.s+look)
+ const dx=target.x+target.cos*lane-(t.x+t.cos*c.x)
+ const dz=target.z-target.sin*lane-(t.z-t.sin*c.x)
+ const diff=Math.atan2(dx,dz)-c.heading-.04*c.yaw
+ const error=Math.atan2(sin(diff),cos(diff))
+ c.command=c.blocked?-c.blocked:Math.abs(error)>.035?Math.sign(error):0
  return c.command
 }
 
-// Reduce steering sensitivity with speed and near the inside kerb.
-// A short tap changes the line. Release settles the car parallel to
-// the road on straights and helps it pull away from a barrier.
-function steering(c,t,turn,lateral,dt){
+// Forward acceleration is the only automatic control for the player.
+// Steering depends on input duration and speed alone. Releasing centers
+// the wheels without pointing the car back down the track.
+function steering(c,turn,dt){
  const v=c.v
- const bend=road(c.s+.29*v).k*v*v
- const sideways=v*sin(c.course-t.angle)
- const inside=clamp(turn*t.k*350,0,1)*clamp((turn*c.x+1.5)/5,0,1)
- const recover=clamp((Math.abs(c.x)-5.6)*1.6,0,2.1)
- const targetSideways=turn?turn*Math.min(4.5-2.6*inside,v*.16):-Math.sign(c.x)*recover
- const demand=.12*bend+4.5*(targetSideways-sideways-.16*(v*c.yaw-bend))
- const target=clamp(demand,-1.7*lateral,1.7*lateral)
- const angle=Math.atan(wheelbase*target/Math.max(v*v,36))
- c.steer=mix(c.steer,clamp(angle,-.32,.32),1-Math.exp(-19*dt))
+ c.hold=turn&&Math.sign(c.hold)===turn?c.hold+turn*dt:turn*dt
+ const pressure=.37+.63*clamp(Math.abs(c.hold)/.25,0,1)
+ const curvature=Math.max(.00815,.39/Math.max(v,1))
+ const lock=Math.min(.32,Math.atan(wheelbase*curvature))
+ const target=turn*pressure*lock
+ c.steer=mix(c.steer,target,1-Math.exp(-24*dt))
 }
 
 // A single-track model. The body turns under the difference in axle
 // forces. Their sum changes the direction the car is actually travelling.
 function cornering(c,lateral,dt){
  const v=c.v
- if(v<5){
+ if(v<6){
   // At walking pace the wheels roll without appreciable slip.
   c.yaw=v*Math.tan(c.steer)/wheelbase
   c.heading+=c.yaw*dt
@@ -3628,12 +3622,12 @@ function cornering(c,lateral,dt){
  // Linear tyre response up to the friction circle. The axles share
  // weight equally, with the centre of mass halfway between them.
  const slip=c.heading-c.course,spin=c.yaw*wheelbase/(2*v)
- const front=clamp(stiffness*(slip+c.steer-spin),-lateral,lateral)
- const rear=clamp(stiffness*(slip+spin),-lateral,lateral)
- const corner=(front+rear)*.5
- // Stability control opposes excess slip if a shove saturates both tyres.
- const excess=slip-clamp(slip,-.045,.045)
- const yawAccel=(front-rear)/wheelbase-clamp(60*excess,-4,4)
+ // Scale the forces together at the grip limit so the tyre forces
+ // continue to damp rotation even in a slide.
+ const front=slip+c.steer-spin,rear=slip+spin
+ const response=Math.min(stiffness+.1*v*v,lateral/Math.max(1e-6,Math.abs(front),Math.abs(rear)))
+ const corner=(front+rear)*.5*response
+ const yawAccel=(front-rear)*response/wheelbase
  c.yaw=clamp(c.yaw+yawAccel*dt,-lateral/v,lateral/v)
  c.heading+=c.yaw*dt
  c.course+=corner/v*dt
@@ -3647,21 +3641,21 @@ function drive(c,turn,dt){
  c.rumble=rough
  c.bump=Math.max(0,c.bump-3.5*dt)
 
- // Power-limited acceleration, air and rolling resistance, and hill grade.
- const limit=t.speedLimit-rough*7
+ // Constant throttle. Only drag, slope, tyre scrub and contact oppose
+ // forward motion. Downforce gives the tyres more grip at racing speed.
  const resistance=.18+.00072*v*v+9.81*t.grade+rough*5
  const throttle=Math.min(8.7,245/Math.max(v,1))
- const traction=grip*(1-.25*rough)
- const pedal=clamp((limit-v)*6+resistance,-Math.min(braking,traction),Math.min(throttle,traction))
- const lateral=Math.sqrt(traction*traction-pedal*pedal)
+ const traction=(grip+.0048*v*v)*(1-.25*rough)
+ const lateral=Math.sqrt(traction*traction-throttle*throttle)
 
- steering(c,t,turn,lateral,dt)
+ steering(c,turn,dt)
  const course=c.course,corner=cornering(c,lateral,dt)
  const scrub=Math.abs(corner*(c.heading-c.course+c.steer*.5))
- const acceleration=pedal-resistance-scrub
+ const pinned=c.blocked&&v===0&&turn!==-c.blocked
+ const acceleration=pinned?0:throttle-resistance-scrub
  c.v=clamp(v+acceleration*dt,0,topSpeed)
  const suspension=1-Math.exp(-9*dt)
- c.roll=mix(c.roll,-.045*corner/grip,suspension)
+ c.roll=mix(c.roll,-.045*corner/traction,suspension)
  c.pitch=mix(c.pitch,clamp(acceleration*.002,-.025,.025),suspension)
 
  // Project the actual distance onto the circuit. An inside line is
@@ -3671,24 +3665,24 @@ function drive(c,turn,dt){
  c.travel+=distance
  c.s+=ds
  c.x+=distance*sin(delta-.5*t.k*ds)
- barrier(c,road(c.s),dt)
+ barrier(c,road(c.s),turn,dt)
  if(c.s>=finish&&c.finishTime===null)c.finishTime=(finish-previous)/(c.s-previous||1)
 }
-function barrier(c,next,dt){
+function barrier(c,next,turn,dt){
  const side=Math.sign(c.x),edge=clearance(c,next)
- const normal=side*c.v*sin(c.course-next.angle)
- if(Math.abs(c.x)>=edge&&normal>0){
-  // Remove the velocity into the rail, keeping steering away from it.
+ const normal=side*sin(c.course-next.angle)
+ // Friction stops a car pushing into the rail. Never rotate it along the
+ // barrier. Turning out lets the powered wheels pull it free from rest.
+ if((Math.abs(c.x)>=edge||c.blocked===side)&&normal>0){
   if(!c.blocked){
-   c.bump=clamp(normal*.14,.15,1)
-   c.v=Math.max(0,c.v*cos(c.course-next.angle)-.65*normal)
+   c.bump=clamp(c.v*normal*.14,.15,1)
+   c.v=Math.max(0,c.v*(cos(c.course-next.angle)-.65*normal))
   }
-  c.course=next.angle
-  if((c.heading-next.angle)*side>0)c.heading=next.angle
-  if((c.yaw-next.k*c.v)*side>0)c.yaw=next.k*c.v
   c.blocked=side
- }else if(Math.abs(c.x)<edge-.08)c.blocked=0
- if(c.blocked)c.v*=Math.exp(-.23*dt)
+  if(c.yaw*side>0)c.yaw=0
+  if(turn===-side)c.v*=Math.exp(-dt)
+  else c.v=Math.max(0,c.v-(24+90*normal)*dt)
+ }else c.blocked=0
  c.x=clamp(c.x,-edge,edge)
 }
 function clearance(c,t=road(c.s)){
