@@ -3041,6 +3041,16 @@ function inset(ring,d){
  })
 }
 
+// The same for a flat ring in space, held short of its own middle.
+function collar(ring){
+ const c=mean(ring),turns=ring.map((p,i)=>cross(diff(p,c),diff(ring[(i+1)%ring.length],c))),up=turns.reduce((a,b)=>a.map((x,i)=>x+b[i])),way=unit(up)
+ const round=ring.reduce((l,p,i)=>l+Math.hypot(...diff(ring[(i+1)%ring.length],p)),0),d=min(1.2,.45*Math.hypot(...up)/max(round,.01)),n=ring.length
+ return ring.map((p,i)=>{
+  const a=cross(way,unit(diff(p,ring[(i+n-1)%n]))),b=cross(way,unit(diff(ring[(i+1)%n],p))),f=d/max(.45,1+dot(a,b))
+  return p.map((x,q)=>x+(a[q]+b[q])*f)
+ })
+}
+
 class Raider extends Cruiser{
  constructor(){super(place)}
  // Skin through rows of points. PAINT gives each cell its tone. The whole skin
@@ -3069,7 +3079,7 @@ class Raider extends Cruiser{
  // Closed rings joined end to end, with a lid on both ends.
  prism(rings,paint,{sides=both,ends=[paint,paint]}={}){
   // A narrow collar keeps each lid flat right up to its edge.
-  const lid=r=>r.map(()=>mean(r)),collar=r=>{const c=mean(r);return r.map(p=>blend(p,c,min(.5,1.2/Math.hypot(...diff(p,c)))))},last=rings.length+1
+  const lid=r=>r.map(()=>mean(r)),last=rings.length+1
   this.loft([lid(rings[0]),collar(rings[0]),...rings,collar(rings.at(-1)),lid(rings.at(-1))],(j,i)=>j<2?ends[0]:j>=last?ends[1]:typeof paint==='function'?paint(j-2,i):paint,{sides,loop:true})
  }
  // Box with bevelled edges, each face in its own tone. WARP bends it.
@@ -3093,7 +3103,7 @@ class Raider extends Cruiser{
  // Bolt head in a ring of ink.
  stud(on,[a,b],r=3,{sides=on.sides,q=1}={}){
   const disc=(k,x=0,y=0)=>seq(10,i=>[a+(x+k*cos(tau*i/10))*q,b+y+k*sin(tau*i/10)])
-  this.art(on,disc(r+2.1),ink,.6,{cell:30,sides});this.slab(on,disc(r),plateHi,{h:1.8,rim:0,cell:30,sides,wall:deep});this.art(on,disc(r*.5,-r*.2,r*.25),rim,2.1,{cell:30,sides})
+  this.art(on,disc(r+2.1),ink,.6,{cell:30,sides});this.slab(on,disc(r),plateHi,{h:1.8,rim:0,cell:30,sides,wall:deep+.5});this.art(on,disc(r*.5,-r*.2,r*.25),rim,2.1,{cell:30,sides})
  }
 }
 // Light falls on the bevels that face up.
@@ -3124,7 +3134,7 @@ function body(m){
   for(let k=0;k<5;k++){y=lerp(crease(s)[1],foot(s),j/7);if(front)s=lerp(brink(y),to,i/n)}
   return flank(s,y)
  })),front?side:dark,{out:[1,0,0]})
- strip(130,168,6,()=>25,true);strip(168,304,24,s=>arch(axles[0],s));strip(304,546,12,()=>58);strip(546,682,20,s=>arch(axles[1],s));strip(682,706,3,()=>60)
+ strip(130,168,6,()=>25,true);strip(168,304,24,s=>arch(axles[0],s));strip(304,546,12,()=>58);strip(546,682,20,s=>arch(axles[1],s));strip(682,694,2,()=>66)
  // The door lies in three tones, with its shut lines and vents.
  m.art(wall,L([[304,569],[339,565],[380,558],[430,553],[480,551],[515,550],[515,599],[304,599]]),side,.25,{cell:20})
  m.art(wall,L([[316,599],[350,590],[372,581],[392,572],[415,566],[450,563],[518,560],[518,599]]),deep,.4,{cell:20})
@@ -3150,9 +3160,9 @@ function body(m){
  // The deck behind the rear window falls away between the fenders.
  const fall=rail([640,168.5],[655,162.5],[675,153],[695,142],[706,137])
  const slope=(s,k)=>{const [x,y]=sill(max(s,640));return [x*k,lerp(fall(s),y,abs(k)**3),s]}
- m.loft(seq(9,j=>seq(7,i=>{const k=i/6;return slope(lerp(644-6*k*k,706,j/8),k)})),(j,i)=>j<2?deep:i<3?plate:plateUp)
+ m.loft(seq(9,j=>seq(7,i=>{const k=i/6;return slope(lerp(644-6*k*k,706,j/8),k)})),(j,i)=>j<2?deep:i<3?side:mid)
  const lid=m.panel(slope,[680,0],[0,1,0],once,.02)
- m.art(lid,[[684,-.32],[684,.32],[705,.32],[705,-.32]],side,.3,{cell:30,step:.2});for(const k of both)m.line(lid,[[684,.32*k],[705,.32*k]],1.8);m.line(lid,[[684,-.32],[684,0],[684,.32]],1.8,ink,{n:1})
+ m.art(lid,[[684,-.32],[684,.32],[705,.32],[705,-.32]],mid,.3,{cell:30,step:.2});for(const k of both)m.line(lid,[[684,.32*k],[705,.32*k]],1.8);m.line(lid,[[684,-.32],[684,0],[684,.32]],1.8,ink,{n:1})
 }
 
 // The bonnet, one rail of [station, x, y] for each fold from the centre out.
@@ -3169,12 +3179,13 @@ function bonnet(m){
  ].map(r=>({at:rail(...r),from:r[0][0],to:r.at(-1)[0]}))
  // A narrow strip along the ridge keeps its bright line clear of its outline.
  const [ridge,slope]=fold.slice(2);fold.splice(3,0,{...ridge,at:s=>{const a=ridge.at(s),b=slope.at(s);return blend(a,b,min(.5,2.2/(b[0]-a[0])))}})
- const point=(i,k)=>{const {at,from,to}=fold[i],s=k<18?lerp(from,276,k/18):k<19?279:to;return [...at(s),s]}
+ const point=(i,k)=>{const {at,from,to}=fold[i],s=k<19?lerp(from,276,k/18):k<20?279:to;return [...at(s),s]}
  const tones=[mid,deep,light,light,dark,dark,mid,mid]
  m.loft(seq(21,k=>fold.map((_,i)=>point(i,k))),(k,i)=>i===0&&k>17?k===18?dark:mid:tones[i])
  const along=(i,a,b,up=.4)=>seq(b-a+1,j=>{const [x,y,s]=point(i,a+j);return [x,y+up,s]})
  m.wire(along(1,0,18),1.3);m.wire(along(3,0,19),1.05,hi);m.wire(along(4,0,18,.2),.8,fender);m.wire(along(6,1,20),1.3)
- m.wire(seq(24,i=>{const x=i/23*108;return [x,brow(x)+.2,prow(x)-.6]}),1.2,hi)
+ const edge=seq(9,i=>shoulder(104,i/8));m.loft([edge,edge.map(([x])=>[x,min(117.5,brow(x)-.8),prow(x)+1])],mid,{out:[0,0,-1]})
+ m.wire([...seq(12,i=>{const x=i/12*70;return [x,brow(x)+.2,prow(x)-.6]}),...edge.map(([x,y,s])=>[x,y,s-.6])],1.2,hi)
  const [a,b]=[4,18].map(k=>[point(0,k),point(1,k)]);m.wire([a[0],a[1]].map(([x,y,s])=>[x,y+.1,s]),.8,side);m.wire(b.map(([x,y,s])=>[x,y+.4,s]),1)
  const skin=m.panel((x,s)=>{
   const k=clamp((s-104)/(276-104),0,1)*18,r=fold.map((_,i)=>{const j=min(17,Math.floor(k));return blend(point(i,j),point(i,j+1),k-j)})
@@ -3199,12 +3210,13 @@ function cabin(m){
  // Windscreen between the bonnet and the roof.
  const low=rail([0,156,291],[42,156.6,293],[70,156.2,299],[86,154.6,306],[98,153,320]),high=rail([0,196.5,365.5],[40,195.5,367.5],[60,193,373],[70,189.5,381.5])
  const screen=(q,v)=>{const k=abs(q),a=low(k*98),b=high(k*70);return [q*lerp(98,70,v),lerp(a[0],b[0],v)+2.4*sin(PI*v),lerp(a[1],b[1],v)-1.6*sin(PI*v)]}
- const front=m.panel(screen,[0,.5],[0,1,-1],once,.01),grid=f=>seq(7,j=>seq(17,i=>f(i/8-1,j/6)))
- m.loft(grid(screen),glass,{sides:once,out:[0,1,-1]})
+ const front=m.panel((q,v)=>screen(q/100,v/100),[0,50],[0,1,-1],once,1)
+ // Glass and pillars are one skin, so that one outline runs over them all.
+ const post=seq(7,j=>{const v=j/6,s=lerp(334,386,v),e=[...eave(s),s],p=screen(1,v);return [e,blend(p,e,.35),...seq(17,i=>screen(1-i/8,v)),...[blend(p,e,.35),e].map(([x,y,s])=>[-x,y,s])]})
+ m.loft(post,(j,i)=>i===0||i===19?light:i===1||i===18?mid:glass,{sides:once,out:[0,1,-1]})
  // The streaks lean as they do in the front drawing.
- const shine=(on,l,mat)=>m.art(on,l,mat,.8,{cell:.125,step:1/6})
- shine(front,[[.44,.03],[.13,.03],[-.10,.97],[.26,.97]],streak);shine(front,[[-.12,.03],[-.23,.03],[-.50,.97],[-.37,.97]],sheen)
- m.loft(seq(7,j=>{const v=j/6,s=lerp(334,386,v),e=eave(s),p=screen(1,v);return [[p[0]-1,p[1],p[2]],blend(p,[...e,s],.35),[...e,s]]}),(j,i)=>i?light:mid,{out:[1,1,-1]})
+ const shine=(on,wide,[a,b,c,d],mat)=>{const edge=(p,q)=>seq(7,i=>{const v=lerp(.03,.97,i/6);return [100*lerp(p,q,i/6)/wide(v),100*v]});m.art(on,[...edge(a,c),...edge(b,d).reverse()],mat,.8,{cell:12.5,step:100/6})}
+ const broad=v=>lerp(98,70,v);shine(front,broad,[41,9,17,-12.5],streak);shine(front,broad,[-6,-15.5,-24,-34.5],sheen)
  m.wire(seq(9,j=>{const [x,y,s]=screen(1,j/8);return [x,y+.3,s]}),1.5);m.wire(seq(9,j=>{const s=lerp(336,392,j/8),[x,y]=eave(s);return [x+.3,y+.5,s]}),1.2,hi)
  // Roof.
  const over=(k,s)=>{const [x,y]=eave(s),q=abs(k);return [k*x,y+(ridge(clamp(s,366,557))-y)*(1-q**2.4)**.7,s]}
@@ -3215,10 +3227,9 @@ function cabin(m){
  m.wire(seq(14,i=>{const s=390+i*13,[x,y,t]=over(.9,s);return [x,y+.5,t]}),1,hi)
  // Rear window, with the roof running down both sides of it.
  const rear=(q,v)=>{const k=abs(q),x=lerp(62,80,v);return [q*x,lerp(197.5-2.4*k**3,168.5+k*.5,v)+2.4*sin(PI*v),lerp(559+3*k*k,644-8*k*k,v)]}
- const back=m.panel(rear,[0,.5],[0,1,1],once,.01)
- m.loft(seq(9,j=>seq(4,i=>{const v=j/8,p=rear(1,v),s=p[2],e=[...eave(s),s];return i<3?blend(p,e,i/3):e})),(j,i)=>i?light:mid,{out:[.4,1,.3]})
- m.loft(seq(7,j=>seq(13,i=>rear(i/6-1,j/6))),glass,{sides:once,out:[0,1,1]})
- shine(back,[[.42,.02],[.62,.02],[.30,.98],[.10,.98]],sheen)
+ const back=m.panel((q,v)=>rear(q/100,v/100),[0,50],[0,1,1],once,1)
+ m.loft(seq(9,j=>{const v=j/8,p=rear(1,v),e=[...eave(p[2]),p[2]],q=seq(3,i=>blend(e,p,i/3));return [...q,...seq(13,i=>rear(1-i/6,v)),...q.reverse().map(([x,y,s])=>[-x,y,s])]}),(j,i)=>i<2||i>15?light:i===2||i===15?mid:glass,{sides:once,out:[0,1,1]})
+ shine(back,v=>lerp(62,80,v),[45,57,6,24],sheen)
  const frame=(k,r,mat)=>{
   const g=(q,v)=>{const [x,y,s]=rear(q,v);return [x,y+.3,s]}
   m.wire([...seq(7,i=>g(i/6*k,.5-.5*k)),...seq(8,i=>g(k,lerp(.5-.5*k,.5+.5*k,(i+1)/8))),...seq(6,i=>g(k*(1-(i+1)/6),.5+.5*k))],r,mat)
@@ -3229,24 +3240,24 @@ function cabin(m){
 
 // Wheel arches: a lit cone that stands out from the body round a black well.
 function arches(m){
- const flare=(c,from,to,x,root)=>{
+ const flare=(c,from,to,x,root,rear=false)=>{
   const rows=seq(29,i=>{
    const a=lerp(from,to,i/28)*PI/180,y=hub+70*sin(a),o=x(y,c-70*cos(a)),[r,d]=root(a,o)
    return [[62,o-34],[66,o-3],[67.4,o-.6],[70.6,o],[r,o-d]].map(([r,x])=>[x,max(26,hub+r*sin(a)),c-r*cos(a)])
   })
-  m.loft(rows,(j,i)=>{const h=sin(lerp(from,to,(j+.5)/28)*PI/180);return i<2?ink:i<3?side:h>.62?light:h>(root(0,0)[0]>77?0:.3)?mid:side},{out:[1,.1,0]})
+  m.loft(rows,(j,i)=>{const h=sin(lerp(from,to,(j+.5)/28)*PI/180);return i<2?ink:(i<3?side:h>.62?light:rear||h>.3?mid:side)+(rear?.5:0)},{out:[1,.1,0]})
   m.wire(rows.slice(1,-1).map(r=>[r[3][0]+.4,r[3][1],r[3][2]]),1,hi)
  }
  const lean=y=>139+8*clamp((y-31)/92,0,1)
- flare(axles[0],-25,184,lean,a=>[lerp(74.5,79.5,clamp(sin(a)*2,0,1)),16]);flare(axles[1],13,140,(y,s)=>guard(s,y)[0]+.8,(a,o)=>[77.5,o-1.3-guard(axles[1]-77.5*cos(a),hub+77.5*sin(a))[0]])
+ flare(axles[0],-25,184,lean,a=>[lerp(74.5,79.5,clamp(sin(a)*2,0,1)),16]);flare(axles[1],13,140,(y,s)=>guard(s,y)[0]+1,(a,o)=>[77.5,o-1.4-guard(axles[1]-77.5*cos(a),hub+77.5*sin(a))[0]],true)
  // Side markers, on the leading edge of the front arches.
- m.brick([138.6,143.6],[44,73],[161,167],{top:lilac,wall:lilac,front:fender,back:fender,under:lilac},{b:1,warp:([x,y,s])=>[x,y,s+(y-58)*.1]})
+ m.brick([138.6,143.6],[44,73],[161,167],{top:lilac,wall:lilac,under:lilac},{b:1,warp:([x,y,s])=>[x,y,s+(y-58)*.1]})
 }
 
 // Riveted armour over the rear wheels.
 const fold=rail([510,132],[540,134.5],[570,138.5],[610,141],[650,140],[704,132]),brim=rail([524,145],[540,149],[560,154],[600,157.5],[650,157],[688,152],[704,142]),swell=rail([505,140],[540,147],[570,150.5],[640,152],[668,150.5],[676,149],[704,133]),tuck=rail([505,9],[530,15],[560,19],[650,19],[704,8]),lid=rail([524,123.5],[540,121],[570,116],[640,113],[680,114],[704,118])
 // They lean out from the fold to their widest at 117, then fall in a little.
-const guard=(s,y)=>{const f=fold(s),x=swell(s),k=tuck(s);return [y>f?lerp(x-k,lid(s),clamp((y-f)/max(4,brim(s)-f),0,1.1)):y>117?lerp(x,x-k,(y-117)/(f-117)):x-6*(117-y)/42,y,s]}
+const guard=(s,y)=>{const f=fold(s),x=swell(s),k=tuck(s);return [y>f?lerp(x-k,lid(s),clamp((y-f)/max(4,brim(s)-f),0,1.1)):y>117?x-k*((y-117)/(f-117))**1.4:x-6*(117-y)/42,y,s]}
 function armour(m){
  const on=m.panel(guard,[600,120],[1,.1,0]),bend=seq(12,i=>{const s=lerp(538,702,i/11);return [s,fold(s)]}),crown=seq(11,i=>{const s=lerp(702,524,i/10);return [s,brim(s)]})
  const bow=seq(16,i=>{const a=lerp(20,136,i/15)*PI/180;return [axles[1]-74*cos(a),hub+74*sin(a)]})
@@ -3254,7 +3265,7 @@ function armour(m){
  const ring=[...crown,...lower.slice(bend.length-1)]
  m.loft([ring.map(([s,y])=>guard(s,y)),ring.map(([s,y])=>[min(121,guard(s,y)[0]-4),y,s])],deep,{loop:true})
  // Skin below the paint, which carries the outline.
- m.loft(seq(16,i=>{const s=lerp(541,692,i/15),lo=max(hub+sqrt(max(0,74**2-(s-axles[1])**2)),s>655?lerp(108,133,(s-655)/42):0);return seq(8,j=>{const p=guard(s,lerp(brim(s)-.5,lo+.5,j/7));return [p[0]-.7,p[1],s]})}),plate,{out:[1,.2,0]})
+ m.loft(seq(16,i=>{const s=lerp(541,692,i/15),lo=max(hub+sqrt(max(0,71**2-(s-axles[1])**2)),s>655?lerp(108,133,(s-655)/42):0);return seq(8,j=>{const p=guard(s,lerp(brim(s)-.5,lo+.5,j/7));return [p[0]-.7,p[1],s]})}),plate,{out:[1,.2,0]})
  m.art(on,upper,plateUp,0,{cell:9});m.art(on,lower,plate,0,{cell:9});m.art(on,L([[538,524],[556,519],[566,532],[553,553],[546,587],[541,587.5],[512,583.5],[509,578],[520,561],[533,540]]),plateLow,.25,{cell:9})
  m.art(on,inset(ring,-3.3),ink,-.9,{cell:9});m.art(on,[...bend.slice(8).reverse(),...L([[664,540],[676,533],[699,523]])],plateLow,.25,{cell:9})
  const edge=(l,w,mat)=>m.wire(l.map(([s,y])=>along(guard(s,y),[1,.4,0],.7)),w,mat)
@@ -3265,7 +3276,7 @@ function armour(m){
  m.line(on,L([[530,562],[532,566],[537,569],[541,572.5],[545,569],[549,558],[554,551]]),1.5,ink,{taper:t=>1-.6*t});m.line(on,L([[590,504],[602,503],[612,505]]),1,plate)
  // The corner of the bumper behind the wheel.
  const turn=m.panel((s,y)=>[lerp(149.5,125.5,clamp((s-670)/47,0,1))-6*clamp((117-y)/42,0,1)-3*clamp((y-117)/14,0,1),y,s],[690,100],[1,0,0]),lump=L([[670,549],[678,533],[707,526.5],[717,533],[712.5,551],[705,551.5],[699,560],[694,574],[684,580.5],[680,566]])
- m.prism([lump.map(([s,y])=>turn.f(s,y)),lump.map(([s,y])=>[108,y,s-(s>700?6:0)])],(j,i)=>[mid,light,light,side,deep,side,side,side,deep,deep][i],{ends:[plate,deep]})
+ m.prism([lump.map(([s,y])=>turn.f(s,y)),lump.map(([s,y])=>[118,y,s-(s>700?14:0)])],(j,i)=>[mid,light,light,side,deep,side,side,side,deep,deep][i],{ends:[plate,deep]})
  m.art(turn,lump,plate,.4,{cell:8});m.art(turn,L([[678,533],[707,526.5],[717,533],[681,536.5]]),light,.7,{cell:8});m.art(turn,L([[670,549],[678,533],[681,536.5],[674,549]]),mid,.7,{cell:8})
  for(const [l,w,mat] of [[[[674,549],[681,536.5],[717,533.5]],1,hi],[[[715,534],[711,549.5],[703.5,550],[697.5,559],[692.5,573]],1.1,plateHi]])m.wire(L(l).map(([s,y])=>along(turn.f(s,y),[1,.3,0],.8)),w,mat);m.art(turn,L([[687,547.5],[689.5,547.5],[690,550],[687,550]]),rim,.6);m.art(turn,L([[687,541],[688.4,541],[689,545],[687.8,545]]),plateHi,.6)
 }
@@ -3291,36 +3302,39 @@ function skirts(m){
 
 // Mirrors.
 function mirrors(m){
- const warp=([x,y,s])=>[x,y+(x-104)*.06,s+(x-104)*.1],shape=(x,k,d=0)=>[[357,158+d],[360,165-d],[366,168-d],[390,167-d],[393.5,164-d],[393,154+d],[389,151+d],[362,151+d]].map(([s,y])=>warp([x,lerp(159.5,y,k),lerp(375,s,k)]))
- m.prism([shape(104,.8),shape(107,1),shape(128,1),shape(135,.82)],(j,i)=>i>=1&&i<4?fender:i===0?mid:i<6?dark:side,{ends:[mid,mid]})
- m.wire([[111,162.6,357.8],[130,163.4,359.8]],1,hi);m.wire([...seq(3,i=>warp([134.4,163.4,364+i*13]))],.9,hi)
- m.prism([[[112,155,361],[112,155,381],[123,155,381],[123,155,361]],[[111,141,349],[111,141,366],[122.5,141,368],[122.5,141,349]]],(j,i)=>i===2?dark:deep,{ends:[deep,deep]})
+ const warp=([x,y,s])=>[x,y+(x-104)*.06,s+(x-104)*.1],shape=(x,k,d=0)=>[[357,158.5+d],[360,165.5-d],[366,168.5-d],[390,167.5-d],[393.5,164.5-d],[393,155+d],[389,152+d],[362,152+d]].map(([s,y])=>warp([x,lerp(159.5,y,k),lerp(375,s,k)]))
+ m.prism([shape(112,.85),shape(114,1),shape(128,1),shape(135,.82)],(j,i)=>i>=1&&i<4?fender:i===0?mid:i<6?dark:side,{ends:[mid,mid]})
+ m.wire([[116,164.2,359.6],[130,164.8,361]],1,hi);m.wire([...seq(3,i=>warp([134.4,163.4,364+i*13]))],.9,hi)
+ m.prism([[[112,155,361],[112,155,381],[123,155,381],[123,155,361]],[[111,141,349],[111,141,366],[122.5,141,368],[122.5,141,349]]],(j,i)=>i===2?dark:deep,{ends:[deep,deep]});m.wire([[122.8,151,358.6],[122.6,141,349],[122.6,141,368],[122.8,151,378.4]],1.2)
 }
 
 // The nose: a dark opening with lamps, guns and a grille, behind a bull bar.
 function face(m){
  const xs=seq(15,i=>i*9)
  m.loft([[118,0],[112,2],[111,24],[20,24]].map(([y,d])=>xs.map(x=>[x,min(y,brow(x)-.3),prow(x)+d])),(j,i)=>j?ink:plum,{out:[0,0,-1]})
- m.loft(seq(9,j=>{const y=lerp(112,24,j/8),s=brink(y);return [[flank(s,y)[0]-.4,y,s],[flank(s,y)[0]-5,y,s+1],[118,y,s+14]]}),(j,i)=>i?ink:plum,{out:[-1,0,-1]})
+ m.loft(seq(9,j=>{const y=lerp(119,24,j/8),s=brink(y);return [[flank(s,y)[0]-.4,y,s],[flank(s,y)[0]-5,y,s+1],[118,y,s+14]]}),(j,i)=>i?ink:plum,{out:[-1,0,-1]})
  // Lamps: a white core that glows violet, in a dark housing.
  const lamp=m.panel((x,y)=>[x,y,prow(x)+3+(118-y)*.12],[80,108],[0,0,-1])
  m.slab(lamp,A([[107,866],[113,850.5],[175,855],[182,860],[165,874],[110,874]]),plum,{h:1.6,rim:0,cell:9});m.art(lamp,A([[108.5,869],[166,869],[164.5,872.5],[110.5,872.5]]),mid,1.9,{cell:9})
  m.art(lamp,A([[108.5,865.5],[114.5,852.5],[174,856.5],[164.5,868],[111,868]]),violet,2.2,{cell:9});m.art(lamp,A([[110.3,865],[115.6,854],[172.4,857.7],[163.6,866.8],[112,866.8]]),orchid,2.5,{cell:9});m.art(lamp,A([[111.8,864],[116.8,855.6],[170.5,859],[162.6,865.4],[113.5,865.4]]),white,2.8,{cell:9})
  // Slats of the grille and the clutter beside it.
  const pit=m.panel((x,y)=>[x,y,prow(x)+22],[0,60],[0,0,-1],once),box=(l,mat,k=1)=>{for(const s of both)m.art(pit,A(l).map(([x,y])=>[x*s,y]),mat,k,{cell:40})}
- m.brick([-30,30],[27,113],[96,130],{top:ink,wall:ink},{sides:once});m.brick([29,33],[27,113],[91,130],{top:ink,wall:ink});m.brick([30,33],[28,90],[77,95],{top:ink,wall:ink},{b:.8});m.brick([-60,60],[108,119],[111,132],{top:ink,wall:ink},{sides:once})
+ m.brick([-30,30],[27,113],[96,130],{top:ink,wall:ink},{sides:once});m.brick([29,33],[27,113],[91,130],{top:ink,wall:ink});m.brick([30,33],[28,90],[77,95],{top:ink,wall:ink},{b:.8,warp:([x,y,s])=>[x,y,s<85?s-(y-28)*.07:s]});m.brick([30,34],[88,118],[94,112],{top:ink,wall:ink},{b:.8})
+ // The inner faces of the uprights leave only a small gap, seen from the side.
+ for(const l of [[[74,98],[88,124.5],[92,124.5],[88,111.5],[81.5,99]],[[87,124.5],[105,124.5],[105,111.5],[86.5,111.5]]])m.prism([30,34].map(x=>l.map(([s,y])=>[x,y,s])),()=>ink+.5,{ends:[ink+.5,ink+.5]});m.brick([-60,60],[108,119],[111,132],{top:ink,wall:ink},{sides:once})
  for(const [y,h,mat] of [[856,5,coal],[865,4,coal],[890,6,coal],[899,5,forge],[908,6,coal],[917,6,coal],[926,6,forge],[941,6,coal]])m.brick([-29,29],[(973-y-h)/1.055,(973-y)/1.055],[93.5,97],{top:mat,wall:mat,edge:mat},{b:.8,sides:once})
  for(const y of [891,899,906,917])box([[104,y],[113,y],[113,y+5],[104,y+5]],coal);for(const y of [892,903,914])box([[168,y],[174,y],[174,y+8],[168,y+8]],coal);box([[128,888],[134,877],[143,877],[137,888]],coal);box([[114,884],[127,884],[127,887],[114,887]],pitch)
  // The guns: a chamfered block with two bands, and two bright barrels.
  const block=(x0,x1,s0,y0,y1,k)=>[[x0,y0,132],[x0,y0,s0+4],[x0+3,y0,s0],[x1-15,y0,s0],[x1,y0,s0+13],[x1,y0,132]].map(([x,y,s])=>[lerp(80,x,k),y,lerp(118,s,k)]),lift=(r,y)=>r.map(([x,,s])=>[x,y,s])
  const base=block(56,105,104,35,80,1),low=block(56,105,104,35,80,.93)
- m.prism([low,lift(base,38),lift(base,73),lift(block(56,105,104,35,80,.86),80.5)],(j,i)=>j===2?(i===2||i===1?steel:iron):i===2?iron:i===3?steel:i===1?iron:forge,{ends:[ink,iron]})
+ m.prism([low,lift(base,38),lift(base,73),lift(block(56,105,104,35,80,.86),80.5)],(j,i)=>j===2?(i===2||i===1?steel:iron):i===2||i===3||i===1?iron:forge,{ends:[ink,iron]})
  for(const [a,b] of [[69,72],[87.5,90.5]])m.brick([a,b],[38,79],[102.6,107],{top:ink,wall:ink},{b:.6})
- for(const x of [64,96])m.wire([[x+2,66,103.5+max(0,x-90)*.85],[x-2,66,103.5+max(0,x-90)*.85],[x-2.6,60,103.5+max(0,x-90)*.85],[x-1,55,103.5+max(0,x-90)*.85],[x+2,55,103.5+max(0,x-90)*.85]],.9)
+ const plane=m.panel((x,y)=>[x,y,104+max(0,x-90)*.867],[64,60],[0,0,-1])
+ for(const x of [62.5,95.5])m.line(plane,[[x-2.2,65.5],[x+2.4,65.5,1],[x+2.4,56.5,1],[x-2.2,56.5]],1.7,ink,{lift:.8,n:1});m.wire([[90,73,103.6],[90,38,103.6]],.7,steel)
  m.wire([[59,73,103.6],[90,73,103.6],[104,73.5,116.5]],.9,gleam)
  for(const [x,s] of [[60,94],[82,100]]){
-  m.tube([[x,50,s+9,4.4],[x,47,s+1,4.4]],gleam,{n:8,k:0})
-  m.tube([[x,46,s,2.1],[x-1,20,s-12,2]],(t,a)=>a>.5&&a<.7?steel:rim,{n:8,k:0});m.ball([x-1,18.6,s-12.6],2.7,gleam,{n:8,k:5});m.ball([x-.4,19.2,s-14],1.4,rim,{n:6,k:4})
+  m.tube([[x,51,s+9.6,6.2],[x,48,s+2.6,6.2]],ink+.5,{n:10,k:0});m.tube([[x,50,s+9,4.2],[x,47,s+1,4.2]],gleam+.5,{n:10,k:0})
+  m.tube([[x,46,s,2.1],[x-1,20,s-12,2]],(t,a)=>a>.5&&a<.7?steel:rim,{n:8,k:0});m.ball([x-1,18.8,s-12.4],2.6,gleam+.5,{n:8,k:5});m.ball([x-.4,19.2,s-13.8],1.4,rim+.5,{n:6,k:4})
  }
  // Bull bar: two bent uprights, the bar across and the stays behind it.
  const rise=[[116,114,24],[108,121,25],[103,130.5,26],[84,126,28.5],[66.5,95,36],[80,30,35.5],[88,24,36],[104,30,40]]
@@ -3331,10 +3345,10 @@ function face(m){
  m.prism(bar,(j,i)=>i===0?[iron,steel,gleam,steel,iron,forge,forge][j]:i===1||i===7?(j<4?gleam:steel):i===2||i===6?(j<4?forge:iron):ink)
  for(const u of [1,7])m.wire(bar.slice(2,6).map(r=>r[u===1?1:0]),.8,gleam)
  m.wire([bar[4][0],bar[4][1]],.9,rim);m.wire([bar[3][0],bar[3][1]],.8,rim)
- m.brick([-27,27],[82.5,94],[72,80],{top:gleam,wall:iron,edge:gleam,under:forge},{b:2,sides:once})
+ m.brick([-30,30],[82.5,94],[72,80],{top:gleam,wall:iron,edge:gleam,under:forge},{b:2,sides:once})
  const stay=(a,b,w,h,tones)=>m.prism([a,b].map(([x,y,s])=>[[x,y+h,s-w],[x,y+h,s+w],[x,y-h,s+w],[x,y-h,s-w]]),(j,i)=>tones[i],{ends:[forge,forge]})
  stay([40,94,76],[60,93,110],3.2,4.4,[steel,forge,ink,iron]);stay([58,91,108],[106,89,132],2.4,3,[iron,coal,ink,forge]);stay([41,30,92],[62,41,108],3,8,[iron,forge,ink,forge])
- for(const [r,mat] of [[7,ink],[5.4,forge],[2.6,iron]])m.tube([[60,40,103-(7-r)*.3,r],[60,40,107,r]],mat,{n:10,k:0,axis:[0,1,0]})
+ for(const [r,mat] of [[7,ink],[5.4,forge],[2.6,iron]])m.tube([[60,40,103-(7-r)*.3,r],[60,40,107,r]],mat+.5,{n:10,k:0,axis:[0,1,0]})
  // Gold shackle.
  const posts=[[21.5,41,75],[21.5,32,73],[21.5,21,68.5],[21.5,11.5,66.5]]
  m.tube(posts.map((p,i)=>[...p,[4,3.2,3.2,4][i]]),(t,a)=>t<.12||t>.88?goldHi:a>.4&&a<.75?goldLow:gold,{n:8,k:0})
@@ -3353,21 +3367,22 @@ const wrap=rail([0,0],[60,.6],[95,3],[108,7],[118,14],[126,26],[133,44])
 function tail(m){
  const round=(x,y,s)=>[x,y,s-wrap(x)],out=[0,0,1]
  // The ledge over the lamps, and the lamps' dark panel.
- const xs=[0,20,40,60,80,95,104,110,115,120,124],drop=x=>max(0,x-105)*1.15,rows=[[140,703],[137,707],[133.5,713],[128,718.5],[125,718.5],[123.5,709],[104,709.5],[94,713]]
- m.loft(rows.map(([y,s],j)=>xs.map(x=>round(x,j<5?y-drop(x):min(y,123.5-drop(x)*.9),s))),(j,i)=>[mid,mid,fender,hi,ink,pitch,coal][j],{out:[0,.4,1]})
+ const xs=[0,20,40,60,80,95,105,110.5,113.5,116.5,119.5],drop=x=>max(0,x-110)*1.7,rows=[[140,703],[137,707],[133.5,713],[128,718.5],[125,718.5],[123.5,709],[104,709.5],[94,713]]
+ m.loft(rows.map(([y,s],j)=>[...xs,120].map((x,i)=>round(x,j<5?y-drop(x):min(y,123.5-drop(x)*.9),i<xs.length?s:s-14))),(j,i)=>i===xs.length-1?side:[mid+.5,mid,fender,hi,ink,pitch,coal][j],{out:[0,.4,1]})
+ m.loft([138,126,112,96,84].map(y=>[108,114,120,126,129].map(x=>round(x,min(y,136-max(0,x-112)*.5),702))),side,{out})
  const face=m.panel((x,y)=>round(x,y,709.2+(123.5-y)*.03),[60,110],out),glow=(l,mat,k)=>m.art(face,R(l),mat,k,{cell:12})
- glow([[485,853],[494,842],[570,842],[562,857],[538,859],[533,861],[496,861]],crimson,.5);glow([[491,852],[497.5,844],[567,845.5],[560,855],[538,856],[533,858],[498,858]],magenta,.8)
+ glow([[488,851.5],[495.5,841.5],[569,841.5],[561.5,856],[537.5,857],[532.5,859.5],[497.5,859.5]],crimson,.5);glow([[492,851],[498,843.6],[566.5,844.8],[559.5,854.6],[537.5,855.2],[532.5,857.6],[498.5,857.6]],magenta,.8)
  glow([[494.5,851],[497,847.5],[499,845.8],[502,846.5],[503.5,848.8],[563,848.8],[557.5,853.8],[529.5,853.8],[527,856],[498,856]],white,1.1)
  glow([[488,861.5],[534,861.5],[538,858.6],[606,858.6],[606,860.4],[539,860.4],[535,863.4],[488,863.4]],iron,.8);glow([[570,846],[606,846],[606,856],[573,856]],ink,.9);glow([[576,849],[606,849],[606,853],[576,853]],coal,1.1)
  // Bumper: a lit bevel over a dark face. The middle is raised round the hitch.
  const T=[[0,102],[25,102],[43,102],[51,96.7],[75,96.7],[98,96.7],[116,96.7],[125,93],[130,80],[134,64],[134.4,56]],H=[[0,96.5],[25,96.5],[41,96.5],[54,86],[75,86],[98,86],[120,86],[124,82],[127,72],[130.5,60],[130.5,51]],B=[[0,92],[24,92],[38,92],[52,76.8],[75,76.8],[98,76.8],[112,76.8],[118.5,71],[121.5,61],[124,51],[125,47]]
  // Below the bumper everything slants forward.
  const under=y=>727-max(0,86-y)*.45,line=(l,s,d=0)=>l.map(([x,y])=>round(x,y,min(s,under(y)-d)))
- m.loft([line(T.map(([x,y])=>[x,y+1]),706,12),line(T,714,6),line(H,726,-1.5),line(B,727),line(B,716,11)],(j,i)=>[deep,i===2?dark:i>7?side:i>6?light:mid,side,ink][j],{out:[0,.4,1]})
- m.wire(line(H,726.6,-2),1.05,hi);m.wire(line(T,714.4,5.6),1.4);m.wire(line(B,727),1.3);m.wire(line(B.slice(6).map(([x,y])=>[x+.6,y-3.4]),727,-1),1.5,steel);m.wire([line(T,714)[2],line(H,726)[2]],1);m.wire([line(T,714)[3],line(H,726)[3]],1)
+ m.loft([line(T.map(([x,y])=>[x,y+1]),706,12),line(T,714,6),line(H,726,-1.5),line(B,727),line(B.map(([x,y])=>[x*.985,y-(x>100?5:1)]),718,9)],(j,i)=>[deep,i===2?dark:i>7?side:i>6?light:mid,side,i>5?forge:ink][j],{out:[0,.4,1]})
+ m.wire(line(H,726.6,-2),1.05,hi);m.wire(line(T,714.4,5.6),1.4);m.wire(line(B,727),1.3);m.wire([line(T,714)[2],line(H,726)[2]],1);m.wire([line(T,714)[3],line(H,726)[3]],1)
  // Below it a grey surround, twin pipes in frames, the hitch and its rings.
- const across=[0,30,60,90,111,118,121,124],foot=rail([0,78],[111,77.5],[118,72],[121,63],[124,52])
- m.prism([...across.slice(1).reverse().map(x=>-x),...across].map(x=>[[78,under(78)-6],[56,under(56)-6],[36,under(36)-6],[30,694],[16,688],[14,650],[78,650]].map(([y,s])=>{const p=round(x*(y<20?.72:1),min(y,foot(abs(x))),s);return [p[0],p[1],max(p[2],s===650?650:660)]})),(j,i)=>i===3?pitch:ink,{sides:once,ends:[ink,ink]})
+ const across=[0,30,60,90,109,114,117,118.5],foot=rail([0,78],[109,77.5],[114,73],[117,64],[118.5,54])
+ m.prism([...across.slice(1).reverse().map(x=>-x),...across].map(x=>[[78,under(78)-4.6],[56,under(56)-4.6],[36,under(36)-4.6],[30,694],[16,688],[14,650],[78,650]].map(([y,s])=>{const p=round(x*(y<20?.72:1),min(y,foot(abs(x))),s);return [p[0],p[1],max(p[2],s===650?650:660)]})),(j,i)=>i===3?pitch:ink,{sides:once,ends:[ink,ink]})
  const low=m.panel((x,y)=>round(x,y,under(y)-5),[60,50],out),put=(l,mat,k,o)=>m.art(low,R(l),mat,k,{cell:16,...o})
  const trim=[[481,932],[484,912],[489,899.5],[496,895.5],[551,895.5],[560,903.5],[566,903.5],[566,930],[553,930],[553,911],[547,904.5],[500,904.5],[493.5,911],[492,932]]
  m.slab(low,R(trim),forge,{h:3,rim:0,cell:16});m.wire(R([[482.5,926],[485.5,911],[490,900.6],[496.5,897],[551,897],[560,904.8],[566,904.8]]).map(([x,y])=>round(x,y,under(y)-1.4)),.95,steel)
@@ -3377,8 +3392,8 @@ function tail(m){
  m.brick([-38,38],[64,72.5],[709,722],{top:steel,wall:iron,edge:gleam,back:iron,under:forge},{b:2.2,sides:once});m.brick([-21,21],[57.5,61.8],[704,716],{top:rust,wall:rust,back:rust,edge:rust},{b:.8,sides:once})
  m.brick([-21,21],[45.5,50.5],[700,712],{top:gleam,wall:iron,back:steel,edge:gleam},{b:1,sides:once});m.brick([-27,27],[17,35],[684,701],{top:forge,wall:pitch,back:pitch,edge:coal},{b:1.5,sides:once})
  // Gold rings that hang from the hitch.
- const ring=[[26.5,56],[26.5,41],[29,38.6],[34,38.8],[38.4,43],[38.8,50],[36.4,56.4],[33.6,59.5]].map(([x,y])=>[x,y,713+(y-38)*.45])
- m.tube(ring.map(p=>[...p,2.3]),(t,a)=>a<.22||a>.8?goldHi:a>.4&&a<.62?goldLow:gold,{n:7,k:2});m.brick([25,34.5],[57.6,62.4],[714,725.5],{top:goldHi,wall:gold,back:gold,edge:goldHi},{b:.9})
+ const ring=[[26.4,55.5],[26.4,41.4],[28.4,39.4],[33.4,39.4],[37.2,42.6],[38,49],[36.6,54.6],[34.4,58]].map(([x,y])=>[x,y,713+(y-38)*.45])
+ m.tube(ring.map(p=>[...p,2.1]),(t,a)=>a<.22||a>.8?goldHi:a>.45&&a<.55?goldLow:gold,{n:7,k:2});m.brick([24.6,34],[56.6,61.2],[714,725.5],{top:goldHi,wall:gold,back:gold,edge:goldHi},{b:.9})
 }
 
 // Rear wing: a plank between two fins on short posts.
@@ -3393,7 +3408,7 @@ function wing(m){
  m.prism(xs.map(x=>cut.map(([s,y])=>[x,y,s+2*(1-(x/98)**2)])),(j,i)=>[plate,plate,mid,fender,side,deep,deep,deep][i],{sides:once,ends:[undefined,undefined]})
  m.wire(xs.map(x=>[x,172.9,714+2*(1-(x/98)**2)]),1,hi);m.wire(xs.map(x=>[x,169.4,682.4+2*(1-(x/98)**2)]),.8,fender);m.wire([[0,173.2,696],[0,173.2,715]],.9,fender)
  m.brick([49,59],[137,162],[694,704],{top:iron,wall:forge,back:iron,front:forge,edge:iron},{b:1.6});m.brick([-80,80],[152,156],[685,692],{top:iron,wall:forge,back:forge},{b:1,sides:once})
- m.brick([101,111],[138,155],[684,705],{top:side,wall:side,back:dark},{b:1.5})
+ m.brick([101,111],[138,155],[684,705],{top:side+.5,wall:side+.5,back:dark+.5,under:dark+.5},{b:1.5})
 }
 
 // Lights, tubes and an aerial on the roof.
@@ -3459,7 +3474,7 @@ function wheel(sideOf,s,back,detail){
  for(let i=0;i<(detail?14:7);i++){
   const a=tau*(i*(detail?1:2)+.35*(i%2))/14,at=(r,b)=>[r*cos(a+b),r*sin(a+b)]
   m.art(face,[at(50.4,.005),at(57,-.032),at(57,.026),at(50,.03)],ink,.3,{sides,cell:30})
-  if(detail)m.wire([[r=>r,157.2,51.6,0],[0,154,55.6,0],[0,148,57.5,.02],[0,133,57.6,.13],[0,126,57.6,.02],[0,inner+7,57,.16]].map(([,x,r,b])=>P(r,a+b,x)),1.1,ink,{sides})
+  if(detail)m.wire([[0,155.4,54,0],[0,152.6,55.9,0],[0,148,57.5,.02],[0,133,57.6,.13],[0,126,57.6,.02],[0,inner+7,57,.16]].map(([,x,r,b])=>P(r,a+b,x)),1.1,ink,{sides})
  }
  // Six short spokes, a cog and the cap, deep in the rim.
  const dish=m.panel((q,y)=>[142,hub+y,s-q],[0,0],[1,0,0],sides,.3),disc=(r,k=n)=>seq(k,i=>[r*cos(tau*i/k),r*sin(tau*i/k)]),o={sides,cell:80}
