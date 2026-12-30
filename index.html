@@ -27,11 +27,6 @@ body{background:#261840;color:white;font:700 16px Race,Arial,sans-serif}
 .distance{top:calc(var(--top) - 4px);width:clamp(218px,29vw,500px);left:50%;transform:translateX(-50%)}
 .time{display:flex;align-items:center;justify-content:center;gap:.28em;font:700 clamp(25px,4.2vmin,50px)/1.1 Condensed,Impact,sans-serif;letter-spacing:.035em;transform:skew(-7deg)}
 .time svg{width:.72em;height:.72em;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
-.rail{position:relative;height:5px;border-radius:5px;margin:clamp(13px,2vmin,26px) 12px 0 0;background:#fff6;box-shadow:0 1px 4px #1c103276}
-#fill{width:0;height:100%;background:var(--accent);border-radius:inherit}
-.rail i{position:absolute;display:block;top:50%;left:0;transform:translate(-50%,-50%);width:14px;height:14px;border-radius:50%;border:2px solid white;background:var(--accent);box-shadow:0 2px 6px #1a0f32a8}
-#theirDot{background:#20dffc;left:8px;width:11px;height:11px}
-.flag{position:absolute;width:22px;height:22px;left:100%;bottom:-2px;transform:skewX(-12deg);filter:var(--hudShadow)}
 #tools{display:flex;gap:clamp(9px,1.5vmin,22px);right:var(--x);top:var(--top);z-index:4}
 button{border:1.5px solid #ffffff87;background:#170d3880;color:white;display:grid;place-items:center;padding:0;outline:none;border-radius:50%;box-shadow:inset 0 0 10px #ffffff0d,0px 3px 8px #130d271a;cursor:pointer}
 #tools button{width:clamp(44px,6.2vmin,66px);aspect-ratio:1}
@@ -68,9 +63,6 @@ button:active{transform:scale(.95)}
 #tools{gap:1.6vw}
 .time{font-size:clamp(21px,6.2vw,38px)}
 .time svg{display:none}
-.rail{height:4px;margin-top:13px}
-.rail i{width:12px;height:12px}
-.flag{width:17px;height:17px}
 #position>div:first-child{font-size:clamp(11px,2.8vw,17px)}
 .rank strong{font-size:clamp(34px,10vw,65px)}
 .rank{font-size:clamp(22px,5.8vw,40px)}
@@ -88,7 +80,6 @@ button:active{transform:scale(.95)}
 #tools button{width:38px}
 .distance{top:var(--top)}
 .time{font-size:21px}
-.rail{height:3px;margin-top:10px}
 .rank strong{font-size:36px}
 .rank{font-size:21px}
 .turn{width:19vmin}
@@ -109,7 +100,6 @@ button:active{transform:scale(.95)}
 #lap span{opacity:.65}
 #map{top:calc(var(--top) + clamp(46px,7vmin,76px));right:calc(var(--x) - 1vmin);width:clamp(95px,17vmin,205px);filter:drop-shadow(0 2px 3px #1518389c)}
 #split{top:calc(var(--top) + clamp(62px,9vmin,108px));left:50%;background:#11162edb;color:#fff6c5;transform:translateX(-50%) skew(-8deg);border-bottom:3px solid var(--accent);font-family:Condensed,sans-serif;font-size:clamp(18px,3.4vmin,42px);padding:.15em .68em .25em;white-space:pre}
-.rail:after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,transparent 33%,white 33%,white 33.6%,transparent 33.6%,transparent 66.4%,white 66.4%,white 67%,transparent 67%)}
 #callout{top:44%;font-size:14vmin}
 @media(max-aspect-ratio:1/1){
  #map{width:23vw;top:calc(var(--top) + 11.4vw)}
@@ -330,9 +320,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     <div class="time display">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="14" r="8.5"/><path d="M10 2h4m-2 1v2m6.7 2.6 1.7-1.8M12 9.5V14l2.6 1.5"/></svg>
       <span id="clock">00:00.00</span>
-    </div>
-    <div class="rail"><div id="fill"></div><i id="theirDot"></i><i id="myDot"></i>
-      <svg class="flag" viewBox="0 0 24 24" aria-hidden="true"><path fill="white" d="M2 1h2v22H2zM5 2h17v13H5z"/><path fill="#251533" d="M5 2h4.25v4.33H5zm8.5 0h4.25v4.33H13.5zM9.25 6.33h4.25v4.34H9.25zm8.5 0H22v4.34h-4.25zM5 10.67h4.25V15H5zm8.5 0h4.25V15H13.5z"/></svg>
     </div>
   </div>
   <div id="split" hidden></div>
@@ -3184,7 +3171,7 @@ function makeRenderer(canvas){
 return {makeRenderer}
 })();
 modules.game=(()=>{
-const {clamp,finish,newRace,step,topSpeed,lapLength,laps,road}=modules.race
+const {clamp,newRace,step,topSpeed,lapLength,laps,road}=modules.race
 const {makeRenderer}=modules.renderer
 const el=id=>document.getElementById(id)
 const view=makeRenderer(el('world'))
@@ -3267,7 +3254,6 @@ function showHUD(){
  const pinned=p.blocked&&p.v<1&&!paused&&!race.done
  el('left').classList.toggle('recover',!!pinned&&p.blocked>0)
  el('right').classList.toggle('recover',!!pinned&&p.blocked<0)
- const pct=clamp(p.s/finish,0,1)*100,other=clamp(c.s/finish,0,1)*100
  setText(el('speed'),String(Math.round(p.v*3.6)))
  setText(el('clock'),timeFormat(race.clock))
  const n=race.splits.length
@@ -3277,10 +3263,6 @@ function showHUD(){
  banner.hidden=n<2||paused||race.done||race.time-race.splits[n-1]>2.65
  if(!banner.hidden)setText(banner,'LAP '+(n-1)+'  ·  '+timeFormat(race.splits[n-1]-race.splits[n-2]))
  setText(el('place'),(race.done?race.won:p.s>=c.s)?'1':'2')
- el('fill').style.width=pct+'%'
- el('myDot').style.left=pct+'%'
- const offset=other===pct?0:Math.sign(other-pct)*Math.max(0,10-3*Math.abs(other-pct))
- el('theirDot').style.left='calc('+other+'% + '+offset+'px)'
  revs.forEach((b,i)=>b.classList.toggle('lit',i<Math.round(p.v/topSpeed*20)))
  const t=race.time,num=t<0?String(Math.ceil(-t)):t<.78?'GO!':''
  if(callout.textContent!==num){
