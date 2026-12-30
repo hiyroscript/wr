@@ -102,7 +102,7 @@ test('a part that stays still beside a turning wheel shares its hub',()=>{
 })
 
 test('every hitbox follows the outline of its own car',()=>{
- assert.ok(garage.length>=7)
+ assert.ok(garage.length>=8)
  for(const car of garage){
   const {pieces}=car.hitbox
   // Only the widest point of the mesh in each 2 mm slice could poke out.
