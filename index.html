@@ -49,10 +49,9 @@ button:active{transform:scale(.95)}
 #revs i{height:clamp(7px,1.22vmin,14px);flex:1;background:#cfc3ec4d}
 #revs i.lit{background:var(--accent);box-shadow:0 0 6px #ffb52b3d}
 #revs i.hot.lit{background:#ff6139}
-/* Two brake pedals, for whichever thumb is not steering, with the boost above
-   the right one. The rest of the screen steers. */
-#game{--pedal:clamp(80px,13.5vmin,152px);--lift:calc(var(--bottom) + 1.6vmin);--side:calc(var(--x) + 1.5vmin)}
-.pad,#boost{transition:background-color .08s,transform .09s,border-color .08s}
+/* Boost over the left pedal, ultimate over the right. The rest of the screen steers. */
+#game{--pedal:clamp(80px,13.5vmin,152px);--lift:calc(var(--bottom) + 1.6vmin);--side:calc(var(--x) + 1.5vmin);--inset:calc(var(--side) + var(--pedal)*.09)}
+.pad,#boost,#ultimate{transition:background-color .08s,transform .09s,border-color .08s}
 .pad{bottom:var(--lift);width:var(--pedal);aspect-ratio:1.163;border:0;border-radius:18%;background:none;box-shadow:none;filter:drop-shadow(0 5px 5px #130b2780)}
 .pad:hover{background:none}
 .pad svg{width:100%;height:100%;stroke:#130b27;stroke-width:3.5;stroke-linejoin:round;stroke-linecap:round;transform-origin:50% 0;transition:transform .09s}
@@ -64,11 +63,21 @@ button:active{transform:scale(.95)}
 .pad.held svg{transform:perspective(300px) rotateX(-24deg) scale(.95)}
 #brakeLeft{left:var(--side)}
 #brakeRight{right:var(--side)}
-#boost{right:calc(var(--side) + var(--pedal)*.09);bottom:calc(var(--lift) + var(--pedal)*.862 + clamp(12px,2.4vmin,24px));width:calc(var(--pedal)*.82);aspect-ratio:1;border:2.5px solid var(--accent);background:radial-gradient(circle at 50% 62%,#ff8a3a73,#170d38a6 72%)}
+#boost,#ultimate{bottom:calc(var(--lift) + var(--pedal)*.862 + clamp(12px,2.4vmin,24px));width:calc(var(--pedal)*.82);aspect-ratio:1}
+#boost{left:var(--inset);border:2.5px solid var(--accent);background:radial-gradient(circle at 50% 62%,#ff8a3a73,#170d38a6 72%)}
 #boost svg{width:66%;height:66%;filter:var(--hudShadow)}
 #boost.held{background-color:#ff6139b3;transform:scale(.94);box-shadow:0 0 0 5px #ffb52b59,0 0 22px #ff7a2bb3}
 #boost.spent{border-color:#ffffff66;background:#170d3899;box-shadow:none}
 #boost.spent svg{filter:grayscale(1);opacity:.45}
+#ultimate{right:var(--inset);border:0;background:radial-gradient(#008fce,#123d86 65%);box-shadow:0 0 16px #1fe9ffe0;--cyan:#3df6ff}
+#ultimate:disabled{cursor:default;background:#100e2bc7;box-shadow:inset 0 0 0 2px #ffffff66}
+#ultimate svg{position:absolute;width:100%;height:100%}
+#charge{fill:none;stroke:var(--cyan);stroke-width:3}
+#ultimate path{fill:white;filter:var(--hudShadow)}
+#ultimate:disabled path,#ultimate:enabled #cooldown{display:none}
+#ultimate span,#ultimate b{position:absolute;filter:var(--hudShadow)}
+#ultimate span{top:17%;font:700 calc(var(--pedal)*.37)/1 Condensed,sans-serif}
+#ultimate b{bottom:14%;font:700 calc(var(--pedal)*.15)/1 Race,sans-serif;letter-spacing:.06em;color:var(--cyan);transform:skew(-9deg)}
 #tank{display:flex;align-items:center;gap:.6em;transform:skewX(-22deg);margin-top:clamp(5px,.9vmin,10px);font-size:clamp(10px,1.45vmin,17px);letter-spacing:.05em}
 #tank span{transform:skewX(11deg)}
 #gauge{flex:1;height:clamp(8px,1.35vmin,15px);background:#cfc3ec4d;overflow:hidden}
@@ -348,7 +357,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 </style>
 </head>
 <body>
-<main id="game" aria-label="City Grand Prix. Three laps. Four racers. A box draws your car at random before the countdown, and no two racers share a car. You drive the car nearest the camera. Your opponents are marked CPU 1, CPU 2 and CPU 3. Hold the left or right half of the screen, the arrow keys, or A and D to steer. Press either brake pedal, the down arrow or S to brake, and brake in a turn to powerslide. Hold the flame button, the up arrow or W to boost. Emptying the boost bar locks it until it refills. Only acceleration is automatic. Steer through every bend and away from barriers.">
+<main id="game" aria-label="City Grand Prix. Three laps. Four racers. A box draws your car at random before the countdown, and no two racers share a car. You drive the car nearest the camera. Your opponents are marked CPU 1, CPU 2 and CPU 3. Hold the left or right half of the screen, the arrow keys, or A and D to steer. Press either brake pedal, the down arrow or S to brake, and brake in a turn to powerslide. Hold the flame button, the up arrow or W to boost. Emptying the boost bar locks it until it refills. In the black hoop-wing car, tap ULT or press E to teleport forward every 30 seconds. Only acceleration is automatic. Steer through every bend and away from barriers.">
   <canvas id="world" aria-hidden="true"></canvas>
   <div class="vignette"></div>
   <div id="position" class="display">
@@ -389,6 +398,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   </button>
   <button id="boost" aria-label="Boost. Hold to go faster">
     <svg viewBox="0 0 64 64" aria-hidden="true"><path fill="#ff6a24" d="M35 4c3 11 17 17 17 34a20 20 0 0 1-40 1c0-9 5-14 9-20 1 5 3 7 5 8 0-9 3-17 9-23z"/><path fill="#ffe43d" d="M33 27c1 7 9 10 9 19a10 10 0 0 1-20 0c0-6 3-8 5-12 1 3 2 4 3 4 0-4 1-8 3-11z"/></svg>
+  </button>
+  <button id="ultimate" aria-label="Ultimate ability. Teleport forward" aria-describedby="cooldown" title="Teleport (E)" hidden disabled>
+    <svg viewBox="0 0 64 64" aria-hidden="true">
+      <circle id="charge" cx="32" cy="32" r="30.5" pathLength="1" stroke-dasharray="1" transform="rotate(-90 32 32)"/>
+      <path d="M13 31 32 10l19 21-19-10zm4 9 15-16 15 16-15-8z"/>
+    </svg>
+    <span id="cooldown">30</span><b>ULT</b>
   </button>
   <svg class="hint" id="hintLeft" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 13 14 32l18 19M51 13 33 32l18 19"/></svg>
   <svg class="hint" id="hintRight" viewBox="0 0 64 64" aria-hidden="true"><path d="m32 13 18 19-18 19M13 13l18 19-18 19"/></svg>
@@ -1552,7 +1568,7 @@ function createHalo(){
   const [x,y,z]=place([side*140,axleY,s])
   wheels.push({x,y,z,front:!i,mesh:wheel(side,s,true),low:wheel(side,s,false)})
  }
- return {name:'black hoop-wing car',shell:shell.finish(),nose:nose.finish(),tail:tail.finish(),hood:bonnet.finish(),belly:belly.finish(),wheels,paints,ink:[.0105,.04725],height:1.66,half:[1.09,2.19]}
+ return {name:'black hoop-wing car',shell:shell.finish(),nose:nose.finish(),tail:tail.finish(),hood:bonnet.finish(),belly:belly.finish(),wheels,paints,ink:[.0105,.04725],height:1.66,half:[1.09,2.19],ultimate:'teleport'}
 }
 
 return {createHalo}
@@ -3542,8 +3558,9 @@ const laps=3,topSpeed=60,lapLength=3600,finish=lapLength*laps,wall=8.22
 // Boost adds 5% to top speed. A full tank burns for BURN seconds and takes
 // REFILL seconds to fill again.
 const boosted=topSpeed*1.05,burn=3,refill=5
-// The draw only changes the bodywork. All distances are metres, time is
-// seconds and forces below are per unit mass, for every driver and model.
+const cooldown=30,teleportDistance=30
+// All models share the same handling. Distances are metres, time is
+// seconds and forces below are per unit mass.
 const wide=1.16,long=2.2
 const sin=Math.sin,cos=Math.cos,pi=Math.PI,half=lapLength/2
 const bends=[[0,0],[172,0],[340,.63],[568,-.44],[630,-.44],[905,1.06],[1110,1.06],[1370,2.4],[1490,2.13],[1700,pi],[1800,pi]]
@@ -3594,7 +3611,33 @@ function car(s,x){
 function newRace(){
  const player=car(-24,-1.65)
  const rivals=[[-18.5,1.65],[-12.5,-1.65],[-6.5,1.65]].map(([s,x])=>Object.assign(car(s,x),{phase:Math.random()*2*pi}))
- return {time:-3,player,rivals,cars:[player,...rivals],splits:[],clock:0,place:4,won:false,done:false,contacts:{},shake:0}
+ return {time:-3,ultimateAt:cooldown,player,rivals,cars:[player,...rivals],splits:[],clock:0,place:4,won:false,done:false,contacts:{},shake:0}
+}
+
+// Race time starts at GO and stops while paused.
+function cooldownLeft(r){
+ const left=r.ultimateAt-Math.max(0,r.time)
+ return left>1e-9?left:0
+}
+function teleport(r){
+ const p=r.player
+ if(r.done||p.ultimate!=='teleport'||cooldownLeft(r)>0)return false
+ const previous=p.s
+ p.s+=teleportDistance
+ // Skip traffic on the way, but land short of an occupied spot, even
+ // when the car in the way is on a different lap.
+ while(r.rivals.some(c=>!c.recorded&&Math.abs(gap(c,p))<2*long&&Math.abs(c.x-p.x)<2*wide)){
+  p.s--
+  if(p.s<=previous){p.s=previous;return false}
+ }
+ // Carry the same lane, steering angle and momentum through a bend.
+ const turn=road(p.s).angle-road(previous).angle
+ p.heading+=turn;p.course+=turn;p.view+=turn
+ r.ultimateAt=r.time+cooldown
+ // No driving time passes, so any stripe is crossed at the instant of the tap.
+ checkFinish(p,previous)
+ progress(r,previous,0)
+ return true
 }
 
 function pilot(c,cars,dt){
@@ -3718,6 +3761,11 @@ function drive(c,turn,dt,brake=false,boost=false){
  // The chase camera swings round behind the car a beat late. In a slide it
  // looks mostly along the direction of travel, which shows the car side on.
  c.view+=turned(c.course+.45*turned(c.heading-c.course)-c.view)*(1-Math.exp(-6.5*dt))
+ checkFinish(c,previous)
+}
+// Save the fraction of this move at which the car crossed the finish.
+// progress() converts it to race time after all cars have moved.
+function checkFinish(c,previous){
  if(c.s>=finish&&c.finishTime===null)c.finishTime=(finish-previous)/(c.s-previous||1)
 }
 // Cars glance off the rail and keep going. It never steers them: a nose
@@ -3788,7 +3836,7 @@ function touch(r,key,p,c,ds,dx){
 }
 function step(r,turn,dt,brake=false,boost=false){
  if(r.done)return
- const prev=r.time,{player:p,rivals,cars}=r
+ const prev=r.time,{player:p,cars}=r
  r.time+=dt
  if(r.time<=0)return
  if(prev<=0)dt=r.time
@@ -3799,6 +3847,10 @@ function step(r,turn,dt,brake=false,boost=false){
  for(const key in r.contacts)r.contacts[key]=Math.max(0,r.contacts[key]-dt)
  // Parting one pair can push a car into the next, so go round more than once.
  for(let i=0;i<3;i++)for(const [key,a,b,ds,dx] of pairs)touch(r,key,a,b,ds,dx)
+ progress(r,previous,dt)
+}
+function progress(r,previous,dt){
+ const {player:p,rivals,cars}=r
  for(const a of cars)if(a.finishTime!==null&&!a.recorded){a.finishTime=r.time-dt+dt*a.finishTime;a.recorded=true}
  // The clock and each split use interpolated stripe crossings, independent
  // of frame rate. The launch from the grid feeds into the first timed lap.
@@ -3813,7 +3865,7 @@ function step(r,turn,dt,brake=false,boost=false){
  if(p.recorded){r.won=r.place===1;r.done=true;r.time=p.finishTime}
 }
 
-return {road,clamp,lapLength,gap,finish,newRace,step,topSpeed,boosted,burn,refill,laps}
+return {road,clamp,lapLength,gap,finish,newRace,step,teleport,cooldown,cooldownLeft,topSpeed,boosted,burn,refill,laps}
 })();
 modules.motor=(()=>{
 const {road,clamp}=modules.race
@@ -3981,7 +4033,7 @@ function raster(){
   }
   triangles(indices)
  }
- function finish(g,x,y,ratio,surface){
+ function finish(g,x,y,ratio,surface,flash){
   // A small dark contour only at silhouettes and depth breaks, preserving
   // the reference's inked edges without drawing any flat body panels.
   if(width>115){
@@ -4021,6 +4073,12 @@ function raster(){
     }
    }
    if(!visible)return false
+  }
+  if(flash){
+   for(let i=0;i<width*height*4;i+=4){
+    if(!rgba[i+3])continue
+    for(let j=i;j<i+3;j++)rgba[j]+=(255-rgba[j])*flash
+   }
   }
   // Leave a transparent texel around the active source rectangle when
   // downsampling. The shared buffer may still contain the larger car.
@@ -4100,7 +4158,7 @@ function createCars(){
    wheel.spin=c.travel/wheel.y
    renderer.draw(Math.sign(wheel.x)*frame.eyex>.7&&cam.f/dz>60?wheel.mesh:wheel.low,frame,wheel)
   }
-  if(!renderer.finish(g,left,top,ratio,surface))return null
+  if(!renderer.finish(g,left,top,ratio,surface,c.flash))return null
   return P(0,height+.04,0)
  }
 }
@@ -4919,23 +4977,25 @@ function carsGL(gl,models){
  in float facing;
  in vec2 cel;
  uniform vec2 ink;
+ uniform float flash;
  out vec4 result;
  void main(){
   // Only the far side of the swollen mesh shows, as a line at each silhouette.
   if(ink.x>0.){
    if(facing>.06)discard;
-   result=vec4(color,1.);return;
+   result=vec4(mix(color,vec3(1.),flash),1.);return;
   }
   // Cartoon paint has three flat tones: its own, a rich shade and a pale light.
   vec3 shade=color*(.60+.33*color),pale=color+(1.-color)*.27*min(1.,1.6*max(color.r,max(color.g,color.b)));
   vec3 tone=mix(mix(shade,color,smoothstep(.13,.17,cel.x)),pale,smoothstep(.80,.84,cel.x));
-  result=vec4(mix(color,tone,cel.y)*mix(.35,1.,smoothstep(.01,.09,facing)),1.);
+  vec3 paint=mix(color,tone,cel.y)*mix(.35,1.,smoothstep(.01,.09,facing));
+  result=vec4(mix(paint,vec3(1.),flash),1.);
  }`)
  gl.linkProgram(program)
  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
  gl.useProgram(program)
  const uniform={}
- for(let key of ['direction','axis','center','eye','lens','hub','spin','tilt','isWheel','ink'])uniform[key]=gl.getUniformLocation(program,key)
+ for(let key of ['direction','axis','center','eye','lens','hub','spin','tilt','isWheel','ink','flash'])uniform[key]=gl.getUniformLocation(program,key)
  const palette=gl.getUniformLocation(program,'palette[0]')
  function upload({data,indices}){
   const vao=gl.createVertexArray()
@@ -4961,6 +5021,7 @@ function carsGL(gl,models){
   const t=road(car.s),a=car.heading
   gl.useProgram(program)
   gl.uniform4fv(palette,paints)
+  gl.uniform1f(uniform.flash,car.flash||0)
   gl.uniform2f(uniform.direction,Math.sin(cam.yaw),Math.cos(cam.yaw))
   gl.uniform2f(uniform.axis,Math.sin(a),Math.cos(a))
   gl.uniform3f(uniform.eye,cam.x,cam.y,cam.z)
@@ -5427,13 +5488,14 @@ function makeRenderer(canvas){
 return {makeRenderer,garage}
 })();
 modules.game=(()=>{
-const {clamp,newRace,step,topSpeed,lapLength,laps,road}=modules.race
+const {clamp,newRace,step,teleport,cooldown,cooldownLeft,topSpeed,lapLength,laps,road}=modules.race
 const {makeRenderer,garage}=modules.renderer
 const el=id=>document.getElementById(id)
 const view=makeRenderer(el('world'))
 const game=el('game'),pause=el('pause'),sound=el('sound'),result=el('result'),callout=el('callout')
+const ultimate=el('ultimate')
 const pointer=new Map(),keys=new Set()
-let inspection=0,drag=null
+let inspection=0,drag=null,flashUntil=0
 let race,draw,paused=false,last=0,finishDelay=0,steer=0,brake=false,boost=false
 // The box runs through every car, slows down and lands on the player's. The
 // cars on the grid change with it. The rivals draw from the others at random, so
@@ -5450,9 +5512,11 @@ function shuffle(a){
 }
 function seat(car,i){
  car.model=i%garage.length
+ car.ultimate=garage[car.model].ultimate
 }
 function grid(){
  const n=garage.length,pick=Math.floor(Math.random()*n)
+ flashUntil=0
  race=newRace();draw={t:0,stop:(spinTime>1?5:1)*n+pick,leads:shuffle(garage.slice(1).map((_,i)=>i+1)),at:-1}
  el('drawn').textContent=''
  spin(0)
@@ -5561,6 +5625,13 @@ function showHUD(){
  el('fuel').style.transform='scaleX('+p.fuel.toFixed(3)+')'
  el('gauge').setAttribute('aria-valuenow',String(Math.round(p.fuel*10)*10))
  for(const name of ['tank','boost'])el(name).classList.toggle('spent',p.spent)
+ ultimate.hidden=!!draw||paused||race.done||p.ultimate!=='teleport'
+ if(!ultimate.hidden){
+  const left=cooldownLeft(race)
+  ultimate.disabled=left>0
+  setText(el('cooldown'),left?String(Math.ceil(left)):'')
+  el('charge').style.strokeDashoffset=(left/cooldown).toFixed(4)
+ }
  setText(el('speed'),String(Math.round(p.v*3.6)))
  setText(el('clock'),timeFormat(race.clock))
  const n=race.splits.length
@@ -5589,6 +5660,8 @@ function showHUD(){
  pause.hidden=race.done
 }
 function render(){
+ // Fade the car back to its paint even if the teleport ended the race.
+ race.player.flash=clamp((flashUntil-performance.now())/160,0,1)
  const tags=view.draw(race,paused?inspection:null),placed=[]
  labels.forEach(b=>b.hidden=true)
  if(!paused&&!race.done)tags.map((tag,i)=>({tag,i})).filter(q=>q.tag).sort((a,b)=>a.tag[2]-b.tag[2]).forEach(({tag:[x,y],i})=>{
@@ -5617,7 +5690,8 @@ function input(){
 function clear(){drag=null;keys.clear();pointer.clear();input()}
 function togglePause(){
  if(race.done)return
- paused=!paused;inspection=0;clear();last=performance.now()
+ // Clearing input can advance the race. Drop paused time before it does.
+ paused=!paused;inspection=0;last=performance.now();clear()
  pause.setAttribute('aria-pressed',String(paused));pause.setAttribute('aria-label',paused?'Resume race':'Pause race')
  updateMotor();render()
 }
@@ -5626,6 +5700,9 @@ function restart(){
  clear();grid();paused=false;last=0;render()
 }
 function side(e){return e.clientX<innerWidth*.5?-1:1}
+function useUltimate(){
+ if(!ultimate.hidden&&!ultimate.disabled&&!document.hidden)advance(performance.now(),true)
+}
 game.addEventListener('pointerdown',e=>{
  if(e.target.closest('#tools')||e.button!==0)return
  e.preventDefault()
@@ -5637,6 +5714,8 @@ game.addEventListener('pointerdown',e=>{
  }
  if(race.done){restart();return}
  game.setPointerCapture(e.pointerId)
+ // A tap fires once, independently of any fingers still steering or boosting.
+ if(e.target.closest('#ultimate')){useUltimate();return}
  pointer.set(e.pointerId,e.target.closest('.pad')?'brake':e.target.closest('#boost')?'boost':side(e));input()
 })
 game.addEventListener('pointermove',e=>{
@@ -5663,10 +5742,12 @@ for(let name of ['pointerup','pointercancel','lostpointercapture'])game.addEvent
 })
 pause.addEventListener('click',()=>{togglePause();pause.blur()})
 sound.addEventListener('click',()=>{toggleSound();sound.blur()})
+ultimate.addEventListener('click',useUltimate)
 game.addEventListener('contextmenu',e=>e.preventDefault())
 window.addEventListener('keydown',e=>{
  if(e.metaKey||e.ctrlKey||e.altKey||e.repeat)return
- if(e.target.closest?.('#tools')&&['Space','Enter'].includes(e.code))return
+ if(e.target.closest?.('#tools,#ultimate')&&['Space','Enter'].includes(e.code))return
+ if(e.code==='KeyE'){useUltimate();return}
  if(e.code==='KeyM'){toggleSound();return}
  if(e.code==='KeyR'&&!race.done){if(paused)togglePause();restart();return}
  if(race.done){if(['Space','Enter','KeyR'].includes(e.code))restart();return}
@@ -5677,13 +5758,17 @@ window.addEventListener('keyup',e=>{keys.delete(e.code);input()})
 window.addEventListener('blur',clear)
 document.addEventListener('visibilitychange',()=>{last=0;clear();updateMotor()})
 window.addEventListener('resize',()=>{view.resize();render()})
-function advance(now){
+function advance(now,activate=false){
  let dt=last?clamp((now-last)/1000,0,1):0
  last=now
  if(draw)dt=spin(dt)
  while(dt>0&&!race.done){
   const slice=Math.min(dt,1/120)
   step(race,steer,slice,brake,boost);dt-=slice
+ }
+ if(activate&&teleport(race)){
+  flashUntil=now+240
+  if(!race.done)render()
  }
  if(race.done){
   finishDelay=now;clear()
@@ -5699,7 +5784,7 @@ function frame(){
    render()
    updateMotor()
   }
- }
+ }else if(race.player.flash&&!document.hidden)render()
  requestAnimationFrame(frame)
 }
 grid()

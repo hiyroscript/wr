@@ -7,9 +7,11 @@ const {join}=require('node:path')
 const html=readFileSync(join(__dirname,'../index.html'),'utf8')
 const physics=html.slice(html.indexOf('modules.race='),html.indexOf('modules.motor='))
 const draw=html.slice(html.indexOf('function seat('),html.indexOf('function grid('))
-// Only the sizes of the visual models are needed to exercise the draw.
-const garage=Array.from(html.matchAll(/half:(\[[\d.,]+\])/g),m=>({half:JSON.parse(m[1])}))
-const {newRace,road,step,seat,topSpeed,boosted,burn,refill,laps,lapLength}=Function('garage',
+// Read model metadata without building the meshes.
+const garage=Array.from(html.matchAll(/return \{name:'([^']+)',.*half:(\[[\d.,]+\])(?:,ultimate:'(\w+)')?/g),
+ m=>({name:m[1],half:JSON.parse(m[2]),ultimate:m[3]}))
+const halo=garage.findIndex(c=>c.name==='black hoop-wing car')
+const {newRace,road,step,seat,teleport,cooldownLeft,topSpeed,boosted,burn,refill,laps,lapLength,finish}=Function('garage',
  'const modules={}\n'+physics+draw+'\nreturn {...modules.race,seat}')(garage)
 
 function solo(s=0,x=0,v=0){
@@ -36,7 +38,7 @@ test('the grid waits for GO and all four cars accelerate from rest',()=>{
  assert.ok(r.cars.every(c=>c.v>13&&c.v<17))
 })
 
-test('the draw changes only appearance, including during wall contact',()=>{
+test('all models handle alike, including during wall contact',()=>{
  assert.ok(garage.length>=6)
  const runs=garage.map((_,i)=>{
   const r=solo(0,0,45)
@@ -47,7 +49,7 @@ test('the draw changes only appearance, including during wall contact',()=>{
   assert.equal(r.player.blocked,1)
   assert.ok(r.player.v<.5)
   drive(r,1.2,-1)
-  const {model,...motion}=r.player
+  const {model,ultimate,...motion}=r.player
   return motion
  })
  for(const run of runs)assert.deepEqual(run,runs[0])
@@ -178,6 +180,76 @@ test('rivals never boost',()=>{
  const r=newRace()
  drive(r,10,0,120,false,true)
  assert.ok(r.rivals.every(c=>!c.boost&&c.fuel===1&&c.v<=topSpeed))
+})
+
+test('only the black hoop-wing car can teleport, once per 30 seconds from GO',()=>{
+ assert.ok(halo>=0)
+ const r=newRace(),p=r.player
+ seat(p,halo)
+ assert.equal(teleport(r),false)
+ drive(r,3)
+ assert.equal(cooldownLeft(r),30)
+ cruise(r,30-1/120,false)
+ assert.equal(teleport(r),false)
+ cruise(r,1/120,false)
+ for(let i=0;i<garage.length;i++){
+  if(i===halo)continue
+  seat(p,i)
+  assert.equal(teleport(r),false)
+ }
+ seat(p,halo)
+ assert.equal(teleport(r),true)
+ assert.equal(teleport(r),false)
+ cruise(r,30-1/120,false)
+ assert.equal(teleport(r),false)
+ cruise(r,1/120,false)
+ assert.equal(teleport(r),true)
+})
+
+test('teleport carries the same lane and momentum around a bend in zero time',()=>{
+ const r=solo(700,3,50),p=r.player
+ seat(p,halo)
+ r.time=31
+ p.heading+=.14;p.course+=.07;p.boost=true;p.fuel=.52
+ const before={...p}
+ assert.ok(teleport(r))
+ assert.equal(r.time,31)
+ assert.equal(p.s,before.s+30)
+ for(const key of ['x','v','travel','boost','fuel'])assert.equal(p[key],before[key])
+ for(const key of ['heading','course','view']){
+  assert.ok(Math.abs(p[key]-road(p.s).angle-(before[key]-road(before.s).angle))<1e-9)
+ }
+})
+
+test('teleport passes traffic but lands clear of cars across the lap seam',()=>{
+ const r=newRace(),p=r.player
+ seat(p,halo)
+ r.time=70
+ p.s=lapLength-20
+ r.splits=[2]
+ const [passed,blocking,otherLane]=r.rivals
+ Object.assign(passed,{s:p.s+8,x:p.x})
+ Object.assign(blocking,{s:10,x:p.x})
+ Object.assign(otherLane,{s:5,x:p.x+4})
+ assert.ok(teleport(r))
+ assert.equal(p.s,lapLength+5)
+ assert.equal(passed.s,lapLength-12)
+ assert.equal(blocking.s,10)
+ assert.equal(r.place,1)
+ assert.deepEqual(r.splits,[2,70])
+})
+
+test('a teleport across the finish counts immediately and only once',()=>{
+ const r=solo(finish-10,0,45)
+ seat(r.player,halo)
+ r.time=200
+ r.splits=[2,72,139]
+ assert.ok(teleport(r))
+ assert.ok(r.done&&r.won)
+ assert.equal(r.player.finishTime,200)
+ assert.equal(r.clock,198)
+ assert.deepEqual(r.splits,[2,72,139,200])
+ assert.equal(teleport(r),false)
 })
 
 test('a glancing hit slides along the rail and a square one stops the car',()=>{
