@@ -1537,7 +1537,7 @@ const ink=0,pink=1,rose=2,blush=3,deep=4,wine=5,plum=6,maw=7,ember=8,gold=9,ambe
 const paints=[
  [9,5,8,4],[250,58,133,7],[252,88,155,7],[253,122,178,7],[222,24,98,7],[165,10,66,7],[104,7,42,7],[46,5,20,7],[250,78,34,7],
  [253,203,10,7],[236,150,6,7],[255,250,140,4],[98,148,20,7],[140,188,48,7],[54,86,10,7],[19,15,18,7],[15,15,17,7],[31,31,34,7],
- [104,86,93,7],[72,59,64,7],[44,36,39,7],[17,13,15,7],[252,228,180,7],[208,158,108,7],[255,250,215,4]
+ [98,78,85,7],[70,56,61,7],[44,35,38,7],[17,13,15,7],[252,228,180,7],[208,158,108,7],[255,250,215,4]
 ]
 const size=.0078,axles=[268,564],hub=73
 const place=([x,y,s])=>[x*size,y*size,(393-s)*size]
@@ -1700,11 +1700,11 @@ const creases=(m,p,w)=>{
 // The snarling head: brows, eyes, muzzle, jaws, fangs and tongue.
 const mask=weave([
  [[0,177,202],[0,181,178],[0,174,148],[0,157,125],[0,137,116]],
- [[27,192,230],[30,199,200],[33,191,170],[35,174,148],[31,154,133]],
- [[53,204,248],[58,209,222],[64,198,197],[66,174,175],[63,147,157]],
- [[86,210,264],[93,210,246],[100,196,233],[98,174,218],[89,150,196]],
- [[106,213,274],[112,210,264],[116,199,256],[113,185,247],[104,166,233]],
- [[127,209,287],[127,209,287],[127,208.5,287],[127,208,287],[127,208,287]]
+ [[27,189,224],[30,198,188],[33,191,164],[35,174,146],[31,153,131]],
+ [[53,198,242],[58,206,202],[64,197,181],[66,175,168],[63,146,155]],
+ [[81,203,254],[87,207,224],[95,196,208],[97,174,202],[89,150,192]],
+ [[102,204,252],[109,205,236],[113,197,226],[110,184,221],[102,166,214]],
+ [[131,194,236],[131,194,236],[131,193.5,236],[131,193,236],[131,193,236]]
 ])
 function head(m){
  const face=m.sheet(mask,{nu:15,nv:9,thick:2.4,rim:2.3,rims:[1,1,0,0],up:[0,1,-1],
@@ -1712,17 +1712,17 @@ function head(m){
  const P=(x,y)=>pin(mask,x,y)
  // Eyes: a dark socket under the brow, an amber rim and a burning core.
  const eye=(upper,lower,mat,lift,o)=>m.decal(face,upper.map(p=>P(...p)),lower.map(p=>P(...p)),mat,{n:9,lift,...o})
- eye([[41,158],[56,169],[78,182.5],[102,195]],[[41,157],[64,155],[88,164],[102,192]],wine,.7)
- eye([[44,158],[58,166.5],[78,178.5],[97,189]],[[44,157],[64,157],[86,166],[97,187]],ink,1)
- eye([[49,160],[61,166],[78,175.5],[92,184]],[[49,159.4],[65,159.8],[82,168],[92,182.5]],gold,1.35)
- eye([[56,161.8],[65,166],[76,171.6],[86,178.4]],[[56,161.3],[67,162.4],[78,167.8],[86,177]],cream,1.7)
+ eye([[41,158],[56,168.5],[76,180.5],[98,192]],[[41,157],[64,155],[86,163],[98,189]],wine,.7)
+ eye([[44,158],[58,166.5],[76,177],[93,186]],[[44,157],[64,157],[84,165],[93,184]],ink,1)
+ eye([[49,160],[61,166],[75,174],[88,181.6]],[[49,159.4],[65,159.7],[80,167],[88,180]],gold,1.35)
+ eye([[56,161.8],[65,166],[74,170.8],[82,176]],[[56,161.3],[67,162.2],[76,167],[82,174.6]],cream,1.7)
  // Folds across the brow and down the cheek.
  for(const [path,w,mat] of [
   [[[24,171],[40,182],[64,193],[88,202]],1.7,deep],[[[36,190],[56,199],[80,204]],1.6,blush],
   [[[60,190],[78,196],[98,203]],1.2,wine],[[[98,199],[107,197],[115,204]],1.4,deep],
   [[[96,176],[86,160],[66,152]],1.7,blush],[[[40,152],[58,152],[74,156]],1.3,deep],[[[101,186],[97,170],[88,158]],1.2,deep]
  ])m.vein(face,path.map(p=>P(...p)),w,mat,{n:8})
- const horn=m.sheet(petal([[66,199,204],[78,209,234],[86,214,262],[92,220,290]],13,{up:[.7,.8,-.1],shape:[.3,.85,1,.62,0],cup:-.2}),{nu:8,nv:5,thick:2,rims:[1,1,0,1],up:[.7,.8,0],paint:(u,v)=>u<.2?pink:v<.3||v>.72?blush:rose})
+ const horn=m.sheet(petal([[62,199,206],[73,206,234],[80,210,260],[84,215,286]],13,{up:[.7,.8,-.1],shape:[.2,.8,1,.66,0],cup:-.2}),{nu:8,nv:5,thick:2,rims:[1,1,0,1],up:[.7,.8,0],paint:(u,v)=>u<.2?pink:v<.3||v>.72?blush:rose})
  m.vein(horn,[[.15,.5],[.5,.46],[.92,.5]],1.5,deep)
  // Muzzle, folded like the throat of a lily.
  const nose=weave([
@@ -1746,11 +1746,11 @@ function head(m){
  m.vein(chin,[[.06,.3],[.35,.35],[.72,.4]],1.4,blush,{n:10})
  // Thorny petals under the jaw.
  for(const [spine,w,up] of [
-  [[[68,98,188],[75,86,188],[81,72,186]],9,[1,.3,-1]],[[[20,76,150],[23,64,146],[25,52,146]],8,[0,.2,-1]],[[[88,158,206],[92,146,204],[89,129,204]],10,[.5,.3,-1]]
+  [[[66,100,186],[74,86,186],[84,66,182]],13,[1,.3,-1]],[[[24,78,151],[29,64,146],[34,46,143]],13,[.2,.2,-1]],[[[88,160,207],[96,146,204],[95,124,201]],14,[.5,.3,-1]]
  ]){const p=m.sheet(petal(spine,w,{up,shape:[1,.95,.7,.36,0],cup:.2}),{nu:5,nv:4,thick:1.2,rim:1.7,rims:[1,1,0,1],up,paint:(u,v)=>u<.3?deep:u>.7?rose:pink});m.vein(p,[[.05,.5],[.4,.5],[.8,.5]],1.1,deep)}
  // Cheek between the corner of the mouth and the fender.
- m.sheet(weave([[[84,151,199],[80,140,205],[82,112,211]],[[95,160,212],[90,142,222],[90,112,226]],[[104,170,234],[100,146,240],[96,112,240]]]),
-  {nu:4,nv:4,thick:1,rims:[0,0,1,0],up:[1,0,-.5],paint:(u,v)=>v<.5?pink:deep})
+ m.sheet(weave([[[84,151,199],[80,140,205],[82,112,211]],[[95,160,212],[90,142,222],[90,112,226]],[[101,184,236],[100,164,240],[95,142,240]],[[99,197,266],[102,184,268],[97,166,268]]]),
+  {nu:6,nv:4,thick:1,rims:[0,0,1,0],up:[1,0,-.5],paint:(u,v)=>v<.5?pink:deep})
  // Throat: the mouth opening pulled back into the dark.
  const open=[...seq(8,i=>mask(.70*(1-i/8),1)),...seq(9,i=>mask(.70*i/8,1)).map(([x,y,s])=>[-x,y,s]),
   ...seq(9,i=>jaw(i/8,0)).map(([x,y,s])=>[-x,y,s]),...seq(8,i=>jaw(1-(i+1)/8,0))]
@@ -1760,17 +1760,21 @@ function head(m){
   return gullet(q,mat)
  }))
  m.stitch(rings,true);m.stitch([rings.at(-1),open.map(()=>m.add(back,[0,0,-1],pitch))],true)
- // Fangs, tan where they leave the gum.
- const fang=(a,b,r)=>m.tube([[...a,r],[...blend(a,b,.45),r*.74],[...b,.2]],t=>t<.2?tan:ivory,{n:7,k:3,flat:.8})
+ // Fangs bow outward. They are tan at the gum and down the inner side.
+ const fang=(a,b,r)=>{
+  const bow=(k,q)=>{const [x,y,s]=blend(a,b,k);return [x+q*r*.42,y,s-q*r*.3]}
+  m.tube([[...a,r],[...bow(.34,.9),r*.88],[...bow(.68,.8),r*.55],[...b,.2]],(t,v)=>t<.14||v>.36&&v<.66?tan:ivory,{n:9,k:3,flat:.8,axis:[1,0,0]})
+ }
  for(const [a,b,r] of [
   [[13,158,137],[12,131,130],4.6],[[28,162,143],[23,119,132],8.4],[[46,160,153],[41,114,142],8.8],[[61,157,171],[57,121,158],8],[[76,156,192],[70,131,180],6.6]
  ])fang(a,b,r)
  for(const [a,b,r] of [[[33,73,163],[34,105,153],7],[[50,80,175],[51,113,165],7],[[63,93,190],[60,124,180],6.4],[[72,114,201],[68,137,193],4.6]])fang(a,b,r)
  // The tongue rolls over the lip and flicks up at the tip.
- const lick=m.tube([[0,100,196,24],[0,112,174,26],[0,113,154,26],[0,103,139,24],[-1,86,131,20.5],[-2,68,127,18],[0,53,122,16],[6,42,115,13],[15,40,107,10],[23,47,101,6.2],[25,58,99,1.6]],
+ const lick=m.tube([[0,100,196,24],[0,112,174,26],[0,113,154,26],[-1,103,139,23.5],[-4,86,131,19],[-7,68,127,16],[-5,52,121,14.4],[4,41,113,12.4],[15,38,105,9.8],[25,45,98,6.2],[29,58,96,1.4]],
   (t,a)=>abs(a-.5)<.3?pink:deep,{n:16,k:3,flat:.40,sides:once,axis:[1,0,0]})
  m.vein(lick,[[.08,.75],[.3,.75],[.62,.75]],2.4,wine,{n:12,lift:.7});m.vein(lick,[[.08,.25],[.3,.25],[.62,.25]],2.4,wine,{n:12,lift:.7})
  for(const v of [.66,.84,.16,.34])m.vein(lick,[[.12,v],[.32,v],[.56,v]],3,blush,{n:12,lift:.6})
+ for(const [u,v] of [[.17,.84],[.25,.67],[.31,.86],[.21,.33]])m.vein(lick,[[u,v],[u+.05,v]],2.6,blush,{n:6,lift:.8,taper:t=>sqrt(sin(PI*t))})
  // Filaments standing in the fold of the brow.
  m.stamen([[0,176,196],[0,196,206],[0,221,222]],7.6,once)
  m.stamen([[7,176,196],[15,193,197],[25,209,196]],7.2)
@@ -1789,13 +1793,13 @@ function body(m,lid){
  ]),{nu:6,nv:6,thick:1,rims:[0,0,0,1],up:[0,1,0],paint:(u,v)=>u<.35&&v<.6?deep:u<.7?pink:rose})
  lid.vein(bonnet,[[.1,.05],[.5,.12],[.9,.1]],1.6,wine);lid.vein(bonnet,[[.2,.35],[.55,.42],[.95,.38]],1.8,wine);lid.vein(bonnet,[[.3,.2],[.6,.26],[.95,.24]],1.5,blush)
  // Petal that runs from the brow to the foot of the windscreen.
- const ear=lid.sheet(petal([[112,192,240],[116,204,268],[110,204,296],[96,199,322]],15,{up:[.5,1,0],shape:[.7,1,.9,.55,0],cup:-.25}),{nu:7,nv:4,up:[.4,1,0],paint:(u,v)=>u<.2?deep:v>.6?rose:pink})
+ const ear=lid.sheet(petal([[100,192,252],[110,199,272],[109,202,298],[97,199,328]],15,{up:[.5,1,0],shape:[.1,.8,1,.7,0],cup:-.25}),{nu:7,nv:4,up:[.4,1,0],paint:(u,v)=>u<.2?deep:v>.6?rose:pink})
  lid.vein(ear,[[.1,.5],[.5,.45],[.92,.5]],1.4,deep)
  const front=m.sheet(arch(
   [[227,146],[238,176],[262,191],[290,193.5],[318,185],[338,163],[348,135],[347,116],[339,105]],
   [[222,138],[237,157],[258,171],[283,173.5],[307,166],[326,146],[335,123],[338,111],[339,105]],
   [1,1,1,1,1,.95,.8,.55,.35],
-  [[[92,186,238],[106,180,232],[122,171,229],[136,160,230],[147,148,235]],[[90,190,248],[113,190,246],[132,181,244],[142,171,245],[146,163,247]]]),{nu:16,nv:7,thick:2.4,rim:2.4,up:[1,1,0],rims:[0,1,1,1],paint:(u,v)=>v>.86?deep:v>.62?rose:v>.36?blush:pink,under:()=>plum})
+  [[[92,190,252],[109,185,247],[124,177,244],[137,165,244],[147,147,248]],[[90,192,257],[112,192,255],[131,184,253],[142,174,253],[146,161,254]]]),{nu:16,nv:7,thick:2.4,rim:2.4,up:[1,1,0],rims:[0,1,1,1],paint:(u,v)=>v>.86?deep:v>.62?rose:v>.36?blush:pink,under:()=>plum})
  const rear=m.sheet(arch(
   [[484,126],[482,160],[491,187],[511,205],[539,213.5],[567,214.5],[596,205],[616,187],[626,170],[622,153]],
   [[484,126],[487,134],[495,150],[511,166],[534,178],[563,182.5],[590,176],[608,165],[618,157],[622,153]],
@@ -1851,32 +1855,35 @@ function cabin(m){
   {nu:5,nv:4,thick:1.6,rim:1.8,up:[1,.6,0],rims:[1,1,0,0],paint:(u,v)=>v<.4?rose:v>.7?deep:pink})
  m.vein(post,[[.1,.5],[.5,.45],[.95,.4]],1.6,blush)
  m.tube([[0,205,294,2.2],[40,205,295,2.2],[74,202,298,2.2],[88,198,304,2.2]],ink,{n:5,k:2})
- // Six petals: a pair ahead, one over each door and a pair behind.
+ // Six petals: a pair ahead, one over each door and a pair behind. They part
+ // along the centreline, so the stamens stand clear from ahead and behind.
  const lily=(rows,o={})=>{
-  const p=m.sheet(weave(rows),{nu:11,nv:8,thick:1.7,rim:2.4,paint:bloomed,under:(u,v)=>u>.8?deep:wine,...o})
+  const p=m.sheet(weave(rows),{nu:14,nv:8,thick:1.7,rim:2.4,paint:bloomed,under:(u,v)=>u>.8?deep:wine,...o})
   creases(m,p,1.7)
  }
  lily([
-  [[1,246,416],[7,248,416],[12,248,413]],[[2,254,440],[24,264,441],[50,256,428]],[[3,256,472],[38,275,468],[88,262,450]],
-  [[10,250,506],[44,264,500],[72,244,494]],[[56,240,531],[56,240,531],[56,240,531]]
+  [[1,246,414],[7,248,415],[12,248,412]],[[5,247,440],[25,262,440],[47,261,428]],[[13,247,470],[44,272,468],[80,258,453]],
+  [[33,248,499],[60,274,494],[89,257,480]],[[60,254,517],[73,268,513],[89,257,503]],[[96,257,529],[96,257,529],[96,257,529]]
  ])
  lily([
-  [[1,246,400],[7,248,400],[12,248,402]],[[1,250,378],[25,261,376],[52,250,386]],[[1,247,350],[31,266,349],[74,247,362]],
-  [[5,238,322],[38,252,318],[88,232,334]],[[48,233,290],[48,233,290],[48,233,290]]
+  [[1,246,400],[7,248,400],[12,248,402]],[[5,246,374],[25,260,374],[47,259,386]],[[13,245,346],[43,267,346],[78,254,362]],
+  [[32,242,316],[58,263,319],[85,249,332]],[[58,239,300],[71,251,303],[86,243,311]],[[95,225,284],[95,225,284],[95,225,284]]
  ])
  lily([
-  [[8,247,398],[10,248,407],[8,247,416]],[[36,252,374],[38,255,407],[36,252,438]],[[66,244,348],[68,250,404],[67,245,452]],
-  [[80,229,333],[89,241,394],[83,236,450]],[[97,229,386],[97,229,386],[97,229,386]]
+  [[8,247,398],[10,248,407],[8,247,416]],[[36,252,372],[38,254,407],[36,252,440]],[[66,249,344],[68,256,404],[66,249,462]],
+  [[84,240,346],[90,249,402],[86,241,458]],[[95,232,376],[99,237,404],[96,233,430]],[[108,219,408],[108,219,408],[108,219,408]]
  ])
- // The small fold at the front and back of the roof.
- for(const [s,d] of [[362,-1],[452,1]]){
-  const p=m.sheet(petal([[0,248,407+d*8],[0,250,s-d*8],[0,241,s+d*22],[0,235,s+d*34]],24,{shape:[.4,.9,1,.8,.3]}),{nu:5,nv:6,sides:once,paint:(u,v)=>u<.4?deep:pink})
+ // Their shaded undersides, down to the roof.
+ m.sheet(weave([[322,235,.82,236],[340,243,.96,229],[374,243,1,228],[438,243,1,228],[470,243,.97,229],[492,234,.84,235]].map(([s,y,k,low])=>[[0,y,s],[34*k,y+5*k,s],[60*k,y+3*k,s],[74*k,lerp(low,y,.55),s],[77*k,low,s]])),
+  {nu:8,nv:6,thick:0,rim:1.6,rims:[0,1,1,1],single:true,paint:(u,v)=>v>.75?plum:wine})
+ // The small petal at the front and back of the roof.
+ for(const [s,d] of [[366,-1],[450,1]]){
+  const p=m.sheet(petal([[0,247,407+d*8],[0,248,s],[0,245,s+d*24],[0,234,s+d*42]],31,{shape:[.3,.8,1,.72,0],cup:.1}),{nu:7,nv:6,sides:once,paint:(u,v)=>u<.3?wine:u<.5?deep:min(v,1-v)<.2||u>.86?blush:pink})
   m.vein(p,[[.1,.5],[.5,.5],[.9,.5]],1.6,wine)
  }
  m.ball([0,247,407],11,amber,{sides:once,squash:.5})
- m.stamen([[0,246,407],[0,264,407],[0,286,407]],9,once)
- m.stamen([[3,247,400],[15,262,391],[27,277,378]],8,left);m.stamen([[3,247,414],[15,262,423],[27,278,437]],8,right)
- m.stamen([[3,247,400],[14,260,390],[25,272,376]],7.4,right);m.stamen([[3,247,414],[14,260,424],[25,273,438]],7.4,left)
+ m.stamen([[0,246,407],[0,264,407],[0,288,407]],9,once)
+ for(const s of [390,424])m.stamen([[4,247,lerp(407,s,.4)],[16,262,s],[27,279,lerp(407,s,1.7)]],8)
 }
 
 // Tail: trumpet petals over the deck, burning lamps and the great flower.
@@ -1887,7 +1894,7 @@ function tail(m){
  ]),{nu:7,nv:7,thick:1,rims:[0,0,1,0],paint:(u,v)=>v>.75?pink:deep})
  for(const [p,sides] of [
   [petal([[0,212,516],[0,218,556],[0,213,604],[0,196,648]],32,{shape:[0,.30,.66,1],cup:.10}),once],
-  [petal([[4,213,518],[34,220,552],[66,217,594],[92,199,636],[104,188,652]],27,{shape:[0,.55,.95,1,.5],cup:-.12}),both]
+  [petal([[4,213,518],[34,220,552],[66,217,594],[90,203,626],[104,196,644]],27,{shape:[0,.6,1,.82,0],cup:-.12}),both]
  ]){const q=m.sheet(p,{nu:9,nv:6,sides,paint:(u,v)=>v<.25||v>.75?blush:u<.3?deep:pink});m.vein(q,[[.05,.5],[.5,.5],[.95,.5]],2,deep,{n:9});m.vein(q,[[.25,.3],[.6,.28],[.95,.3]],1.6,wine);m.vein(q,[[.25,.7],[.6,.72],[.95,.7]],1.6,wine)}
  // Lower petals hang behind the wings.
  const hang=m.sheet(weave([[[28,172,640],[60,174,644],[94,172,642]],[[30,158,646],[64,160,650],[95,158,648]],[[40,147,648],[72,146,652],[93,146,650]],[[78,137,650],[82,136,652],[88,136,651]],[[84,126,650],[84,126,650],[84,126,650]]]),{nu:6,nv:7,thick:1.5,up:[0,0,1],paint:(u,v)=>u<.3?wine:u<.5?deep:pink})
@@ -1913,7 +1920,7 @@ function tail(m){
   m.vein(p,[[.12,.5],[.4,.5],[.74,.5]],1.5,wine);m.vein(p,[[.2,.36],[.4,.28],[.66,.26]],1.1,deep);m.vein(p,[[.2,.64],[.4,.72],[.66,.74]],1.1,deep)
  }
  const oval=[.24,.62,.92,1,.9,.6,0],drop=[.16,.5,.86,1,.86,.46,0]
- m.stamen([[8,186,648],[17,200,642],[30,216,638]],7)
+ m.stamen([[8,190,648],[19,208,640],[33,227,632]],7.4);m.stamen([[0,196,640],[0,218,634],[0,234,628]],7.6,once)
  bloom([[0,186,656],[0,200,655],[0,219,650],[0,241,641]],16,oval,{sides:once})
  bloom([[3,186,658],[18,193,660],[34,200,660],[49,207,656]],15.5,[.24,.60,.90,1,.98,.80,.2])
  bloom([[0,178,658],[0,158,664],[0,134,662],[0,105,650]],30,drop,{sides:once})
@@ -1925,7 +1932,7 @@ function tail(m){
 // Vines, buds and leaves.
 const green=(u,v)=>v<.14||v>.86?leaf:v<.5?lime:leaf
 function sprout(m,spine,w,up,sides,o={}){
- const p=m.sheet(petal(spine,w,{up,shape:[.12,.7,1,.92,.62,.3,0],cup:.18,...o}),{nu:8,nv:6,thick:1.3,rim:1.8,up,sides,paint:green,under:()=>leaf})
+ const p=m.sheet(petal(spine,w,{up,shape:[.10,.74,1,.94,.68,.32,0],cup:.18,...o}),{nu:12,nv:6,thick:1.3,rim:1.8,up,sides,paint:green,under:(u,v)=>v<.5?leaf:lime})
  m.vein(p,[[.02,.5],[.4,.5],[.92,.5]],1,ink,{taper:t=>1-.7*t});m.vein(p,[[.25,.5],[.4,.7],[.52,.78]],.7,moss);m.vein(p,[[.45,.5],[.58,.68],[.7,.74]],.7,moss);m.vein(p,[[.25,.5],[.4,.3],[.52,.22]],.7,leaf)
 }
 const vine=(m,path,r,sides=both)=>m.tube(path.map(p=>p.length>3?p:[...p,r]),(u,a)=>a<.05||a>.8?lime:a>.3&&a<.6?moss:leaf,{n:8,k:3,sides})
@@ -1947,17 +1954,17 @@ function vines(m){
  // Rear left: the tall bud. Front right: the small one.
  vine(m,[[96,208,492,3],[98,213,497,8],[99,214,512,7.4],[101,218,528,7],[104,229,541,6.4],[107,244,547,6],[111,256,556,5.4],[114,262,563,4.8]],7,left)
  bud(m,[114,261,562],[137,276,618],17.5,left)
- vine(m,[[92,206,320,3],[94,206,313,8.4],[98,210,303,8],[105,218,298,7],[112,221,303,6],[117,227,308,5.6],[119,236,309,5],[120,241,308,4.4]],6,right)
- bud(m,[120,242,308],[126,268,302],12.4,right)
+ vine(m,[[92,204,322,3],[95,206,313,8.4],[103,210,302,8],[114,216,295,7.2],[121,224,297,6.4],[119,231,305,5.8],[113,237,311,5.2],[112,245,312,4.6]],6,right)
+ bud(m,[112,246,312],[116,274,308],13,right)
  // Leaves and tendrils on the rear fenders.
  vine(m,[[106,208,545,3],[110,216,552,5.6],[116,219,565,4.8],[122,220,582,3.6]],5)
- sprout(m,[[118,219,574],[126,222,594],[134,220,612],[147,229,634]],15,[.9,.6,-.2],both)
+ sprout(m,[[117,219,572],[127,223,590],[138,222,608],[152,229,630]],15,[.9,.4,-.3],both)
  vine(m,[[110,214,551,4],[112,226,556,3.4],[114,233,563,2.6],[116,232,570,1.8],[116,226,571,.6]],3,left)
  // Along the doors, ending in a curl.
  const X=112
  vine(m,[[104,140,346,4],[X,136,354,7.4],[X+1,131,369,7],[X+1,131,384,6.8],[X+1,137,402,6.4],[X+1,149,416,6.2],[X+1,163,428,6],[X+1,176,441,5.8],[X+1,184,455,5.6],[X+1,183,469,5.4],
   [X+1,174,475,5.2],[X+1,166,470,5],[X+1,166,463,4.8],[X+1,171,461,3.6]],7)
- sprout(m,[[X,150,356],[X+3,158,368],[X+3,168,380],[X+2,184,397]],19,[1,0,0],both)
+ sprout(m,[[X,149,355],[X+3,158,365],[X+3,168,377],[X+2,184,397]],18,[1,0,0],both)
  vine(m,[[X-1,134,366,3.4],[X+1,142,360,3],[X+1,150,356,2.4]],3)
  // Twisted roots lash the axles together.
  const root=(p,r=6.4)=>vine(m,p,r)
@@ -1976,7 +1983,7 @@ function frame(m){
   // Coils.
   const lean=t=>[lerp(63,57,t),lerp(82,176,t),s+d*lerp(6,2,t)]
   m.tube([[...lean(0),6],[...lean(1),6]],pitch,{n:6,k:0})
-  m.tube(seq(7*8+1,i=>{const t=i/56,c=lean(t),a=tau*i/8;return [c[0]+8.6*cos(a),c[1],c[2]+8.6*sin(a),3.6]}),(t,a)=>a>.3&&a<.7?wine:pink,{n:6,k:0,flat:1.1})
+  m.tube(seq(11*9+1,i=>{const t=i/99,c=lean(t),a=tau*i/9;return [c[0]-1+10*cos(a),c[1],c[2]+10*sin(a),3.1]}),(t,a)=>a>.3&&a<.7?deep:pink,{n:6,k:0,flat:1.1})
   // A green knot over each hub, and two crossed roots between them.
   const h=d<0?-13:0,q=d<0?22:0
   vine(m,[[64,90+h,s+d*13,5],[67,78+h,s+d*17,8.8],[67,66+h,s+d*17,8.8],[62,56+h,s+d*13,5]],8)
@@ -2015,16 +2022,27 @@ function wheel(side,s,detail){
  // Hub flower.
  for(let i=0;i<5;i++){
   const a=-tau*i/5
-  const f=petal([P(149,4,a),P(152,15,a),P(153.5,27,a),P(151.5,43,a)],15.5,{up:[1,0,0],shape:[.24,.50,.76,.94,1,.93,.70,.0],cup:-.1})
-  const p=m.sheet(f,{nu:detail?9:4,nv:detail?5:2,thick:.6,rim:1.7,up:[1,0,0],sides:[side],single:true,paint:(u,v)=>u<.24?ember:u<.4?deep:min(v,1-v)<.26||u>.8?blush:rose})
+  const f=petal([P(149,4,a),P(152,15,a),P(153.5,27,a),P(151.5,43,a)],15.5,{up:[1,0,0],shape:[.26,.56,.82,.98,1,.90,.66,.0],cup:-.1})
+  const p=m.sheet(f,{nu:detail?9:4,nv:detail?5:2,thick:.6,rim:1.7,up:[1,0,0],sides:[side],single:true,paint:(u,v)=>u<.24?ember:u<.42?deep:min(v,1-v)<.2||u>.86?rose:pink})
   if(detail){m.vein(p,[[.2,.5],[.4,.5],[.66,.5]],1,wine,{n:4});m.vein(p,[[.3,.36],[.5,.3],[.7,.3]],.8,deep,{n:4})}
  }
  for(const [i,r] of [[0,25],[1,23],[2,24]]){
   const a=-tau*(i/5)+[0,-.15,.1][i]
-  m.tube([[...P(153,6,a),2.6],[...P(156,15,a),2.4],[...P(156.5,r-3,a),2.8]],t=>t<.4?amber:gold,{n:detail?6:4,k:1,sides:[side]})
-  m.ball(P(156.5,r-2,a),3.8,gold,{sides:[side],n:detail?8:5,k:detail?5:3})
+  m.tube([[...P(153,5,a),2.6],[...P(156,15,a),2.4],[...P(156.5,r-3,a),2.6]],t=>t<.4?amber:gold,{n:detail?6:4,k:1,sides:[side]})
+  m.ball(P(156.5,r-1,a),4.6,gold,{sides:[side],n:detail?8:5,k:detail?5:3})
  }
- m.ball([153,hub,s],10.6,amber,{sides:[side],n:detail?12:7,k:detail?7:4});m.ball([155,hub+.8,s],9,gold,{sides:[side],n:detail?12:7,k:detail?7:4})
+ m.ball([153,hub,s],8.8,amber,{sides:[side],n:detail?12:7,k:detail?7:4});m.ball([154.4,hub+.7,s],7.5,gold,{sides:[side],n:detail?12:7,k:detail?7:4})
+ return m.finish()
+}
+
+// A smooth case round the tyre. Only its ink is drawn, as one unbroken line
+// that also fills the notches between the lugs.
+function tyre(side,s){
+ const m=new Flora(),n=48,edge=[[70,40],[70.4,58],[73.5,67],[80,72.8],[92,74.8],[142,74.8],[154,72.8],[160.5,67],[163.4,58],[163.4,50]]
+ m.stitch(edge.map(([x,r],j)=>{
+  const a=edge[max(0,j-1)],b=edge[min(edge.length-1,j+1)],q=unit([a[1]-b[1],b[0]-a[0],0])
+  return seq(n,i=>{const w=tau*i/n;return m.add([x,hub+r*cos(w),s-r*sin(w)],[q[0],q[1]*cos(w),-q[1]*sin(w)],ink,side)})
+ }),true)
  return m.finish()
 }
 
@@ -2033,9 +2051,9 @@ function createBloom(){
  body(shell,hood);cabin(shell);vines(shell);head(nose);tail(rump);frame(belly)
  for(const s of axles)for(const side of both){
   const [x,y,z]=place([side*117,hub,s])
-  wheels.push({x,y,z,front:s===axles[0],mesh:wheel(side,s,true),low:wheel(side,s,false)})
+  wheels.push({x,y,z,front:s===axles[0],mesh:wheel(side,s,true),low:wheel(side,s,false),line:tyre(side,s)})
  }
- return {name:'flower monster truck',shell:shell.finish(),nose:nose.finish(),tail:rump.finish(),hood:hood.finish(),belly:belly.finish(),wheels,paints,ink:[.0135,.012],height:2.3,half:[1.25,2.2]}
+ return {name:'flower monster truck',shell:shell.finish(),nose:nose.finish(),tail:rump.finish(),hood:hood.finish(),belly:belly.finish(),wheels,paints,ink:[.0135,.012],height:2.32,half:[1.25,2.2]}
 }
 
 return {createBloom}
@@ -2325,7 +2343,7 @@ function raster(){
     // Cartoon paint has three tones: its own, a rich shade and a pale light.
     const tone=.52*ny+.42*min(1,view)+.2*(nx*sunx+ny*.48+nz*sunz)
     const shade=min(1,max(0,(.16-tone)*4)),pale=min(1,max(0,(tone-.70)*4))
-    const cel=c=>c*(1-shade*(.40-.0013*c))+(255-c)*.27*pale
+    const glow=.27*pale*min(1,max(m[0],m[1],m[2])/160),cel=c=>c*(1-shade*(.40-.0013*c))+(255-c)*glow
     v[j+3]=cel(m[0]);v[j+4]=cel(m[1]);v[j+5]=cel(m[2])
     continue
    }else{
@@ -3310,7 +3328,7 @@ function carsGL(gl,models){
    result=vec4(color,1.);return;
   }
   // Cartoon paint has three flat tones: its own, a rich shade and a pale light.
-  vec3 shade=color*(.60+.33*color),pale=color+(1.-color)*.27;
+  vec3 shade=color*(.60+.33*color),pale=color+(1.-color)*.27*min(1.,1.6*max(color.r,max(color.g,color.b)));
   vec3 tone=mix(mix(shade,color,smoothstep(.13,.17,cel.x)),pale,smoothstep(.80,.84,cel.x));
   result=vec4(mix(color,tone,cel.y)*mix(.35,1.,smoothstep(.01,.09,facing)),1.);
  }`)
@@ -3337,7 +3355,7 @@ function carsGL(gl,models){
  const cars=models.map(parts=>({
   paints:new Float32Array(parts.paints.flat()),ink:parts.ink,
   body:['shell','nose','tail','hood','belly'].map(name=>upload(parts[name])),
-  wheels:parts.wheels.map(w=>({draw:upload(w.mesh),front:w.front,hub:[w.x,w.y,w.z]}))
+  wheels:parts.wheels.map(w=>({draw:upload(w.mesh),line:w.line&&upload(w.line),front:w.front,hub:[w.x,w.y,w.z]}))
  }))
  return (cam,car)=>{
   const {paints,ink,body,wheels}=cars[car.model]
@@ -3360,6 +3378,7 @@ function carsGL(gl,models){
     gl.uniform3fv(uniform.hub,w.hub)
     gl.uniform4f(uniform.spin,Math.cos(rotation),Math.sin(rotation),Math.cos(turn),Math.sin(turn))
     w.draw()
+    if(width&&w.line)w.line()
    }
   }
   gl.bindVertexArray(null)
