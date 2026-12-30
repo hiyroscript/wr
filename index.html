@@ -48,6 +48,7 @@ button:active{transform:scale(.95)}
 #meter.active .velocity{color:#52f4ff}
 #meter.active .velocity span{position:relative;color:inherit}
 #meter.active .velocity span:before{content:"+10%";position:absolute;bottom:115%;left:0;color:white}
+#meter.active.stacked .velocity span:before{content:"+15%"}
 #revs{display:flex;gap:clamp(2px,.36vmin,5px);transform:skewX(-22deg);width:clamp(136px,26vmin,310px)}
 #revs i{height:clamp(7px,1.22vmin,14px);flex:1;background:#cfc3ec4d}
 #revs i.lit{background:var(--accent);box-shadow:0 0 6px #ffb52b3d}
@@ -64,6 +65,8 @@ button:active{transform:scale(.95)}
 .pad.held .steel{fill:#ff8a63}
 .pad.held .grip{stroke:#ffd9cb}
 .pad.held svg{transform:perspective(300px) rotateX(-24deg) scale(.95)}
+/* The autopilot has the controls. */
+.autopilot .pad{opacity:.35}
 #brakeLeft{left:var(--side)}
 #brakeRight{right:var(--side)}
 #boost,#ultimate{bottom:calc(var(--lift) + var(--pedal)*.862 + clamp(12px,2.4vmin,24px));width:calc(var(--pedal)*.82);aspect-ratio:1}
@@ -365,7 +368,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 </style>
 </head>
 <body>
-<main id="game" aria-label="City Grand Prix. Three laps. Four racers. A box draws your car at random before the countdown, and no two racers share a car. You drive the car nearest the camera. Your opponents are marked CPU 1, CPU 2 and CPU 3. Hold the left or right half of the screen, the arrow keys, or A and D to steer. Press either brake pedal, the down arrow or S to brake, and brake in a turn to powerslide. Hold the flame button, the up arrow or W to boost. Emptying the boost bar locks it until it refills. The red coupe, black hoop-wing car and cloud car charge their ultimates in 60 seconds. Tap ULT or press E for 10% extra speed for 15 seconds. The red coupe catches fire immediately. The cloud car turns half transparent, and no car can hit it or be hit by it. Cars explode if they touch the burning coupe, or if the cloud car is inside them when it turns solid again. They respawn two seconds later. In the black car, tap again while active to teleport forward once. CPU cars use their ultimates too, and can blow you up. Only acceleration is automatic. Steer through every bend and away from barriers.">
+<main id="game" aria-label="City Grand Prix. Three laps. Four racers. A box draws your car at random before the countdown, and no two racers share a car. You drive the car nearest the camera. Your opponents are marked CPU 1, CPU 2 and CPU 3. Hold the left or right half of the screen, the arrow keys, or A and D to steer. Press either brake pedal, the down arrow or S to brake, and brake in a turn to powerslide. Hold the flame button, the up arrow or W to boost. Emptying the boost bar locks it until it refills. The red coupe, black hoop-wing car, cloud car and violet muscle car charge their ultimates in 60 seconds. Tap ULT or press E for 10% extra speed for 15 seconds. The red coupe catches fire immediately. The cloud car turns half transparent, and no car can hit it or be hit by it. Cars explode if they touch the burning coupe, or if the cloud car is inside them when it turns solid again. They respawn two seconds later. In the black car, tap again while active to teleport forward once. The violet car drives itself until its ultimate ends. It avoids every car and barrier and boosts whenever it can, for 15% extra speed, but ignores your controls. CPU cars use their ultimates too, and can blow you up. Only acceleration is automatic. Steer through every bend and away from barriers.">
   <canvas id="world" aria-hidden="true"></canvas>
   <div class="vignette"></div>
   <div id="position" class="display">
@@ -3553,7 +3556,7 @@ function createRaider(){
   const back=s===axles[1],[x,y,z]=place([k*130,hub,s])
   wheels.push({x,y,z,front:!back,mesh:wheel(k,s,back,true),low:wheel(k,s,back,false),line:drum(k,s,back)})
  }
- return {name:'armoured muscle car',shell:shell.finish(),nose:nose.finish(),tail:rump.finish(),hood:roof.finish(),belly:under.finish(),wheels,paints,ink:[.024,.004],pipes:[[.475,.25,-2.12],[.625,.25,-2.12]],height:1.82,half:[1.06,2.24],streaks:['#bb4be2','#f3d2ff']}
+ return {name:'armoured muscle car',shell:shell.finish(),nose:nose.finish(),tail:rump.finish(),hood:roof.finish(),belly:under.finish(),wheels,paints,ink:[.024,.004],pipes:[[.475,.25,-2.12],[.625,.25,-2.12]],height:1.82,half:[1.06,2.24],ultimate:'autopilot',streaks:['#bb4be2','#f3d2ff']}
 }
 
 return {createRaider}
@@ -3703,7 +3706,7 @@ function gap(a,b){
 }
 function car(s,x){
  const heading=road(s).angle
- return {s,x,model:0,hitbox:null,travel:0,v:0,heading,course:heading,view:heading,yaw:0,lock:0,steer:0,slide:0,slip:0,shove:0,roll:0,sway:0,pitch:0,dive:0,rumble:0,bump:0,blocked:0,fuel:1,spent:false,boost:false,boostHeld:false,flame:0,surge:0,finishTime:null,ultimateAt:cooldown,ultimateEnd:0,canTeleport:false,ghost:false,warpedAt:-9,wreckedAt:-9,respawnAt:0}
+ return {s,x,model:0,hitbox:null,travel:0,v:0,heading,course:heading,view:heading,yaw:0,lock:0,steer:0,slide:0,slip:0,shove:0,roll:0,sway:0,pitch:0,dive:0,rumble:0,bump:0,blocked:0,fuel:1,spent:false,boost:false,boostHeld:false,flame:0,surge:0,finishTime:null,ultimateAt:cooldown,ultimateEnd:0,canTeleport:false,ghost:false,plan:null,warpedAt:-9,wreckedAt:-9,respawnAt:0}
 }
 // Four racers line up in staggered boxes. The player starts from the back.
 // Rivals pick different lines but use the same controls as the player.
@@ -3720,6 +3723,10 @@ function cooldownLeft(r,c=r.player){
 }
 function onFire(r,c=r.player){
  return c.ultimate==='fire'&&!r.done&&c.ultimateEnd>0&&c.ultimateEnd-r.time>1e-9
+}
+// The violet car drives itself for as long as its ultimate lasts.
+function onAutopilot(c){
+ return c.ultimate==='autopilot'&&c.ultimateEnd>0
 }
 // The pieces of a car's hitbox where it stands on the circuit, turned with it.
 function footprint(c){
@@ -3780,7 +3787,8 @@ function contact(a,b,margin=0,before){
 const touching=.01
 // The player taps for this and CPU drivers decide for themselves, by the same
 // rules. It ignites the coupe immediately, even if the bumpers already touch,
-// and turns the cloud car into a ghost that no car can touch.
+// turns the cloud car into a ghost that no car can touch, and hands the violet
+// car to its autopilot.
 // Only the hoop-wing car gets a second action during the speed bonus.
 function activateUltimate(r,c=r.player){
  if(r.done||!c.ultimate||c.respawnAt||c.finishTime!==null||cooldownLeft(r,c)>0)return
@@ -3828,7 +3836,7 @@ function tempted(r,c){
   return c.canTeleport&&left<ultimateDuration-1&&(danger||near(5,27)||left<3)
  }
  // The coupe wants prey ahead, the ghost traffic to drive through.
- const [from,to]={fire:[4,35],ghost:[-6,14],teleport:[5,40]}[c.ultimate]
+ const [from,to]={fire:[4,35],ghost:[-6,14],teleport:[5,40],autopilot:[5,40]}[c.ultimate]
  return danger||near(from,to)||r.time-c.ultimateAt>c.phase*1.5
 }
 
@@ -3904,9 +3912,128 @@ function pilot(r,c,dt){
  return c.command
 }
 
+// The autopilot tries out the next two seconds before it drives them. Copies of
+// its own car and of the traffic around it run through the same physics, once
+// for each lane it could take, and it picks the run that gets furthest without
+// touching anything. That also finds the shortest line through each bend. It
+// thinks again ten times a second.
+const foresight=2,boxLength=2.3,lanes=[0,-1.4,1.4,-2.8,2.8,-4.2,4.2,-5.5,5.5]
+function autopilot(r,c,dt){
+ c.think=(c.think||0)-dt
+ if(!c.plan||c.think<=0){
+  c.plan=choose(r,c)
+  // Think twice as fast in a tight spot.
+  c.think=c.plan.risk>1?.05:.1
+ }
+ return follow(c,c.plan,dt)
+}
+// A plan is a lane to take. In an emergency the car may first brake for a while,
+// or swerve at full lock. It holds boost until the tank is empty, and presses it
+// again once it has refilled.
+function follow(c,plan,dt){
+ const brake=plan.brake>0
+ c.command=plan.swerve>0?plan.side:helm(c,plan.lane)
+ plan.brake-=dt;plan.swerve-=dt
+ // The player may still have been holding the button. Let go before pressing it.
+ return {turn:c.command,brake,boost:!brake&&!c.spent&&(c.boost||!c.boostHeld)}
+}
+// Hold a lane to within half a metre at full speed. Lock for the bend just
+// ahead comes first, then a correction toward the lane.
+function helm(c,lane){
+ if(c.blocked)return -c.blocked
+ const v=Math.max(c.v,5),t=road(c.s),k=road(c.s+.25*v).k
+ const bend=k*v/(1-k*c.x)/agility(v)
+ const course=t.angle+clamp((lane-c.x)/(.9*v),-.22,.22)
+ return clamp(bend+5.5*turned(course-c.course)-.2*(c.yaw-t.k*v),-1,1)
+}
+function choose(r,c){
+ const others=nearby(r,c),old=c.plan?.lane??clamp(c.x,-5.5,5.5)
+ let best={score:-Infinity}
+ const consider=(lane,brake=0,side=0,swerve=0)=>{
+  const plan={lane,brake,side,swerve},change=.05*Math.abs(lane-old)
+  const run=rehearse(r,c,others,plan,best.score+change)
+  if(run)best={...plan,...run,score:run.score-change}
+ }
+ for(const lane of [old,old-.5,old+.5,...lanes])consider(clamp(lane,-5.5,5.5))
+ // Only if every lane at full speed ends in contact.
+ if(best.risk>1)for(const brake of [0,.25,.7]){
+  if(brake)for(const lane of [0,-2.8,2.8,-5.5,5.5])consider(lane,brake)
+  for(const side of [-1,1])for(const swerve of [.15,.35])consider(clamp(c.x+3*side,-5.5,5.5),brake,side,swerve)
+ }
+ return best
+}
+// The cars that could meet C within its foresight.
+function nearby(r,c){
+ const reach=(front,back)=>12+foresight*Math.max(0,front-back)
+ return r.cars.filter(q=>{
+  if(q===c||q.finishTime!==null)return false
+  const ahead=gap(q,c)
+  return ahead>0?ahead<reach(topSpeed*1.15,q.v):-ahead<reach(q.v&&topSpeed*ultimateSpeed,c.v)+(q.ultimate==='teleport'?teleportDistance:0)
+ })
+}
+// Drive copies of C and the cars around it along one plan. Returns how it went,
+// or nothing as soon as it can no longer beat the best score so far.
+function rehearse(r,c,near,plan,best){
+ const me={...c},drill={...plan},others=near.map(q=>({...q})),world={time:r.time,cars:[me,...others],done:false}
+ let risk=0,cost=0,input={turn:c.lock,brake:false,boost:c.boost}
+ // The next half second needs small steps, and the rest can do with fewer.
+ for(let t=0,tick=1/60;t<foresight-1e-9;){
+  if(t>=.5-1e-9)tick=.05
+  t+=tick
+  world.time=r.time+t
+  // A large step acts on the steering too soon. Commands that take effect one
+  // step late make up for it.
+  const {turn,brake,boost}=input
+  input=follow(me,drill,tick)
+  for(const q of others){
+   if(q.respawnAt){
+    if(q.respawnAt>world.time)continue
+    q.respawnAt=0;q.heading=q.course=road(q.s).angle
+   }
+   // Rivals may use their own ultimates on the way, just as in step().
+   if(q.phase!==undefined&&q.ultimate&&!cooldownLeft(world,q)&&tempted(world,q))activateUltimate(world,q)
+   // Nobody can tell what the player is about to do.
+   const turn=q.phase===undefined?helm(q,q.x):pilot(world,q,tick)
+   drive(q,turn,tick,false,q.boost,q.ultimateEnd>world.time?ultimateSpeed:1)
+  }
+  drive(me,turn,tick,brake,boost,ultimateSpeed)
+  const weight=25*tick*Math.exp(-t)
+  for(const q of others){
+   if(q.respawnAt||Math.abs(gap(q,me))>12)continue
+   const room=space(me,q)
+   // A ghost is harmless until just before it turns solid.
+   if(q.ghost&&world.time<q.ultimateEnd-.3){if(room<0)cost+=.2*weight;continue}
+   // Give a car that burns, or could, a much wider berth, and the player too.
+   const fiery=q.ultimate==='fire'&&(q.ultimateEnd>0||!cooldownLeft(world,q)),margin=fiery?2.4:q.phase===undefined?2:1
+   const hit=room<.3&&contact(me,q,.12)
+   if(hit)risk+=weight*(fiery?3:1)*(hit.depth>0?40+40*hit.depth:10)
+   else if(room<margin)cost+=weight*6*(1-Math.max(0,room)/margin)**2
+  }
+  if(me.blocked)risk+=8*weight
+  else risk+=8*weight*Math.max(0,Math.abs(me.x)-6.5)
+  cost+=.5*me.rumble*weight
+  // Be near the middle of the road when the driver takes over.
+  if(world.time>c.ultimateEnd)cost+=.3*weight*Math.max(0,Math.abs(me.x)-2.5)
+  if(me.s-c.s+(foresight-t)*75-cost-risk<best)return
+ }
+ const score=me.s-c.s-cost-risk
+ return score>best?{risk,score}:null
+}
+// The clear space between two cars, or minus the overlap, treating each as a box.
+function space(a,b){
+ const box=c=>{
+  const angle=c.heading-road(c.s).angle,u=Math.abs(cos(angle)),v=Math.abs(sin(angle))
+  return [c.hitbox.wide*u+boxLength*v,boxLength*u+c.hitbox.wide*v]
+ }
+ const [w,l]=box(a),[wide,long]=box(b)
+ const across=Math.abs(a.x-b.x)-w-wide,along=Math.abs(gap(a,b))-l-long
+ return across>0&&along>0?Math.hypot(across,along):Math.max(across,along)
+}
+
 // Kart handling. The nose swings as soon as the wheel turns, and the car's
 // path follows it a moment later, so every corner carries a little slide.
-// Forward acceleration is the only automatic control for the player.
+// Forward acceleration is the only automatic control for the player, except on
+// autopilot.
 // Releasing centers the wheel without pointing the car down the track.
 const turned=a=>Math.atan2(sin(a),cos(a))
 function steering(c,turn,dt){
@@ -3924,12 +4051,13 @@ function powerslide(c,turn,brake,dt){
  if(brake&&turning&&Math.abs(c.lock)>.35&&c.v>13)c.slide=Math.min(1,c.slide+dt/.35)
  else c.slide=Math.max(0,c.slide-dt/(turning&&c.v>9?1.3:.3))
 }
+// Turning circles are tight at low speed and open out as the car speeds up.
+const agility=v=>Math.min(v/11,mix(1.3,.64,v/topSpeed))
 // Turn the body, then bring the direction of travel round after it. Returns
 // the cornering acceleration.
 function cornering(c,dt){
  const v=c.v
- // Turning circles are tight at low speed and open out as the car speeds up.
- let rate=Math.min(v/11,mix(1.3,.64,v/topSpeed))
+ let rate=agility(v)
  // Nose against the barrier, the car can pivot away from it even at rest.
  if(c.blocked*c.lock<0)rate=Math.max(rate,1.5)
  let target=c.lock*rate*(1+.35*c.slide)
@@ -3980,7 +4108,9 @@ function drive(c,turn,dt,brake=false,boost=false,speedFactor=1){
  const acceleration=engine*speedFactor-5.9*t.grade-rough*5-9*Math.abs(sin(c.slip))
  // The extra speed bleeds away over half a second once ordinary boost ends.
  const limit=c.boost?boosted:Math.max(topSpeed,base-6*dt)
- c.v=clamp(v+acceleration*dt,0,limit*speedFactor)
+ // The autopilot adds the two bonuses up to 15%.
+ const most=c.boost&&onAutopilot(c)?boosted+topSpeed*(speedFactor-1):limit*speedFactor
+ c.v=clamp(v+acceleration*dt,0,most)
  // Soft springs let the body lean out of a corner and settle with a wobble.
  c.sway+=(150*(clamp(-.0019*corner,-.1,.1)-c.roll)-13*c.sway)*dt
  c.roll+=c.sway*dt
@@ -4094,9 +4224,11 @@ function step(r,turn,dt,brake=false,boost=false){
  for(const c of r.rivals)if(c.ultimate&&!cooldownLeft(r,c)&&tempted(r,c))activateUltimate(r,c)
  const previous=p.s,pairs=[],before=cars.map(c=>({...c}))
  cars.forEach((a,i)=>cars.slice(i+1).forEach((b,j)=>pairs.push([i*cars.length+i+1+j,a,b,[before[i],before[i+1+j]]])))
- const inputs=cars.map(c=>c===p?turn:c.respawnAt?0:pilot(r,c,dt))
+ // The autopilot takes every control away from the player.
+ const inputs=cars.map(c=>c.respawnAt?null:onAutopilot(c)?autopilot(r,c,dt):c===p?{turn,brake,boost}:{turn:pilot(r,c,dt)})
  cars.forEach((c,i)=>{
-  if(!c.respawnAt)return drive(c,inputs[i],dt,c===p&&brake,c===p&&boost,c.ultimateEnd?ultimateSpeed:1)
+  const input=inputs[i]
+  if(input)return drive(c,input.turn,dt,input.brake,input.boost,c.ultimateEnd?ultimateSpeed:1)
   // A wreck's tank refills, but only a new press can start boost again. The
   // camera swings round to face the way the car will.
   nitro(c,false,dt)
@@ -4112,6 +4244,8 @@ function step(r,turn,dt,brake=false,boost=false){
   c.ultimateAt=c.ultimateEnd+cooldown
   c.ultimateEnd=0
   c.canTeleport=false
+  // The driver is back in control. A boost carries on if its button is held.
+  if(c.plan){c.plan=null;c.boostHeld=c===p&&boost}
   // A ghost that turns solid inside other cars blows them apart.
   if(c.ghost){
    for(const q of cars)if(q!==c&&solid(q)&&contact(c,q))wreck(r,q,c)
@@ -4136,7 +4270,7 @@ function progress(r,previous,dt){
  if(p.recorded){r.won=r.place===1;r.done=true;r.time=p.finishTime;for(const c of cars)c.ghost=false}
 }
 
-return {road,clamp,lapLength,gap,finish,newRace,step,activateUltimate,onFire,ultimateDuration,cooldown,cooldownLeft,topSpeed,boosted,burn,refill,swell,settle,laps}
+return {road,clamp,lapLength,gap,finish,newRace,step,activateUltimate,onFire,onAutopilot,ultimateDuration,cooldown,cooldownLeft,topSpeed,boosted,burn,refill,swell,settle,laps}
 })();
 modules.motor=(()=>{
 const {road,clamp}=modules.race
@@ -6071,7 +6205,7 @@ async function create(ctx){
 return {create}
 })();
 modules.game=(()=>{
-const {clamp,newRace,step,activateUltimate,ultimateDuration,cooldown,cooldownLeft,topSpeed,lapLength,laps,road}=modules.race
+const {clamp,newRace,step,activateUltimate,onAutopilot,ultimateDuration,cooldown,cooldownLeft,topSpeed,lapLength,laps,road}=modules.race
 const {makeRenderer,garage}=modules.renderer
 const el=id=>document.getElementById(id)
 const view=makeRenderer(el('world'))
@@ -6189,18 +6323,21 @@ function drawMap(p,rivals){
  }
 }
 function showHUD(){
- const p=race.player
+ const p=race.player,auto=onAutopilot(p)&&!race.done
  // Point the way off the barrier when the car is stuck on it.
- const pinned=p.v<22&&!paused&&!race.done?p.blocked:0
+ const pinned=p.v<22&&!paused&&!race.done&&!auto?p.blocked:0
  el('hintLeft').classList.toggle('recover',pinned>0)
  el('hintRight').classList.toggle('recover',pinned<0)
  el('fuel').style.transform='scaleX('+p.fuel.toFixed(3)+')'
  el('gauge').setAttribute('aria-valuenow',String(Math.round(p.fuel*10)*10))
  for(const name of ['tank','boost'])el(name).classList.toggle('spent',p.spent)
  el('boost').classList.toggle('held',p.boost&&!paused&&!race.done)
+ game.classList.toggle('autopilot',auto)
+ for(const name of ['brakeLeft','brakeRight'])el(name).classList.toggle('held',brake&&!auto)
  ultimate.hidden=!!draw||paused||race.done||!p.ultimate
  const active=!!p.ultimateEnd
  el('meter').classList.toggle('active',active&&!ultimate.hidden)
+ el('meter').classList.toggle('stacked',auto&&p.boost)
  if(!ultimate.hidden){
   const left=active?p.ultimateEnd-race.time:cooldownLeft(race)
   ultimate.disabled=!!p.respawnAt||(active?!p.canTeleport:left>0)
@@ -6209,10 +6346,11 @@ function showHUD(){
   ultimate.classList.toggle('ghost',active&&ghost)
   const label=fire?(active?'Fire active':'Ignite the car and gain 10% speed for 15 seconds. Rivals explode on contact.')
    :ghost?(active?'Ghost active':'Turn into a ghost and gain 10% speed for 15 seconds. Other cars pass straight through, but any you are inside at the end explode.')
+   :p.ultimate==='autopilot'?(active?'Autopilot active':'Hand the car to a perfect autopilot for 15 seconds. It gains 10% speed, or 15% while it boosts, and avoids every car and barrier.')
    :p.canTeleport?'Teleport forward':active?'Ultimate active':'Ultimate ability. Gain 10% speed for 15 seconds'
   ultimate.setAttribute('aria-label',label)
   ultimate.title=label+(ultimate.disabled?'':' (E)')
-  setText(el('ultLabel'),p.canTeleport?'WARP':active&&fire?'FIRE':active&&ghost?'GHOST':'ULT')
+  setText(el('ultLabel'),p.canTeleport?'WARP':active&&fire?'FIRE':active&&ghost?'GHOST':auto?'AUTO':'ULT')
   setText(el('cooldown'),left?String(Math.ceil(left-1e-9)):'')
   el('charge').style.strokeDashoffset=(active?1-left/ultimateDuration:left/cooldown).toFixed(4)
  }
@@ -6267,8 +6405,8 @@ function input(){
  brake=fingers.includes('brake')||keys.has('ArrowDown')||keys.has('KeyS')
  boost=fingers.includes('boost')||keys.has('ArrowUp')||keys.has('KeyW')
  // Remember releases even if the next press arrives before a physics tick.
- if(!boost)race.player.boost=race.player.boostHeld=false
- for(const name of ['brakeLeft','brakeRight'])el(name).classList.toggle('held',brake)
+ // The autopilot has its own finger on the button.
+ if(!boost&&!onAutopilot(race.player))race.player.boost=race.player.boostHeld=false
 }
 function clear(){drag=null;keys.clear();pointer.clear();input()}
 function togglePause(){
