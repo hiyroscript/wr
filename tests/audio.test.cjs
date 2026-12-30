@@ -19,8 +19,8 @@ async function setup(){
   decodeAudioData:bytes=>bytes,
   createGain:()=>({gain:param(),connect(){}}),
   createBiquadFilter:()=>({frequency:param(),Q:param(),connect(){}}),
-  createBufferSource:()=>({playbackRate:param(),connect(volume){this.level=volume.gain},
-   start(t,offset){this.offset=offset;started.push(this)},stop(){this.stopped=true}})
+  createBufferSource:()=>({playbackRate:param(),detune:param(),connect(volume){this.level=volume.gain},
+   start(){started.push(this)},stop(){this.stopped=true}})
  }
  const modules={race:{topSpeed:60}}
  Function('modules',electric)(modules)
@@ -65,27 +65,47 @@ test('only the black hoop-wing car makes sound, from GO until the finish',async(
  assert.equal(started.length,2)
 })
 
-test('boost and ultimate share a jet, and teleport plays a single separate hit',async()=>{
+test('boost and ultimate speed up the running motor once, leaving road noise tied to speed',async()=>{
  const {race,started,update}=await setup()
- update()
+ race.player.v=60;update()
+ const [motor,road]=started
+ const pitch=()=>motor.playbackRate.value*2**(motor.detune.value/1200)
+ const cruise=pitch(),level=motor.level.value
+ const roadRate=road.playbackRate.value,roadLevel=road.level.value
  race.player.boost=true;update()
+ const boosted=pitch()
+ assert.ok(boosted>cruise&&motor.level.value>level)
+ assert.equal(road.playbackRate.value,roadRate)
+ assert.equal(road.level.value,roadLevel)
  race.ultimateEnd=16;update()
+ assert.equal(pitch(),boosted)
  race.player.boost=false;update()
- assert.equal(started.length,3)
- const [motor,road,jet]=started
- assert.ok(jet.loop&&!jet.stopped)
+ assert.equal(pitch(),boosted)
+ update({brake:true})
+ assert.equal(pitch(),cruise)
+ update()
+ assert.equal(pitch(),boosted)
+ race.ultimateEnd=0;update()
+ assert.equal(pitch(),cruise)
+ assert.equal(motor.level.value,level)
+ assert.equal(started.length,2)
+ assert.ok(!motor.stopped&&!road.stopped)
+})
+
+test('teleport adds just one hit and resuming the ultimate restarts only the driving loops',async()=>{
+ const {race,started,update}=await setup()
+ race.ultimateEnd=16;update()
+ const [motor,road]=started
  update({warp:true});update()
- assert.equal(started.length,4)
- assert.ok(!started[3].loop)
+ assert.equal(started.length,3)
+ assert.ok(!started[2].loop)
  update({paused:true})
  assert.ok(started.every(s=>s.stopped))
  update()
- const [newMotor,newRoad,resumed]=started.slice(4)
- assert.equal(resumed.buffer,jet.buffer)
- assert.equal(resumed.offset,jet.loopStart,'skip the initial rush on resume')
- race.ultimateEnd=0;update()
- assert.ok(resumed.stopped&&!newMotor.stopped&&!newRoad.stopped)
+ assert.equal(started.length,5)
+ const [newMotor,newRoad]=started.slice(3)
  assert.equal(newMotor.buffer,motor.buffer)
+ assert.equal(newMotor.detune.value,motor.detune.value)
  assert.equal(newRoad.buffer,road.buffer)
  update({enabled:false})
  assert.ok(started.every(s=>s.stopped))
