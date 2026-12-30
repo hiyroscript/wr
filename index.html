@@ -112,6 +112,21 @@ button:active{transform:scale(.95)}
  #callout{top:44%;font-size:14vmin}
 }
 
+#draw{top:33%;left:50%;width:clamp(230px,56vmin,620px);transform:translate(-50%,-50%);z-index:2;filter:drop-shadow(0 6px 10px #130b2799)}
+#draw>div{position:relative;aspect-ratio:1.6;overflow:hidden;border:clamp(4px,.75vmin,8px) solid var(--accent);border-radius:clamp(12px,2.4vmin,26px);background:radial-gradient(ellipse at 50% 62%,#8a63e6,#4a2aa0 48%,#23124f);box-shadow:0 clamp(4px,.8vmin,9px) 0 #ed5039,inset 0 0 0 clamp(2px,.35vmin,4px) #1c1032}
+#draw>div:after{content:"";position:absolute;inset:0;background:linear-gradient(#130a2ed9,transparent 22%,transparent 80%,#130a2eb3);transition:opacity .2s}
+#draw b{position:absolute;z-index:1;top:0;left:50%;transform:translate(-50%,-58%) skew(-11deg);padding:.2em .8em .24em;white-space:nowrap;background:var(--accent);color:var(--ink);font-size:clamp(15px,3vmin,34px);line-height:1.1;letter-spacing:.02em;border-radius:3px}
+#reel{will-change:transform}
+#reel canvas{display:block;width:100%}
+#draw.won{animation:won .42s cubic-bezier(.2,1.6,.4,1)}
+#draw.won>div{border-color:#fff;background:radial-gradient(ellipse at 50% 62%,#fff3a0,#ffb03b 40%,#d8353f 96%)}
+#draw.won>div:after{opacity:0}
+@keyframes won{0%{transform:translate(-50%,-50%) scale(1)}35%{transform:translate(-50%,-50%) scale(1.13)}}
+#drawn{width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(max-aspect-ratio:1/1){#draw{top:36%;width:68vw}}
+@media(max-height:520px) and (orientation:landscape){#draw{top:36%;width:62vmin}}
+@media(prefers-reduced-motion:reduce){#draw.won{animation:none}}
+
 /*! barlow-condensed-license.txt
 Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)
 
@@ -307,7 +322,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 </style>
 </head>
 <body>
-<main id="game" aria-label="City Grand Prix. Three laps. You drive the car nearest the camera. Your opponent is marked CPU. Hold the left or right half of the screen, the arrow keys, or A and D to steer. Acceleration is automatic.">
+<main id="game" aria-label="City Grand Prix. Three laps. A box draws your car at random before the countdown. You drive the car nearest the camera. Your opponent is marked CPU. Hold the left or right half of the screen, the arrow keys, or A and D to steer. Acceleration is automatic.">
   <canvas id="world" aria-hidden="true"></canvas>
   <div class="vignette"></div>
   <div id="position" class="display">
@@ -331,6 +346,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       <svg viewBox="0 0 24 24" aria-hidden="true"><path id="pauseIcon" d="M6 5h4v14H6zM14 5h4v14h-4z"/><path id="playIcon" d="M6 4.5v15L20 12z"/></svg>
     </button>
   </div>
+  <div id="draw" hidden><b>YOUR CAR</b><div><div id="reel" aria-hidden="true"></div></div></div>
+  <div id="drawn" role="status"></div>
   <div id="callout" role="status"></div>
   <div id="rival" hidden><span>CPU</span></div>
   <div id="meter" class="display">
@@ -369,6 +386,18 @@ function metric([x,y,s]){
  const rear=max(0,min(1,(s-678)/18))
  const length=s+3*min(1,max(0,(s-437)/90))*min(1,max(0,(710-s)/33))
  return [x*.00652,(y+rear*max(0,min(1,(75-y)/23))*5)*.00617,(385-length)*.00638]
+}
+// Hermite curve through unevenly spaced points of any dimension.
+function spline(p,n){
+ const d=p.slice(1).map((q,i)=>Math.hypot(...diff(q,p[i]))||1e-6)
+ const v=d.map((k,i)=>diff(p[i+1],p[i]).map(x=>x/k))
+ const m=p.map((_,i)=>i===0?v[0]:i===p.length-1?v[i-1]:v[i-1].map((x,j)=>(x*d[i]+v[i][j]*d[i-1])/(d[i]+d[i-1])))
+ const out=[]
+ for(let i=0;i<d.length;i++)for(let j=0;j<n;j++){
+  const t=j/n,u=t*t,w=u*t
+  out.push(p[i].map((x,k)=>x*(2*w-3*u+1)+p[i+1][k]*(3*u-2*w)+d[i]*(m[i][k]*(w-2*u+t)+m[i+1][k]*(w-u))))
+ }
+ out.push(p.at(-1));return out
 }
 // Store each seam once inside its smoothing group. A new patch makes a
 // hard edge. Coincident vertices at a material transition share normals.
@@ -441,7 +470,7 @@ class Mesh{
  }
 }
 
-return {Mesh,seq,curve,lerp,blend,abs,min,max,sin,cos,sqrt,tau,PI,metric}
+return {Mesh,seq,curve,spline,plus,diff,scale,cross,unit,lerp,blend,abs,min,max,sin,cos,sqrt,tau,PI,metric}
 })();
 modules.coupe=(()=>{
 const {Mesh,seq,curve,lerp,blend,abs,min,max,sin,cos,sqrt,tau,PI,metric}=modules.mesh
@@ -883,15 +912,15 @@ function createCoupe(){
  for(const [a,b,x] of [[86,685,94],[273,540,150],[93,136,144],[678,695,138]]){
   belly.solid([[-x,19,a],[x,19,a],[x,19,b],[-x,19,b]],[[-x,29,a],[x,29,a],[x,29,b],[-x,29,b]],under)
  }
- return {shell:body.finish(),nose:nose.finish(),tail:tail.finish(),hood:hood.finish(),belly:belly.finish(),wheels,paints,height:1.43}
+ return {name:'red coupe',shell:body.finish(),nose:nose.finish(),tail:tail.finish(),hood:hood.finish(),belly:belly.finish(),wheels,paints,height:1.43,half:[1.09,2.19]}
 }
 
 return {createCoupe}
 })();
 modules.halo=(()=>{
-const {Mesh,seq,curve,lerp,blend,abs,min,max,sin,cos,sqrt,tau,PI}=modules.mesh
+const {Mesh,seq,curve,spline,lerp,blend,abs,min,max,sin,cos,sqrt,tau,PI}=modules.mesh
 
-// The player's car. It is traced from front, rear, side and plan elevations
+// The black hoop-wing car. It is traced from front, rear, side and plan elevations
 // that share one scale: X from the centreline, Y above the road, S from nose
 // to tail. Half of the car is modelled and then mirrored.
 // Finish 6 is painted graphite, 4 is a light source. See motor.js / paint.js.
@@ -906,19 +935,6 @@ const unit=.0063
 const place=([x,y,s])=>[x*unit,y*unit,(364-s)*unit]
 const minus=(a,b)=>a.map((x,i)=>x-b[i])
 const cross=([a,b,c],[x,y,z])=>[b*z-c*y,c*x-a*z,a*y-b*x]
-
-// Hermite curve through unevenly spaced points of any dimension.
-function spline(p,n){
- const d=p.slice(1).map((q,i)=>Math.hypot(...minus(q,p[i]))||1e-6)
- const v=d.map((k,i)=>minus(p[i+1],p[i]).map(x=>x/k))
- const m=p.map((_,i)=>i===0?v[0]:i===p.length-1?v[i-1]:v[i-1].map((x,j)=>(x*d[i]+v[i][j]*d[i-1])/(d[i]+d[i-1])))
- const out=[]
- for(let i=0;i<d.length;i++)for(let j=0;j<n;j++){
-  const t=j/n,u=t*t,w=u*t
-  out.push(p[i].map((x,k)=>x*(2*w-3*u+1)+p[i+1][k]*(3*u-2*w)+d[i]*(m[i][k]*(w-2*u+t)+m[i+1][k]*(w-u))))
- }
- out.push(p.at(-1));return out
-}
 
 // Plan outline of the body from the nose, around one side, to the tail.
 const plan=(()=>{
@@ -1504,10 +1520,543 @@ function createHalo(){
   const [x,y,z]=place([side*140,axleY,s])
   wheels.push({x,y,z,front:!i,mesh:wheel(side,s,true),low:wheel(side,s,false)})
  }
- return {shell:shell.finish(),nose:nose.finish(),tail:tail.finish(),hood:bonnet.finish(),belly:belly.finish(),wheels,paints,ink:.0105,height:1.66}
+ return {name:'black hoop-wing car',shell:shell.finish(),nose:nose.finish(),tail:tail.finish(),hood:bonnet.finish(),belly:belly.finish(),wheels,paints,ink:[.0105,.04725],height:1.66,half:[1.09,2.19]}
 }
 
 return {createHalo}
+})();
+modules.bloom=(()=>{
+const {Mesh,seq,spline,diff,scale,cross,unit,lerp,blend,abs,min,max,sin,cos,sqrt,tau,PI}=modules.mesh
+
+// The flower monster truck. It is traced from side, front, rear and plan
+// drawings that share one scale: X from the centreline, Y above the road,
+// S from nose to tail. Every panel is a petal: two skins closed by an inked
+// rim, with the creases drawn on top. Finish 7 is cartoon paint, 4 is flat.
+const ink=0,pink=1,rose=2,blush=3,deep=4,wine=5,plum=6,maw=7,ember=8,gold=9,amber=10,cream=11,
+ leaf=12,lime=13,moss=14,pitch=15,glass=16,sheen=17,lug=18,wall=19,tread=20,groove=21,ivory=22,tan=23,shine=24
+const paints=[
+ [9,5,8,4],[250,58,133,7],[252,88,155,7],[253,122,178,7],[222,24,98,7],[165,10,66,7],[104,7,42,7],[46,5,20,7],[250,78,34,7],
+ [253,203,10,7],[236,150,6,7],[255,250,140,4],[98,148,20,7],[140,188,48,7],[54,86,10,7],[19,15,18,7],[15,15,17,7],[31,31,34,7],
+ [98,78,85,7],[70,56,61,7],[44,35,38,7],[17,13,15,7],[252,228,180,7],[208,158,108,7],[255,250,215,4]
+]
+const size=.0078,axles=[268,564],hub=73
+const place=([x,y,s])=>[x*size,y*size,(393-s)*size]
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
+const along=(p,v,k)=>[p[0]+v[0]*k,p[1]+v[1]*k,p[2]+v[2]*k]
+const clamp=(v,a,b)=>max(a,min(b,v))
+const both=[1,-1],left=[-1],right=[1],once=[1]
+
+// Smooth curve through evenly spaced controls, and a surface woven from them.
+function run(p,t){
+ const n=p.length-1,x=clamp(t*n,0,n-1e-6),i=Math.floor(x),f=x-i,g=f*f,h=g*f,a=p[i],b=p[i+1]
+ return a.map((q,k)=>{
+  const l=i?(b[k]-p[i-1][k])/2:b[k]-q,r=i<n-1?(p[i+2][k]-q)/2:b[k]-q
+  return q*(2*h-3*g+1)+b[k]*(3*g-2*h)+l*(h-2*g+f)+r*(h-g)
+ })
+}
+const weave=rows=>(u,v)=>run(rows.map(r=>run(r,v)),u)
+// A single petal grown along a spine. Its half width and cup vary with length.
+function petal(spine,width,{cup=0,up=[0,1,0],shape=[0,.62,.93,1,.86,.52,0],twist=0}={}){
+ const e=.01
+ return (u,v)=>{
+  const c=run(spine,u),t=unit(diff(run(spine,min(1,u+e)),run(spine,max(0,u-e))))
+  let a=unit(cross(t,up));const n=cross(a,t)
+  if(twist)a=unit(along(scale(a,cos(twist)),n,sin(twist)))
+  const b=cross(a,t),w=width*run(shape.map(x=>[x]),u)[0],k=v*2-1
+  return along(along(c,a,k*w),b,cup*k*k*w)
+ }
+}
+// Surface parameters of a point seen in an elevation: [x,y] from the front.
+function pin(f,x,y,axis=0){
+ let best=Infinity,at=[.5,.5],r=.5
+ for(let pass=0;pass<7;pass++){
+  const [cu,cv]=at,n=pass?2:6
+  for(let i=-n;i<=n;i++)for(let j=-n;j<=n;j++){
+   const u=clamp(cu+r*i/n,0,1),v=clamp(cv+r*j/n,0,1),p=f(u,v),d=(p[axis]-x)**2+(p[1]-y)**2
+   if(d<best){best=d;at=[u,v]}
+  }
+  r=pass?r*.5:r/n*1.2
+ }
+ return at
+}
+
+class Flora extends Mesh{
+ constructor(){super(place)}
+ add(p,n,m,s=1){
+  this.points.push(...place([p[0]*s,p[1],p[2]]),n[0]*s,n[1],-n[2],m)
+  return this.points.length/7-1
+ }
+ // Join rows of vertex numbers. Pairs that coincide are skipped.
+ stitch(rows,loop){
+  for(let j=1;j<rows.length;j++)for(let i=0;i<rows[0].length-(loop?0:1);i++){
+   const k=(i+1)%rows[0].length,[a,b,c,d]=[rows[j-1][i],rows[j-1][k],rows[j][k],rows[j][i]]
+   this.indices.push(a,b,c,a,c,d)
+  }
+ }
+ // Rims are v=0, v=1, u=0 and u=1. An open rim joins another panel.
+ sheet(f,{nu=8,nv=5,thick=1.5,rim=2.1,rims=[1,1,1,1],paint=()=>pink,under=()=>wine,up=[0,1,0],sides=both,single=false}={}){
+  const e=2e-3
+  const slope=(u,v)=>{
+   const a=clamp(u,.02,.98),b=clamp(v,.02,.98)
+   return [diff(f(a+e,b),f(a-e,b)),diff(f(a,b+e),f(a,b-e))]
+  }
+  const turn=dot(cross(...slope(.5,.5)),up)<0?-1:1
+  const facing=([a,b])=>unit(scale(cross(a,b),turn)),normal=(u,v)=>facing(slope(u,v))
+  const gap=(a,b)=>Math.hypot(...diff(a,b))
+  const long=seq(6,i=>gap(f(i/6,.5),f((i+1)/6,.5))).reduce((a,b)=>a+b)
+  const wide=u=>seq(4,i=>gap(f(u,i/4),f(u,(i+1)/4))).reduce((a,b)=>a+b)
+  const full=max(...seq(5,i=>wide((i+.5)/5)))
+  const swell=(u,v)=>{
+   const d=min(rims[0]?v*full:1e3,rims[1]?(1-v)*full:1e3,rims[2]?u*long:1e3,rims[3]?(1-u)*long:1e3)
+   const q=min(1,d/9);return thick*sqrt(q*(2-q))
+  }
+  // Extra rows hug each rim, so the line keeps one width along the petal.
+  const cuts=(a,b,d,n)=>[...(a?[[0,1],[d,1],[d,0]]:[[0,0]]),...seq(n-1,i=>[lerp(a?d:0,b?1-d:1,(i+1)/n),0]),...(b?[[1-d,0],[1-d,1],[1,1]]:[[1,0]])]
+  const rows=cuts(rims[2],rims[3],min(.3,rim/long),nu).map(([u,line])=>{
+   const w=wide(u),d=min(.5,rim/max(w,.01))
+   return cuts(rims[0],rims[1],d,nv).map(([v,edge])=>{
+    const p=f(u,v),q=slope(u,v),n=facing(q),[a,b]=q
+    let o=[0,0,0]
+    if(rims[0]&&v===0&&w>.3)o=along(o,unit(b),-1)
+    if(rims[1]&&v===1&&w>.3)o=along(o,unit(b),1)
+    if(rims[2]&&u===0)o=along(o,unit(a),-1)
+    if(rims[3]&&u===1||w<=.3&&u>.5)o=along(o,unit(a),1)
+    if(w<=.3&&u<.5)o=along(o,unit(a),-1)
+    return {p,n,o:Math.hypot(...o)>.1?unit(o):null,h:swell(u,v),u,v,line:line||edge}
+   })
+  })
+  for(const s of sides)for(const k of single?[1]:[1,-1])
+   this.stitch(rows.map(r=>r.map(q=>this.add(along(q.p,q.n,k*q.h),q.o||scale(q.n,k),q.line?ink:(k>0?paint:under)(q.u,q.v),s))))
+  return {f,sides,at:(u,v,lift=.5)=>{const n=normal(u,v);return [along(f(u,v),n,swell(u,v)+lift),n]}}
+ }
+ // Flat colour between two edges traced on a surface.
+ decal(on,A,B,mat,{n=8,k=2,lift=.5,sides=on.sides}={}){
+  const a=t=>run(A,t),b=t=>run(B,t)
+  const rows=seq(n+1,j=>seq(k+1,i=>on.at(...blend(a(j/n),b(j/n),i/k),lift)))
+  for(const s of sides)this.stitch(rows.map((r,j)=>r.map(([p,q],i)=>this.add(p,q,typeof mat==='function'?mat(j/n,i/k):mat,s))))
+ }
+ // Crease or highlight that swells from its root and tapers to a point.
+ vein(on,path,w,mat=deep,{n=6,lift=.55,sides=on.sides,taper=t=>min(1,.35+4*t)*(1-t)**.7}={}){
+  const pts=seq(n+1,j=>on.at(...run(path,j/n),lift))
+  const rows=pts.map(([p,q],j)=>{
+   const t=diff(pts[min(n,j+1)][0],pts[max(0,j-1)][0]),a=unit(cross(t,q)),k=w*taper(j/n)
+   return [[along(p,a,-k),q],[along(p,a,k),q]]
+  })
+  for(const s of sides)this.stitch(rows.map(r=>r.map(([p,q])=>this.add(p,q,mat,s))))
+ }
+ // Closed tube through [x,y,s,radius]. FLAT squashes it along its own normal.
+ tube(path,mat,{n=7,k=3,flat=1,sides=both,axis}={}){
+  const pts=k?spline(path,k):path,last=pts.length-1
+  let u=axis
+  const rings=pts.map((p,j)=>{
+   const t=unit(diff(pts[min(last,j+1)].slice(0,3),pts[max(0,j-1)].slice(0,3)))
+   u=u||(abs(t[1])>.85?[1,0,0]:[0,1,0])
+   const b=unit(cross(t,u));u=unit(cross(b,t))
+   return {c:p,t,u,b,r:max(.02,p[3])}
+  })
+  const at=(j,a,lift=0)=>{
+   const {c,u,b,r}=rings[j],x=cos(a),y=sin(a)
+   const q=unit(along(scale(u,x*flat),b,y))
+   return [along(along(along(c,u,x*r),b,y*r*flat),q,lift),q]
+  }
+  const paint=typeof mat==='function'?mat:()=>mat
+  for(const s of sides){
+   const rows=rings.map((g,j)=>seq(n,i=>{const [p,q]=at(j,tau*i/n);return this.add(p,q,paint(j/last,i/n),s)}))
+   for(const [j,d] of [[0,-1],[last,1]]){
+    const g=rings[j],tip=seq(n,()=>this.add(g.c,scale(g.t,d),paint(j/last,0),s))
+    d<0?rows.unshift(tip):rows.push(tip)
+   }
+   this.stitch(rows,true)
+  }
+  // Let creases follow the tube: u runs along it, v around it.
+  return {sides,at:(u,v,lift=.5)=>{
+   const x=clamp(u,0,1)*last,j=min(last-1,Math.floor(x)),a=at(j,v*tau,lift),b=at(j+1,v*tau,lift)
+   return [blend(a[0],b[0],x-j),unit(blend(a[1],b[1],x-j))]
+  }}
+ }
+ ball(c,r,mat,{sides=both,n=9,k=6,squash=1}={}){
+  for(const s of sides)this.stitch(seq(k+1,j=>seq(n,i=>{
+   const a=PI*j/k,b=tau*i/n,q=[sin(a)*cos(b),cos(a),sin(a)*sin(b)]
+   return this.add(along(c,[q[0],q[1]*squash,q[2]],r),q,mat,s)
+  })),true)
+ }
+ // Yellow stalk with a glossy bead at its tip.
+ stamen(path,r,sides=both){
+  this.tube(path.map((p,i)=>[...p,i?2.9:3.4]),(t)=>t<.35?amber:gold,{n:6,k:2,sides})
+  const [x,y,s]=path.at(-1)
+  this.ball([x,y,s],r,gold,{sides})
+  this.ball([x-r*.3*(sides===left?-1:1),y+r*.42,s-r*.36],r*.42,shine,{sides,n:6,k:4})
+ }
+}
+
+// Petal colour: rich at the root, clear pink in the middle, pale at the edge.
+const bloomed=(u,v)=>{const e=min(v,1-v);return u<.16?wine:u<.34?deep:e<.2||u>.86?blush:e<.33?rose:pink}
+const creases=(m,p,w)=>{
+ m.vein(p,[[.02,.5],[.3,.5],[.62,.49]],w*1.35,wine)
+ m.vein(p,[[.06,.4],[.3,.3],[.58,.24]],w,deep);m.vein(p,[[.06,.6],[.3,.7],[.58,.76]],w,deep)
+ m.vein(p,[[.40,.42],[.62,.36],[.88,.40]],w*1.1,blush);m.vein(p,[[.46,.62],[.66,.67],[.86,.61]],w*1.1,blush)
+}
+
+// The snarling head: brows, eyes, muzzle, jaws, fangs and tongue.
+const mask=weave([
+ [[0,177,202],[0,181,178],[0,174,148],[0,157,125],[0,137,116]],
+ [[27,189,224],[30,198,188],[33,191,164],[35,174,146],[31,153,131]],
+ [[53,198,242],[58,206,202],[64,197,181],[66,175,168],[63,146,155]],
+ [[81,203,254],[87,207,224],[95,196,208],[97,174,202],[89,150,192]],
+ [[102,204,252],[109,205,236],[113,197,226],[110,184,221],[102,166,214]],
+ [[131,194,236],[131,194,236],[131,193.5,236],[131,193,236],[131,193,236]]
+])
+function head(m){
+ const face=m.sheet(mask,{nu:15,nv:9,thick:2.4,rim:2.3,rims:[1,1,0,0],up:[0,1,-1],
+  paint:(u,v)=>v<.10?blush:v<.34?rose:v>.9?blush:v>.78?rose:pink,under:()=>wine})
+ const P=(x,y)=>pin(mask,x,y)
+ // Eyes: a dark socket under the brow, an amber rim and a burning core.
+ const eye=(upper,lower,mat,lift,o)=>m.decal(face,upper.map(p=>P(...p)),lower.map(p=>P(...p)),mat,{n:9,lift,...o})
+ eye([[41,158],[56,168.5],[76,180.5],[98,192]],[[41,157],[64,155],[86,163],[98,189]],wine,.7)
+ eye([[44,158],[58,166.5],[76,177],[93,186]],[[44,157],[64,157],[84,165],[93,184]],ink,1)
+ eye([[49,160],[61,166],[75,174],[88,181.6]],[[49,159.4],[65,159.7],[80,167],[88,180]],gold,1.35)
+ eye([[56,161.8],[65,166],[74,170.8],[82,176]],[[56,161.3],[67,162.2],[76,167],[82,174.6]],cream,1.7)
+ // Folds across the brow and down the cheek.
+ for(const [path,w,mat] of [
+  [[[24,171],[40,182],[64,193],[88,202]],1.7,deep],[[[36,190],[56,199],[80,204]],1.6,blush],
+  [[[60,190],[78,196],[98,203]],1.2,wine],[[[98,199],[107,197],[115,204]],1.4,deep],
+  [[[96,176],[86,160],[66,152]],1.7,blush],[[[40,152],[58,152],[74,156]],1.3,deep],[[[101,186],[97,170],[88,158]],1.2,deep]
+ ])m.vein(face,path.map(p=>P(...p)),w,mat,{n:8})
+ const horn=m.sheet(petal([[62,199,206],[73,206,234],[80,210,260],[84,215,286]],13,{up:[.7,.8,-.1],shape:[.2,.8,1,.66,0],cup:-.2}),{nu:8,nv:5,thick:2,rims:[1,1,0,1],up:[.7,.8,0],paint:(u,v)=>u<.2?pink:v<.3||v>.72?blush:rose})
+ m.vein(horn,[[.15,.5],[.5,.46],[.92,.5]],1.5,deep)
+ // Muzzle, folded like the throat of a lily.
+ const nose=weave([
+  [[-15,179,184],[0,181,180],[15,179,184]],
+  [[-29,176,153],[0,177,145],[29,176,153]],
+  [[-34,164,138],[0,165,127],[34,164,138]],
+  [[-24,150,126],[0,150,115],[24,150,126]],
+  [[-9,136,116],[0,136,111],[9,136,116]],
+  [[0,127,111],[0,127,111],[0,127,111]]
+ ])
+ const snout=m.sheet(nose,{nu:10,nv:8,thick:2.6,rim:1.7,up:[0,.4,-1],sides:once,rims:[1,1,0,1],
+  paint:(u,v)=>{const e=min(v,1-v);return u<.12?deep:e<.16?rose:u>.72?rose:pink}})
+ m.vein(snout,[[0,.5],[.3,.5],[.62,.5]],1.8,wine);m.vein(snout,[[.02,.34],[.22,.2],[.46,.17]],1.3,deep);m.vein(snout,[[.02,.66],[.22,.8],[.46,.83]],1.3,deep)
+ m.vein(snout,[[.1,.42],[.36,.36],[.7,.42]],1.5,blush);m.vein(snout,[[.1,.58],[.36,.64],[.7,.58]],1.5,blush)
+ // Lower jaw. The lip runs from the corner of the mouth to the chin.
+ const jaw=weave([
+  [[79,143,203],[86,134,205],[84,120,213]],[[73,122,195],[80,111,198],[78,97,206]],[[67,106,185],[74,93,187],[70,80,196]],
+  [[54,92,170],[59,81,168],[56,70,177]],[[38,83,157],[41,72,153],[38,60,157]],[[20,80,151],[21,72,147],[20,67,153]],[[0,79,149],[0,71,145],[0,65,151]]
+ ])
+ const chin=m.sheet(jaw,{nu:14,nv:4,thick:2,rim:1.8,rims:[1,1,1,0],up:[.5,.2,-1],paint:(u,v)=>v<.45?rose:v>.75?deep:pink})
+ m.vein(chin,[[.06,.3],[.35,.35],[.72,.4]],1.4,blush,{n:10})
+ // Thorny petals under the jaw.
+ for(const [spine,w,up] of [
+  [[[66,100,186],[74,86,186],[84,66,182]],13,[1,.3,-1]],[[[24,78,151],[29,64,146],[34,46,143]],13,[.2,.2,-1]],[[[88,160,207],[96,146,204],[95,124,201]],14,[.5,.3,-1]]
+ ]){const p=m.sheet(petal(spine,w,{up,shape:[1,.95,.7,.36,0],cup:.2}),{nu:5,nv:4,thick:1.2,rim:1.7,rims:[1,1,0,1],up,paint:(u,v)=>u<.3?deep:u>.7?rose:pink});m.vein(p,[[.05,.5],[.4,.5],[.8,.5]],1.1,deep)}
+ // Cheek between the corner of the mouth and the fender.
+ m.sheet(weave([[[84,151,199],[80,140,205],[82,112,211]],[[95,160,212],[90,142,222],[90,112,226]],[[101,184,236],[100,164,240],[95,142,240]],[[99,197,266],[102,184,268],[97,166,268]]]),
+  {nu:6,nv:4,thick:1,rims:[0,0,1,0],up:[1,0,-.5],paint:(u,v)=>v<.5?pink:deep})
+ // Throat: the mouth opening pulled back into the dark.
+ const open=[...seq(8,i=>mask(.70*(1-i/8),1)),...seq(9,i=>mask(.70*i/8,1)).map(([x,y,s])=>[-x,y,s]),
+  ...seq(9,i=>jaw(i/8,0)).map(([x,y,s])=>[-x,y,s]),...seq(8,i=>jaw(1-(i+1)/8,0))]
+ const back=[0,112,204],gullet=(p,mat)=>m.add(p,unit(diff(back,p)),mat)
+ const rings=[[0,plum],[.16,maw],[.5,maw],[.8,pitch],[1,pitch]].map(([k,mat])=>open.map(p=>{
+  const q=[p[0]*(1-.55*k*k),lerp(p[1],back[1],k*k*.7),lerp(p[2],back[2],1-(1-k)**1.6)]
+  return gullet(q,mat)
+ }))
+ m.stitch(rings,true);m.stitch([rings.at(-1),open.map(()=>m.add(back,[0,0,-1],pitch))],true)
+ // Fangs bow outward. They are tan at the gum and down the inner side.
+ const fang=(a,b,r)=>{
+  const bow=(k,q)=>{const [x,y,s]=blend(a,b,k);return [x+q*r*.42,y,s-q*r*.3]}
+  m.tube([[...a,r],[...bow(.34,.9),r*.88],[...bow(.68,.8),r*.55],[...b,.2]],(t,v)=>t<.14||v>.36&&v<.66?tan:ivory,{n:9,k:3,flat:.8,axis:[1,0,0]})
+ }
+ for(const [a,b,r] of [
+  [[13,158,137],[12,131,130],4.6],[[28,162,143],[23,119,132],8.4],[[46,160,153],[41,114,142],8.8],[[61,157,171],[57,121,158],8],[[76,156,192],[70,131,180],6.6]
+ ])fang(a,b,r)
+ for(const [a,b,r] of [[[33,73,163],[34,105,153],7],[[50,80,175],[51,113,165],7],[[63,93,190],[60,124,180],6.4],[[72,114,201],[68,137,193],4.6]])fang(a,b,r)
+ // The tongue rolls over the lip and flicks up at the tip.
+ const lick=m.tube([[0,100,196,24],[0,112,174,26],[0,113,154,26],[-1,103,139,23.5],[-4,86,131,19],[-7,68,127,16],[-5,52,121,14.4],[4,41,113,12.4],[15,38,105,9.8],[25,45,98,6.2],[29,58,96,1.4]],
+  (t,a)=>abs(a-.5)<.3?pink:deep,{n:16,k:3,flat:.40,sides:once,axis:[1,0,0]})
+ m.vein(lick,[[.08,.75],[.3,.75],[.62,.75]],2.4,wine,{n:12,lift:.7});m.vein(lick,[[.08,.25],[.3,.25],[.62,.25]],2.4,wine,{n:12,lift:.7})
+ for(const v of [.66,.84,.16,.34])m.vein(lick,[[.12,v],[.32,v],[.56,v]],3,blush,{n:12,lift:.6})
+ for(const [u,v] of [[.17,.84],[.25,.67],[.31,.86],[.21,.33]])m.vein(lick,[[u,v],[u+.05,v]],2.6,blush,{n:6,lift:.8,taper:t=>sqrt(sin(PI*t))})
+ // Filaments standing in the fold of the brow.
+ m.stamen([[0,176,196],[0,196,206],[0,221,222]],7.6,once)
+ m.stamen([[7,176,196],[15,193,197],[25,209,196]],7.2)
+}
+
+// Bonnet, wheel arches, flanks and the blades below the doors.
+const arch=(top,lip,edge,first=[])=>weave(top.map(([s,y],i)=>{
+ if(first[i])return first[i]
+ const [a,b]=lip[i],e=edge[i]
+ return [[90,y-1,s],[lerp(100,113,e),y+1,s],[lerp(104,131,e),lerp(y,b,.16),lerp(s,a,.16)],[lerp(106,142,e),lerp(y,b,.58),lerp(s,a,.58)],[lerp(106,144,e),b,a]]
+}))
+function body(m,lid){
+ const bonnet=lid.sheet(weave([
+  [[0,172,190],[30,187,212],[60,198,238],[104,196,262]],[[0,184,225],[33,190,236],[66,198,254],[106,197,276]],
+  [[0,195,262],[36,198,266],[70,200,280],[104,196,292]],[[0,206,298],[36,206,298],[72,204,301],[98,196,310]]
+ ]),{nu:6,nv:6,thick:1,rims:[0,0,0,1],up:[0,1,0],paint:(u,v)=>u<.35&&v<.6?deep:u<.7?pink:rose})
+ lid.vein(bonnet,[[.1,.05],[.5,.12],[.9,.1]],1.6,wine);lid.vein(bonnet,[[.2,.35],[.55,.42],[.95,.38]],1.8,wine);lid.vein(bonnet,[[.3,.2],[.6,.26],[.95,.24]],1.5,blush)
+ // Petal that runs from the brow to the foot of the windscreen.
+ const ear=lid.sheet(petal([[100,192,252],[110,199,272],[109,202,298],[97,199,328]],15,{up:[.5,1,0],shape:[.1,.8,1,.7,0],cup:-.25}),{nu:7,nv:4,up:[.4,1,0],paint:(u,v)=>u<.2?deep:v>.6?rose:pink})
+ lid.vein(ear,[[.1,.5],[.5,.45],[.92,.5]],1.4,deep)
+ const front=m.sheet(arch(
+  [[227,146],[238,176],[262,191],[290,193.5],[318,185],[338,163],[348,135],[347,116],[339,105]],
+  [[222,138],[237,157],[258,171],[283,173.5],[307,166],[326,146],[335,123],[338,111],[339,105]],
+  [1,1,1,1,1,.95,.8,.55,.35],
+  [[[92,190,252],[109,185,247],[124,177,244],[137,165,244],[147,147,248]],[[90,192,257],[112,192,255],[131,184,253],[142,174,253],[146,161,254]]]),{nu:16,nv:7,thick:2.4,rim:2.4,up:[1,1,0],rims:[0,1,1,1],paint:(u,v)=>v>.86?deep:v>.62?rose:v>.36?blush:pink,under:()=>plum})
+ const rear=m.sheet(arch(
+  [[484,126],[482,160],[491,187],[511,205],[539,213.5],[567,214.5],[596,205],[616,187],[626,170],[622,153]],
+  [[484,126],[487,134],[495,150],[511,166],[534,178],[563,182.5],[590,176],[608,165],[618,157],[622,153]],
+  [.35,.7,.95,1,1,1,1,1,1,.95]),{nu:17,nv:7,thick:2.4,rim:2.4,up:[1,1,0],rims:[0,1,1,1],paint:(u,v)=>v>.86?deep:v>.62?rose:v>.36?blush:pink,under:()=>plum})
+ for(const p of [front,rear]){
+  m.vein(p,[[.12,.80],[.45,.84],[.9,.80]],1.5,wine,{n:14});m.vein(p,[[.2,.34],[.5,.28],[.85,.4]],1.7,deep,{n:12});m.vein(p,[[.3,.55],[.5,.52],[.72,.55]],1.6,blush,{n:8})
+ }
+ // Doors.
+ const side=m.sheet(weave([
+  [[90,199,300],[103,185,308],[107,161,322],[103,138,332],[94,110,338]],[[92,199,345],[104,185,347],[108,161,350],[105,133,352],[94,106,353]],
+  [[92,199,400],[104,185,400],[108,161,400],[105,131,400],[93,107,400]],[[92,200,440],[104,187,438],[108,165,436],[106,140,434],[97,116,432]],
+  [[92,205,485],[105,192,478],[110,170,470],[108,148,464],[101,124,460]],[[92,211,528],[107,198,512],[111,177,498],[108,155,490],[101,134,488]]
+ ]),{nu:12,nv:8,thick:1.2,rims:[0,1,0,0],up:[1,0,0],paint:(u,v)=>v<.10?rose:v<.55?pink:v>.8?wine:deep})
+ const D=(s,y)=>pin((u,v)=>{const p=side.f(u,v);return [p[2],p[1]]},s,y)
+ const line=(pts,w,mat,o)=>m.vein(side,pts.map(p=>D(...p)),w,mat,o)
+ const even={taper:()=>1}
+ line([[318,196.5],[370,197],[430,198]],1.4,ink,{n:8,...even});line([[422,198],[433,192],[431,182],[425,172]],.8,ink,{n:7,...even})
+ line([[409,188],[416,190],[426,189]],.9,ink,even);line([[410,185],[418,184.5],[426,187]],.7,wine,even)
+ line([[312,193],[328,189],[344,182]],1.6,ink);line([[312,196],[330,193],[352,189]],2.4,blush)
+ line([[345,176],[352,164],[354,150]],2,deep);line([[440,196],[470,200],[500,205]],2.6,blush);line([[498,200],[478,184],[446,166],[430,150]],2.2,wine,{n:9})
+ line([[486,190],[470,180],[452,172]],2,blush);line([[402,150],[424,166],[440,186]],1.8,deep);line([[424,140],[446,142],[470,136]],2.4,ink);line([[432,130],[452,134],[474,128]],2,blush)
+ const blade=m.sheet(weave([
+  [[104,112,336],[104,109,337],[102,105,338]],[[108,124,362],[109,114,364],[103,105.5,366]],[[109,130,396],[110,117,400],[104,106,404]],
+  [[109,136,424],[110,126,428],[105,114,432]],[[108,139,454],[108,139,454],[108,139,454]]
+ ]),{nu:8,nv:4,thick:1.4,rim:2,up:[1,0,0],paint:(u,v)=>v<.4?pink:deep})
+ m.vein(blade,[[.1,.5],[.5,.42],[.92,.5]],1.8,rose)
+ // Loose petals flare from the front corner and behind the rear wheel.
+ const flare=(spine,w,up,o={})=>{
+  const p=m.sheet(petal(spine,w,{up,shape:[.95,1,.9,.66,.34,0],cup:-.18}),{nu:8,nv:5,thick:1.6,rims:[1,1,0,1],up,paint:(u,v)=>u<.2?deep:v<.28||v>.76?blush:u<.6?pink:rose,...o})
+  m.vein(p,[[.05,.5],[.45,.46],[.9,.5]],1.7,deep);m.vein(p,[[.2,.72],[.5,.76],[.84,.62]],1.2,deep);return p
+ }
+ const shady={paint:(u,v)=>u<.3?wine:v<.4?pink:deep}
+ flare([[90,168,238],[108,168,238],[122,156,240],[130,136,242]],13,[.35,.5,-.9],shady)
+ flare([[84,174,622],[104,168,638],[118,149,649],[125,118,655]],18,[.55,.3,.8],shady)
+}
+
+// Glasshouse and the lily on its roof.
+function cabin(m){
+ const roof=weave([
+  [[0,206,290],[40,206,291],[72,203,294],[81,200,298],[90,196,302]],[[0,222,316],[38,221,317],[65,217,320],[77,207,320],[90,196,322]],
+  [[0,234,342],[36,233,343],[61,229,346],[75,215,346],[90,196,346]],[[0,239,376],[36,238,376],[61,233,376],[76,216,376],[90,196,376]],
+  [[0,240,418],[36,239,418],[61,234,418],[76,216,418],[90,197,418]],[[0,236,452],[36,235,452],[60,231,450],[75,216,450],[90,199,450]],
+  [[0,224,484],[36,223,484],[60,220,482],[76,211,482],[92,203,482]],[[0,210,518],[38,210,518],[64,209,516],[82,207,514],[94,205,514]]
+ ])
+ const shell=m.sheet(roof,{nu:18,nv:9,thick:0,rims:[0,0,0,0],up:[0,1,0],single:true,paint:()=>glass})
+ m.decal(shell,[[.10,.12],[.30,.12]],[[.10,.24],[.30,.22]],sheen,{n:5,k:1,lift:.2,sides:left});m.decal(shell,[[.10,.26],[.30,.24]],[[.10,.29],[.30,.27]],sheen,{n:5,k:1,lift:.2,sides:left})
+ m.decal(shell,[[.30,.94],[.38,.62]],[[.36,.94],[.44,.62]],sheen,{n:4,k:1,lift:.2});m.decal(shell,[[.38,.94],[.46,.62]],[[.40,.94],[.48,.62]],sheen,{n:4,k:1,lift:.2})
+ m.decal(shell,[[.80,.05],[.94,.05]],[[.80,.2],[.94,.24]],sheen,{n:4,k:1,lift:.2,sides:right})
+ const rail=(p,r,mat=pink)=>m.tube(p.map(q=>[...q,r]),mat,{n:7,k:3,flat:.6})
+ rail([[90,197,302],[80,207,319],[64,226,341],[60,234,362],[60,237,390],[60,237,420],[61,233,448]],4.2)
+ rail([[62,235,424],[77,217,426],[91,198,428]],4.2)
+ const post=m.sheet(weave([[[56,238,436],[58,236,450],[58,232,462]],[[70,223,448],[72,222,466],[70,218,484]],[[86,208,462],[90,206,484],[86,204,508]],[[93,200,466],[97,199,488],[95,201,518]]]),
+  {nu:5,nv:4,thick:1.6,rim:1.8,up:[1,.6,0],rims:[1,1,0,0],paint:(u,v)=>v<.4?rose:v>.7?deep:pink})
+ m.vein(post,[[.1,.5],[.5,.45],[.95,.4]],1.6,blush)
+ m.tube([[0,205,294,2.2],[40,205,295,2.2],[74,202,298,2.2],[88,198,304,2.2]],ink,{n:5,k:2})
+ // Six petals: a pair ahead, one over each door and a pair behind. They part
+ // along the centreline, so the stamens stand clear from ahead and behind.
+ const lily=(rows,o={})=>{
+  const p=m.sheet(weave(rows),{nu:14,nv:8,thick:1.7,rim:2.4,paint:bloomed,under:(u,v)=>u>.8?deep:wine,...o})
+  creases(m,p,1.7)
+ }
+ lily([
+  [[1,246,414],[7,248,415],[12,248,412]],[[5,247,440],[25,262,440],[47,261,428]],[[13,247,470],[44,272,468],[80,258,453]],
+  [[33,248,499],[60,274,494],[89,257,480]],[[60,254,517],[73,268,513],[89,257,503]],[[96,257,529],[96,257,529],[96,257,529]]
+ ])
+ lily([
+  [[1,246,400],[7,248,400],[12,248,402]],[[5,246,374],[25,260,374],[47,259,386]],[[13,245,346],[43,267,346],[78,254,362]],
+  [[32,242,316],[58,263,319],[85,249,332]],[[58,239,300],[71,251,303],[86,243,311]],[[95,225,284],[95,225,284],[95,225,284]]
+ ])
+ lily([
+  [[8,247,398],[10,248,407],[8,247,416]],[[36,252,372],[38,254,407],[36,252,440]],[[66,249,344],[68,256,404],[66,249,462]],
+  [[84,240,346],[90,249,402],[86,241,458]],[[95,232,376],[99,237,404],[96,233,430]],[[108,219,408],[108,219,408],[108,219,408]]
+ ])
+ // Their shaded undersides, down to the roof.
+ m.sheet(weave([[322,235,.82,236],[340,243,.96,229],[374,243,1,228],[438,243,1,228],[470,243,.97,229],[492,234,.84,235]].map(([s,y,k,low])=>[[0,y,s],[34*k,y+5*k,s],[60*k,y+3*k,s],[74*k,lerp(low,y,.55),s],[77*k,low,s]])),
+  {nu:8,nv:6,thick:0,rim:1.6,rims:[0,1,1,1],single:true,paint:(u,v)=>v>.75?plum:wine})
+ // The small petal at the front and back of the roof.
+ for(const [s,d] of [[366,-1],[450,1]]){
+  const p=m.sheet(petal([[0,247,407+d*8],[0,248,s],[0,245,s+d*24],[0,234,s+d*42]],31,{shape:[.3,.8,1,.72,0],cup:.1}),{nu:7,nv:6,sides:once,paint:(u,v)=>u<.3?wine:u<.5?deep:min(v,1-v)<.2||u>.86?blush:pink})
+  m.vein(p,[[.1,.5],[.5,.5],[.9,.5]],1.6,wine)
+ }
+ m.ball([0,247,407],11,amber,{sides:once,squash:.5})
+ m.stamen([[0,246,407],[0,264,407],[0,288,407]],9,once)
+ for(const s of [390,424])m.stamen([[4,247,lerp(407,s,.4)],[16,262,s],[27,279,lerp(407,s,1.7)]],8)
+}
+
+// Tail: trumpet petals over the deck, burning lamps and the great flower.
+function tail(m){
+ const deck=m.sheet(weave([
+  [[0,209,512],[40,209,512],[78,207,510],[104,204,506]],[[0,212,552],[42,214,552],[82,213,550],[110,207,548]],
+  [[0,206,600],[42,208,600],[82,207,600],[106,200,600]],[[0,192,644],[40,196,642],[80,196,640],[104,190,634]]
+ ]),{nu:7,nv:7,thick:1,rims:[0,0,1,0],paint:(u,v)=>v>.75?pink:deep})
+ for(const [p,sides] of [
+  [petal([[0,212,516],[0,218,556],[0,213,604],[0,196,648]],32,{shape:[0,.30,.66,1],cup:.10}),once],
+  [petal([[4,213,518],[34,220,552],[66,217,594],[90,203,626],[104,196,644]],27,{shape:[0,.6,1,.82,0],cup:-.12}),both]
+ ]){const q=m.sheet(p,{nu:9,nv:6,sides,paint:(u,v)=>v<.25||v>.75?blush:u<.3?deep:pink});m.vein(q,[[.05,.5],[.5,.5],[.95,.5]],2,deep,{n:9});m.vein(q,[[.25,.3],[.6,.28],[.95,.3]],1.6,wine);m.vein(q,[[.25,.7],[.6,.72],[.95,.7]],1.6,wine)}
+ // Lower petals hang behind the wings.
+ const hang=m.sheet(weave([[[28,172,640],[60,174,644],[94,172,642]],[[30,158,646],[64,160,650],[95,158,648]],[[40,147,648],[72,146,652],[93,146,650]],[[78,137,650],[82,136,652],[88,136,651]],[[84,126,650],[84,126,650],[84,126,650]]]),{nu:6,nv:7,thick:1.5,up:[0,0,1],paint:(u,v)=>u<.3?wine:u<.5?deep:pink})
+ m.vein(hang,[[.95,.5],[.6,.6],[.3,.72]],1.7,deep);m.vein(hang,[[.72,.4],[.5,.3],[.3,.2]],1.7,blush)
+ const wing=weave([
+  [[18,200,622],[22,194,638],[24,184,647],[24,174,651],[20,166,647]],[[52,206,616],[54,202,634],[55,190,649],[54,175,656],[52,163,652]],
+  [[86,208,610],[88,205,634],[89,192,652],[89,176,661],[84,162,657]],[[114,205,606],[117,199,634],[117,187,655],[115,176,664],[110,167,663]],
+  [[135,189,626],[138,183,645],[138,176,657],[135,169,664],[130,165,666]],[[148,155,668],[148,155,668],[148,155,668],[148,155,668],[148,155,668]]
+ ])
+ const fan=m.sheet(wing,{nu:13,nv:9,thick:2.4,rim:2.4,up:[0,.5,1],rims:[1,1,0,1],paint:(u,v)=>v<.25?rose:v<.46?blush:v>.86?rose:pink})
+ const W=(x,y)=>pin(wing,x,y),lamp=(a,b,mat,lift)=>m.decal(fan,a.map(p=>W(...p)),b.map(p=>W(...p)),mat,{n:10,lift})
+ lamp([[28,180],[52,183],[76,189.5],[102,189.5]],[[28,179],[42,172],[70,170.5],[102,188]],wine,.6)
+ lamp([[32,180],[54,183.5],[76,188.5],[98,188.6]],[[32,179],[44,173],[70,172],[98,187.8]],ink,.9)
+ lamp([[36,179.5],[56,183],[76,187],[93,187.4]],[[36,178.8],[47,174.5],[70,173.8],[93,186.6]],amber,1.25)
+ lamp([[41,179],[58,182],[74,185],[87,185.6]],[[41,178.2],[50,175.6],[69,175.2],[87,184.8]],gold,1.55)
+ lamp([[46,178.6],[60,180.6],[73,183],[80,183.4]],[[46,178],[53,176.6],[68,176.6],[80,182.2]],cream,1.85)
+ for(const [path,w,mat] of [[[[30,186],[60,195],[96,199]],1.6,deep],[[[136,164],[112,172],[92,172],[70,168]],1.7,deep],[[[104,193],[122,184],[138,166]],1.3,deep],[[[40,168],[66,166.5],[100,167]],1.5,blush]])
+  m.vein(fan,path.map(p=>W(...p)),w,mat,{n:9})
+ // The flower that hides the spare wheel.
+ const bloom=(spine,w,shape,o={})=>{
+  const p=m.sheet(petal(spine,w,{up:[0,.2,1],shape,cup:.16}),{nu:8,nv:6,thick:1.7,rim:2.1,up:[0,0,1],
+   paint:(u,v)=>{const e=min(v,1-v);return u<.2?ember:u<.36?deep:e<.24||u>.84?blush:rose},...o})
+  m.vein(p,[[.12,.5],[.4,.5],[.74,.5]],1.5,wine);m.vein(p,[[.2,.36],[.4,.28],[.66,.26]],1.1,deep);m.vein(p,[[.2,.64],[.4,.72],[.66,.74]],1.1,deep)
+ }
+ const oval=[.24,.62,.92,1,.9,.6,0],drop=[.16,.5,.86,1,.86,.46,0]
+ m.stamen([[8,190,648],[19,208,640],[33,227,632]],7.4);m.stamen([[0,196,640],[0,218,634],[0,234,628]],7.6,once)
+ bloom([[0,186,656],[0,200,655],[0,219,650],[0,241,641]],16,oval,{sides:once})
+ bloom([[3,186,658],[18,193,660],[34,200,660],[49,207,656]],15.5,[.24,.60,.90,1,.98,.80,.2])
+ bloom([[0,178,658],[0,158,664],[0,134,662],[0,105,650]],30,drop,{sides:once})
+ bloom([[3,178,661],[16,171,665],[30,164,666],[45,153,662]],15.5,[.24,.60,.90,1,.98,.80,.2])
+ for(const [a,b] of [[[0,186,665],[0,203,667]],[[6,184,665],[17,192,668]],[[5,178,665],[14,172,669]]])m.tube([[...a,3],[...blend(a,b,.6),3],[...b,3.6]],t=>t<.4?amber:gold,{n:6,k:1,sides:a[0]?both:once})
+ m.ball([0,182,665],10,amber,{sides:once,n:12,k:8});m.ball([0,183.4,667.2],8.6,gold,{sides:once,n:12,k:8});m.ball([-3,188,673.4],2.6,shine,{sides:once,n:6,k:4})
+}
+
+// Vines, buds and leaves.
+const green=(u,v)=>v<.14||v>.86?leaf:v<.5?lime:leaf
+function sprout(m,spine,w,up,sides,o={}){
+ const p=m.sheet(petal(spine,w,{up,shape:[.10,.74,1,.94,.68,.32,0],cup:.18,...o}),{nu:12,nv:6,thick:1.3,rim:1.8,up,sides,paint:green,under:(u,v)=>v<.5?leaf:lime})
+ m.vein(p,[[.02,.5],[.4,.5],[.92,.5]],1,ink,{taper:t=>1-.7*t});m.vein(p,[[.25,.5],[.4,.7],[.52,.78]],.7,moss);m.vein(p,[[.45,.5],[.58,.68],[.7,.74]],.7,moss);m.vein(p,[[.25,.5],[.4,.3],[.52,.22]],.7,leaf)
+}
+const vine=(m,path,r,sides=both)=>m.tube(path.map(p=>p.length>3?p:[...p,r]),(u,a)=>a<.05||a>.8?lime:a>.3&&a<.6?moss:leaf,{n:8,k:3,sides})
+function bud(m,base,tip,r,sides){
+ const at=(k,q)=>[...blend(base,tip,k),r*q]
+ const b=m.tube([at(0,.35),at(.14,.82),at(.32,1.02),at(.5,.94),at(.68,.66),at(.84,.32),at(1,0)],t=>t<.2?deep:t<.72?pink:rose,{n:12,k:3,sides})
+ for(let i=0;i<4;i++){
+  const v=i/4+.06
+  if(i%2)m.vein(b,[[.06,v],[.4,v+.10],[.98,v+.04]],.9,ink,{n:9,taper:t=>1-.75*t});m.vein(b,[[.16,v+.14],[.4,v+.2],[.74,v+.12]],2.2,blush,{n:6});m.vein(b,[[.1,v-.05],[.3,v-.03],[.6,v+.02]],1.7,deep,{n:6})
+ }
+ // Sepals clasp the base.
+ const t=unit(diff(tip,base)),a=unit(cross(t,[.3,.2,1])),c=cross(t,a)
+ for(let i=0;i<5;i++){
+  const q=tau*i/5,d=along(scale(a,cos(q)),c,sin(q)),g=(k,w)=>along(blend(base,tip,k),d,r*w)
+  m.sheet(petal([g(-.06,.2),g(.07,.74),g(.2,1.04),g(.36,1.16)],r*.36,{up:d,shape:[.9,1,.6,0],cup:-.3}),{nu:4,nv:3,thick:.8,rim:1.3,up:d,sides,rims:[1,1,0,1],paint:(u,v)=>v<.5?leaf:lime,under:()=>moss})
+ }
+}
+function vines(m){
+ // Rear left: the tall bud. Front right: the small one.
+ vine(m,[[96,208,492,3],[98,213,497,8],[99,214,512,7.4],[101,218,528,7],[104,229,541,6.4],[107,244,547,6],[111,256,556,5.4],[114,262,563,4.8]],7,left)
+ bud(m,[114,261,562],[137,276,618],17.5,left)
+ vine(m,[[92,204,322,3],[95,206,313,8.4],[103,210,302,8],[114,216,295,7.2],[121,224,297,6.4],[119,231,305,5.8],[113,237,311,5.2],[112,245,312,4.6]],6,right)
+ bud(m,[112,246,312],[116,274,308],13,right)
+ // Leaves and tendrils on the rear fenders.
+ vine(m,[[106,208,545,3],[110,216,552,5.6],[116,219,565,4.8],[122,220,582,3.6]],5)
+ sprout(m,[[117,219,572],[127,223,590],[138,222,608],[152,229,630]],15,[.9,.4,-.3],both)
+ vine(m,[[110,214,551,4],[112,226,556,3.4],[114,233,563,2.6],[116,232,570,1.8],[116,226,571,.6]],3,left)
+ // Along the doors, ending in a curl.
+ const X=112
+ vine(m,[[104,140,346,4],[X,136,354,7.4],[X+1,131,369,7],[X+1,131,384,6.8],[X+1,137,402,6.4],[X+1,149,416,6.2],[X+1,163,428,6],[X+1,176,441,5.8],[X+1,184,455,5.6],[X+1,183,469,5.4],
+  [X+1,174,475,5.2],[X+1,166,470,5],[X+1,166,463,4.8],[X+1,171,461,3.6]],7)
+ sprout(m,[[X,149,355],[X+3,158,365],[X+3,168,377],[X+2,184,397]],18,[1,0,0],both)
+ vine(m,[[X-1,134,366,3.4],[X+1,142,360,3],[X+1,150,356,2.4]],3)
+ // Twisted roots lash the axles together.
+ const root=(p,r=6.4)=>vine(m,p,r)
+ root([[70,68,336],[74,70,362],[72,86,386],[68,99,410],[66,96,432],[70,80,458],[74,70,494]]);root([[66,98,336],[66,100,362],[70,92,386],[74,84,412],[72,92,436],[68,103,462],[64,100,494]])
+ root([[72,74,392],[76,88,410],[74,101,434],[68,96,460],[66,84,488]],5.4)
+}
+
+// Dark structure behind the petals, coil springs and the two axles.
+function frame(m){
+ const rows=[[214,56,92,166],[226,44,92,176],[312,44,92,196],[326,84,100,196],[400,88,100,200],[492,88,100,204],[504,44,92,204],[600,42,92,188],[612,36,98,180]].map(([s,x,lo,hi])=>[[0,hi,s],[x*.8,hi,s],[x,hi-14,s],[x,lo+10,s],[x*.8,lo,s],[0,lo,s]])
+ for(const side of both)m.stitch(rows.map(r=>r.map((p,i)=>m.add(p,unit([i?i>4?0:1:0,i<2?1:i>3?-1:0,0]),pitch,side))))
+ for(const s of [-1,1]){const e=s<0?rows[0]:rows.at(-1);for(const side of both){const c=m.add([0,(e[0][1]+e[5][1])/2,e[0][2]],[0,0,s],pitch,side),v=e.map(p=>m.add(p,[0,0,s],pitch,side));for(let i=1;i<6;i++)m.indices.push(c,v[i-1],v[i])}}
+ for(const [s,d] of [[axles[0],-1],[axles[1],1]]){
+  m.tube([[0,hub,s,9],[40,hub,s,8],[92,hub,s,8]],groove,{n:8,k:0});m.ball([0,hub+3,s+d*4],19,pitch,{sides:once})
+  m.tube([[0,96,s+d*22,8],[30,92,s+d*20,8],[62,76,s+d*8,8]],pitch,{n:6,k:2})
+  // Coils.
+  const lean=t=>[lerp(63,57,t),lerp(82,176,t),s+d*lerp(6,2,t)]
+  m.tube([[...lean(0),6],[...lean(1),6]],pitch,{n:6,k:0})
+  m.tube(seq(11*9+1,i=>{const t=i/99,c=lean(t),a=tau*i/9;return [c[0]-1+10*cos(a),c[1],c[2]+10*sin(a),3.1]}),(t,a)=>a>.3&&a<.7?deep:pink,{n:6,k:0,flat:1.1})
+  // A green knot over each hub, and two crossed roots between them.
+  const h=d<0?-13:0,q=d<0?22:0
+  vine(m,[[64,90+h,s+d*13,5],[67,78+h,s+d*17,8.8],[67,66+h,s+d*17,8.8],[62,56+h,s+d*13,5]],8)
+  vine(m,[[69,66+h,s+d*(20+q),6.4],[52,70+h,s+d*(32+q),7.4],[34,83+h,s+d*(38+q),7.4],[17,97+h,s+d*(40+q),6.8],[6,104+h,s+d*36,5.6]],6)
+  vine(m,[[60,58+h,s+d*14,5],[42,62+h,s+d*(30+q),5.8],[21,76+h,s+d*(38+q),6],[0,84+h,s+d*(42+q),6]],6)
+  vine(m,[[8,98+h,s+d*42,5.6],[24,106+h,s+d*46,5.6],[36,118+h,s+d*48,5.4],[34,132+h,s+d*48,4.8],[22,136+h,s+d*46,3]],5)
+ }
+}
+
+// One wheel. Chevron lugs run round the tyre and a flower fills the rim.
+function wheel(side,s,detail){
+ const m=new Flora(),n=detail?36:22
+ const P=(x,r,a)=>[x,hub+r*cos(a),s-r*sin(a)],N=(x,r,a)=>[x,r*cos(a),-r*sin(a)]
+ const lathe=(profile,mats)=>{
+  for(let j=1;j<profile.length;j++){
+   const [a,b]=[profile[j-1],profile[j]],q=unit([a[1]-b[1],b[0]-a[0],0])
+   m.stitch([a,b].map(([x,r])=>seq(n,i=>m.add(P(x,r,tau*i/n),N(q[0],q[1],tau*i/n),mats[j-1],side))),true)
+  }
+ }
+ lathe([[73,40],[72,58],[77,66],[88,68.4],[146,68.4],[156,66],[161,59],[162,51],[160,45.5],[157,43.5],[155,42],[147,41]],
+  [groove,tread,groove,groove,groove,tread,wall,lug,wall,ink,ink])
+ const disc=(x,r,mat,d)=>{const c=m.add([x,hub,s],[d,0,0],mat,side),v=seq(n,i=>m.add(P(x,r,tau*i/n),[d,0,0],mat,side));for(let i=0;i<n;i++)m.indices.push(c,v[i],v[(i+1)%n])}
+ disc(147,42,maw,1);disc(73.5,41,groove,-1);disc(72.8,27,wine,-1);disc(72.4,13,ink,-1)
+ // Each lug starts at the crown, sweeps back and folds over the shoulder.
+ const count=15,step=tau/count
+ for(const half of [1,-1])for(let i=0;i<count;i++){
+  const a0=step*(i+(half>0?0:.5))
+  const spine=[[-6,74.2,.33,.055],[4,74.6,.28,.115],[13,74.6,.20,.135],[25,74.2,.09,.145],[36,72,.0,.162],[43,66.4,-.02,.172],[45.6,59.5,-.02,.168]].filter((_,j)=>detail||j%2<1)
+  const top=spine.map(([x,r,a,w])=>[-1,1].map(k=>[117+half*x,r,a0+a+k*w])),foot=top.map(row=>row.map(([x,r,a])=>[x-half*(abs(x-117)>40?5:0),r-6.4,a]))
+  const face=(rows,mat,q)=>m.stitch(rows.map(r=>r.map(([x,r1,a],k)=>m.add(P(x,r1,a),unit(q(x,a,k)),typeof mat==='function'?mat(k):mat,side))))
+  face(top,k=>k?lug:wall,(x,a)=>{const e=max(0,abs(x-117)-30)/14;return N(half*e*1.4,1,a)})
+  if(!detail)continue
+  for(const k of [0,1])face(top.map((r,j)=>[r[k],foot[j][k]]),ink,(x,a)=>{const d=k?1:-1;return [0,-sin(a)*d,-cos(a)*d]})
+  for(const [j,d] of [[0,-half],[6,half]])face([top[j],foot[j]],j?tread:ink,()=>[d,0,0])
+ }
+ // Hub flower.
+ for(let i=0;i<5;i++){
+  const a=-tau*i/5
+  const f=petal([P(149,4,a),P(152,15,a),P(153.5,27,a),P(151.5,43,a)],15.5,{up:[1,0,0],shape:[.26,.56,.82,.98,1,.90,.66,.0],cup:-.1})
+  const p=m.sheet(f,{nu:detail?9:4,nv:detail?5:2,thick:.6,rim:1.7,up:[1,0,0],sides:[side],single:true,paint:(u,v)=>u<.24?ember:u<.42?deep:min(v,1-v)<.2||u>.86?rose:pink})
+  if(detail){m.vein(p,[[.2,.5],[.4,.5],[.66,.5]],1,wine,{n:4});m.vein(p,[[.3,.36],[.5,.3],[.7,.3]],.8,deep,{n:4})}
+ }
+ for(const [i,r] of [[0,25],[1,23],[2,24]]){
+  const a=-tau*(i/5)+[0,-.15,.1][i]
+  m.tube([[...P(153,5,a),2.6],[...P(156,15,a),2.4],[...P(156.5,r-3,a),2.6]],t=>t<.4?amber:gold,{n:detail?6:4,k:1,sides:[side]})
+  m.ball(P(156.5,r-1,a),4.6,gold,{sides:[side],n:detail?8:5,k:detail?5:3})
+ }
+ m.ball([153,hub,s],8.8,amber,{sides:[side],n:detail?12:7,k:detail?7:4});m.ball([154.4,hub+.7,s],7.5,gold,{sides:[side],n:detail?12:7,k:detail?7:4})
+ return m.finish()
+}
+
+// A smooth case round the tyre. Only its ink is drawn, as one unbroken line
+// that also fills the notches between the lugs.
+function tyre(side,s){
+ const m=new Flora(),n=48,edge=[[70,40],[70.4,58],[73.5,67],[80,72.8],[92,74.8],[142,74.8],[154,72.8],[160.5,67],[163.4,58],[163.4,50]]
+ m.stitch(edge.map(([x,r],j)=>{
+  const a=edge[max(0,j-1)],b=edge[min(edge.length-1,j+1)],q=unit([a[1]-b[1],b[0]-a[0],0])
+  return seq(n,i=>{const w=tau*i/n;return m.add([x,hub+r*cos(w),s-r*sin(w)],[q[0],q[1]*cos(w),-q[1]*sin(w)],ink,side)})
+ }),true)
+ return m.finish()
+}
+
+function createBloom(){
+ const shell=new Flora(),nose=new Flora(),rump=new Flora(),hood=new Flora(),belly=new Flora(),wheels=[]
+ body(shell,hood);cabin(shell);vines(shell);head(nose);tail(rump);frame(belly)
+ for(const s of axles)for(const side of both){
+  const [x,y,z]=place([side*117,hub,s])
+  wheels.push({x,y,z,front:s===axles[0],mesh:wheel(side,s,true),low:wheel(side,s,false),line:tyre(side,s)})
+ }
+ return {name:'flower monster truck',shell:shell.finish(),nose:nose.finish(),tail:rump.finish(),hood:hood.finish(),belly:belly.finish(),wheels,paints,ink:[.0135,.012],height:2.32,half:[1.25,2.2]}
+}
+
+return {createBloom}
 })();
 modules.race=(()=>{
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
@@ -1553,8 +2102,9 @@ function gap(a,b){
  const ds=a.s-b.s
  return ds-Math.round(ds/lapLength)*lapLength
 }
+// WIDE and LONG are half the width and length used for contact.
 function car(s,x){
- return {s,x,v:0,steer:0,heading:road(s).angle,roll:0,rumble:0,bump:0,finishTime:null,
+ return {s,x,model:0,wide:1.09,long:2.19,v:0,steer:0,heading:road(s).angle,roll:0,rumble:0,bump:0,finishTime:null,
          hold:0,blocked:0}
 }
 function newRace(){return {time:-3,player:car(-24,-1.65),cpu:car(-18.5,1.65),splits:[],clock:0,won:false,done:false,contact:0,shake:0}}
@@ -1611,7 +2161,7 @@ function drive(c,turn,dt){
  // unless the driver points back onto the road. Contact never changes yaw.
  const delta=c.heading-road(c.s).angle
  const side=Math.sign(c.x)
- const limit=wall-Math.max(0,2.1*Math.abs(sin(delta))+1.12*(cos(delta)-1))
+ const limit=wall+1.09-c.wide-Math.max(0,2.1*Math.abs(sin(delta))+1.12*(cos(delta)-1))
  const pinned=c.v===0&&c.blocked===side
  if((pinned||Math.abs(c.x)>=limit-1e-6)&&delta*side>0){
   if(!c.blocked)c.bump=clamp(c.v*Math.abs(sin(delta))*.08,.15,1)
@@ -1634,22 +2184,25 @@ function step(r,turn,dt){
  const input=pilot(r,dt)
  drive(p,turn,dt);drive(c,input,dt)
  r.contact=Math.max(0,r.contact-dt)
- const lateral=2.18-Math.abs(p.x-c.x),longitudinal=4.38-Math.abs(gap(c,p))
+ const wide=p.wide+c.wide,long=p.long+c.long
+ const lateral=wide-Math.abs(p.x-c.x),longitudinal=long-Math.abs(gap(c,p))
  if(lateral>0&&longitudinal>0&&p.finishTime===null&&c.finishTime===null){
   const impact=r.contact===0
-  if(Math.abs(ds)>=4.38||(Math.abs(dx)<2.18&&longitudinal<lateral)){
+  if(Math.abs(ds)>=long||(Math.abs(dx)<wide&&longitudinal<lateral)){
    const a=ds>=0?p:c,b=ds>=0?c:p
-   a.s+=gap(b,a)-4.38
+   a.s+=gap(b,a)-long
    // Allow a driver to pull out from behind a stationary bumper.
    const steerOut=Math.sin(a.heading-road(a.s).angle)
    if(b.v<2&&Math.abs(steerOut)>.08)
-    a.x=clamp(a.x+dt*steerOut*5,-wall,wall)
+    a.x=clamp(a.x+dt*steerOut*5,a.wide-wall-1.09,wall+1.09-a.wide)
    const closing=Math.max(a.v-b.v,0)
    a.v=Math.max(0,Math.min(a.v,b.v)-(impact?1.1:0))
    b.v=Math.min(topSpeed,b.v+closing*.25)
   }else{
-   const mid=clamp((c.x+p.x)/2,-wall+1.09,wall-1.09),sign=dx>0?1:-1
-   c.x=mid+sign*1.09;p.x=mid-sign*1.09
+   // Neither car may be pushed through the barrier on its own side.
+   const sign=dx>0?1:-1,[l,q]=dx>0?[p,c]:[c,p],edge=wall+1.09-wide/2
+   const mid=clamp((c.x+p.x)/2,l.wide-edge,edge-q.wide)
+   c.x=mid+sign*wide/2;p.x=mid-sign*wide/2
    if(impact){c.v*=.985;p.v*=.985}
   }
   if(impact)p.bump=c.bump=.65
@@ -1786,6 +2339,13 @@ function raster(){
     const k=glint*glint*glint*glint*glint*glint
     light=.80+.25*ny+.24*sun
     rr=edge*12+k*7;gg=edge*15+k*6;bb=edge*19+k*7
+   }else if(type===7){
+    // Cartoon paint has three tones: its own, a rich shade and a pale light.
+    const tone=.52*ny+.42*min(1,view)+.2*(nx*sunx+ny*.48+nz*sunz)
+    const shade=min(1,max(0,(.16-tone)*4)),pale=min(1,max(0,(tone-.70)*4))
+    const glow=.27*pale*min(1,max(m[0],m[1],m[2])/160),cel=c=>c*(1-shade*(.40-.0013*c))+(255-c)*glow
+    v[j+3]=cel(m[0]);v[j+4]=cel(m[1]);v[j+5]=cel(m[2])
+    continue
    }else{
     // Analytic environment: deep asphalt, peach horizon, dark high-rise
     // silhouettes and violet sky. Clearcoat reflects it over the base paint.
@@ -1878,10 +2438,10 @@ function raster(){
  return {begin,draw,finish}
 }
 
-function shadow(g,P){
+function shadow(g,P,[wide,long]){
  g.save()
  for(let i=0;i<19;i++){
-  const w=1.25-.022*i,a=2.38-.036*i
+  const w=wide+.16-.022*i,a=long+.19-.036*i
   g.beginPath()
   for(const [x,z] of [[-w,-a+.32],[-w+.23,-a],[w-.23,-a],[w,-a+.32],[w,a-.32],[w-.27,a],[-w+.27,a],[-w,a-.32]]){
    const [u,v]=P(x,.006,z)
@@ -1895,7 +2455,7 @@ function shadow(g,P){
 function createCars(){
  const renderer=raster()
  return function drawCar(g,c,cam,parts){
-  const {shell,nose,tail,hood,belly,wheels,paints,height}=parts
+  const {shell,nose,tail,hood,belly,wheels,paints,height,half}=parts
   const t=road(c.s),cs=cos(c.heading-cam.yaw),sn=sin(c.heading-cam.yaw)
   const x=t.x+c.x*t.cos,z=t.z-c.x*t.sin,y=t.h+c.rumble*.016*sin(1.6*c.s)
   const dx=(x-cam.x)*cos(cam.yaw)-(z-cam.z)*sin(cam.yaw)
@@ -1907,7 +2467,7 @@ function createCars(){
    return [cam.w*.5+(dx+a*cs+z*sn)*k,cam.horizon-(dy+b+z*grade)*k,k,d]
   }
   let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity
-  for(const a of [-1.22,1.22])for(const b of [-.06,height])for(const z of [-2.25,2.25]){
+  for(const a of [-half[0]-.13,half[0]+.13])for(const b of [-.06,height])for(const z of [-half[1]-.14,half[1]+.14]){
    const [u,v]=P(a,b,z)
    left=min(left,u);right=max(right,u);top=min(top,v);bottom=max(bottom,v)
   }
@@ -1915,7 +2475,7 @@ function createCars(){
   right=min(cam.w+24,ceil(right)+2);bottom=min(cam.h+24,ceil(bottom)+2)
   if(right<=left||bottom<=top)return null
   const surface=dz>cam.distance+3?cam.surface:null
-  if(!surface||dz<32)shadow(g,P)
+  if(!surface||dz<32)shadow(g,P,half)
   // Supersample small details without tying race performance to the
   // device's pixel density. Full inspection is rendered at higher quality.
   const limit=cam.inspect?440000:dz>10?84000:cam.w<cam.h?174000:195000
@@ -1937,7 +2497,8 @@ function createCars(){
   if(!rear)renderer.draw(nose,frame)
   renderer.draw(shell,frame)
   if(!rear||frame.eyey> -along*.8)renderer.draw(hood,frame)
-  if(!front&&!rear||frame.eyey<1.4)renderer.draw(belly,frame)
+  // The underside of the monster truck shows from every side.
+  if(!front&&!rear||frame.eyey<1.4||height>2)renderer.draw(belly,frame)
   for(const wheel of wheels){
    if((rear&&wheel.front||front&&!wheel.front)&&side<.65)continue
    wheel.steer=wheel.front?c.steer*.235:0
@@ -2674,7 +3235,7 @@ function carsGL(gl,models){
  layout(location=1) in vec3 normal;
  layout(location=2) in float material;
  uniform vec4 palette[26];
- uniform float ink;
+ uniform vec2 ink;
  uniform vec2 direction,axis;
  uniform vec3 center,eye,lens,hub;
  uniform vec4 spin;
@@ -2682,6 +3243,7 @@ function carsGL(gl,models){
  uniform bool isWheel;
  out vec3 color;
  out float facing;
+ out vec2 cel;
  vec3 rotateWheel(vec3 p){
    p.yz=mat2(spin.x,spin.y,-spin.y,spin.x)*p.yz;
    p.xz=mat2(spin.z,-spin.w,spin.w,spin.z)*p.xz;
@@ -2697,7 +3259,7 @@ function carsGL(gl,models){
     n.xy+=vec2(n.y,-n.x)*tilt.x;
    }
    p.y+=p.z*tilt.y;n.z-=n.y*tilt.y;
-   p+=n*ink;
+   p+=n*ink.x;cel=vec2(0.);
    vec2 side=vec2(axis.y,-axis.x);
    vec3 delta=center-eye;
    vec3 v=normalize(vec3(-dot(delta.xz,side),-delta.y,-dot(delta.xz,axis))-p);
@@ -2706,8 +3268,8 @@ function carsGL(gl,models){
    float depth=dot(delta.xz,direction);
    gl_Position=vec4(dot(delta.xz,vec2(direction.y,-direction.x))*lens.x,delta.y*lens.y+depth*lens.z,1.0008893*depth-.72032,depth);
    // The outline is the same mesh, swollen and moved behind the paintwork.
-   if(ink>0.){
-    gl_Position.z=(1.0008893-.72032/(depth+ink*4.5))*depth;
+   if(ink.x>0.){
+    gl_Position.z=(1.0008893-.72032/(depth+ink.y))*depth;
     color=vec3(.008,.01,.014);facing=dot(n,v);
     return;
    }
@@ -2726,6 +3288,7 @@ function carsGL(gl,models){
     light=.80+.25*n.y+.24*sun;
     highlight=edge*vec3(12.,15.,19.)+glint*vec3(7.,6.,7.);
    }
+   else if(mat.w==7.){light=1.;cel=vec2(.52*n.y+.42*view+.2*dot(n,lightDir),1.);}
    else{
     vec3 r=2.*view*n-v;
     float align=clamp(dot(r,lightDir),0.,1.);
@@ -2755,15 +3318,19 @@ function carsGL(gl,models){
  precision highp float;
  in vec3 color;
  in float facing;
- uniform float ink;
+ in vec2 cel;
+ uniform vec2 ink;
  out vec4 result;
  void main(){
   // Only the far side of the swollen mesh shows, as a line at each silhouette.
-  if(ink>0.){
+  if(ink.x>0.){
    if(facing>.02)discard;
    result=vec4(color,1.);return;
   }
-  result=vec4(color*mix(.35,1.,smoothstep(.01,.09,facing)),1.);
+  // Cartoon paint has three flat tones: its own, a rich shade and a pale light.
+  vec3 shade=color*(.60+.33*color),pale=color+(1.-color)*.27*min(1.,1.6*max(color.r,max(color.g,color.b)));
+  vec3 tone=mix(mix(shade,color,smoothstep(.13,.17,cel.x)),pale,smoothstep(.80,.84,cel.x));
+  result=vec4(mix(color,tone,cel.y)*mix(.35,1.,smoothstep(.01,.09,facing)),1.);
  }`)
  gl.linkProgram(program)
  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
@@ -2786,12 +3353,12 @@ function carsGL(gl,models){
   return ()=>{gl.bindVertexArray(vao);gl.drawElements(gl.TRIANGLES,indices.length,gl.UNSIGNED_SHORT,0)}
  }
  const cars=models.map(parts=>({
-  paints:new Float32Array(parts.paints.flat()),ink:parts.ink||0,
+  paints:new Float32Array(parts.paints.flat()),ink:parts.ink,
   body:['shell','nose','tail','hood','belly'].map(name=>upload(parts[name])),
-  wheels:parts.wheels.map(w=>({draw:upload(w.mesh),front:w.front,hub:[w.x,w.y,w.z]}))
+  wheels:parts.wheels.map(w=>({draw:upload(w.mesh),line:w.line&&upload(w.line),front:w.front,hub:[w.x,w.y,w.z]}))
  }))
- return (cam,car,model)=>{
-  const {paints,ink,body,wheels}=cars[model]
+ return (cam,car)=>{
+  const {paints,ink,body,wheels}=cars[car.model]
   const t=road(car.s),a=car.heading
   gl.useProgram(program)
   gl.uniform4fv(palette,paints)
@@ -2801,8 +3368,8 @@ function carsGL(gl,models){
   gl.uniform3f(uniform.center,t.x+t.cos*car.x,t.h+car.rumble*.016*Math.sin(1.6*car.s),t.z-t.sin*car.x)
   gl.uniform3f(uniform.lens,cam.f*2/cam.w,cam.f*2/cam.h,1-cam.horizon*2/cam.h)
   gl.uniform2f(uniform.tilt,car.roll,t.grade*Math.cos(a-t.angle))
-  for(const outline of ink?[0,ink]:[0]){
-   gl.uniform1f(uniform.ink,outline)
+  for(const [width,depth] of ink?[[0,0],ink]:[[0,0]]){
+   gl.uniform2f(uniform.ink,width,depth)
    gl.uniform1i(uniform.isWheel,0)
    for(let draw of body)draw()
    gl.uniform1i(uniform.isWheel,1)
@@ -2811,6 +3378,7 @@ function carsGL(gl,models){
     gl.uniform3fv(uniform.hub,w.hub)
     gl.uniform4f(uniform.spin,Math.cos(rotation),Math.sin(rotation),Math.cos(turn),Math.sin(turn))
     w.draw()
+    if(width&&w.line)w.line()
    }
   }
   gl.bindVertexArray(null)
@@ -2864,18 +3432,18 @@ function hardware(canvas,gl,world,models){
  uniform sampler2D atlas;
  in vec2 tex;
  in vec2 ground;
- uniform vec4 player,rival;
- float shadow(vec4 car){
+ uniform vec4 player,rival,girth;
+ float shadow(vec4 car,vec2 size){
   vec2 d=ground-car.xy;
   vec2 q=abs(vec2(dot(d,vec2(car.w,-car.z)),dot(d,car.zw)));
-  return smoothstep(-.25,.33,length(max(q-vec2(.84,1.95),0.))-.24);
+  return smoothstep(-.25,.33,length(max(q-size,0.))-.24);
  }
  flat in vec4 tint;
  out vec4 result;
  void main(){
   vec3 color=mix(tint.rgb,texture(atlas,tex).rgb,tint.a);
   if(tint.a>.5&&tex.x<.5&&tex.y<.75)
-   color*=mix(vec3(.23,.21,.31),vec3(1.),min(shadow(player),shadow(rival)));
+   color*=mix(vec3(.23,.21,.31),vec3(1.),min(shadow(player,girth.xy),shadow(rival,girth.zw)));
   result=vec4(mix(color,vec3(.70,.845,1.),clamp((1./gl_FragCoord.w-40.)*.00128,0.,1.)),1.);
  }`)
  gl.linkProgram(program)
@@ -2899,16 +3467,17 @@ function hardware(canvas,gl,world,models){
   gl.vertexAttribPointer(i,[3,2,1][i],gl.FLOAT,false,24,[0,12,20][i])
  }
  const eye=gl.getUniformLocation(program,'eye'),direction=gl.getUniformLocation(program,'direction'),lens=gl.getUniformLocation(program,'lens')
- const player=gl.getUniformLocation(program,'player'),rival=gl.getUniformLocation(program,'rival')
+ const player=gl.getUniformLocation(program,'player'),rival=gl.getUniformLocation(program,'rival'),girth=gl.getUniformLocation(program,'girth')
  const drawVehicle=carsGL(gl,models)
  function shadow(location,car){
   if(!car){gl.uniform4f(location,3000,3000,0,1);return}
   const t=road(car.s)
   gl.uniform4f(location,t.x+t.cos*car.x,t.z-t.sin*car.x,sin(car.heading),cos(car.heading))
  }
- return (g,cam,p,c)=>{
+ const paint=(g,cam,p,c)=>{
   gl.useProgram(program)
   shadow(player,p);shadow(rival,c)
+  gl.uniform4f(girth,...[p,c].flatMap(car=>car?[car.wide-.25,car.long-.24]:[0,0]))
   const {w,h,f,horizon,yaw,x,y,z}=cam
   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h)}
   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
@@ -2924,11 +3493,19 @@ function hardware(canvas,gl,world,models){
    end=b.end
   }
   if(end>start)gl.drawArrays(gl.TRIANGLES,start,end-start)
-  if(p)drawVehicle(cam,p,0)
-  if(c)drawVehicle(cam,c,1)
+  if(p)drawVehicle(cam,p)
+  if(c)drawVehicle(cam,c)
   g.drawImage(canvas,0,0)
   return true
  }
+ // One car on a clear background.
+ const portrait=(g,cam,car)=>{
+  canvas.width=cam.w;canvas.height=cam.h;gl.viewport(0,0,cam.w,cam.h)
+  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
+  drawVehicle(cam,car)
+  g.drawImage(canvas,0,0)
+ }
+ return {paint,portrait}
 }
 function software(world){
  const canvas=document.createElement('canvas'),g=canvas.getContext('2d')
@@ -3034,17 +3611,17 @@ function software(world){
  }
 }
 function raster(world,models){
- let draw=null
+ let draw=null,portrait=null
  const canvas=document.createElement('canvas')
  try{
   const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,depth:true})
   if(gl){
-   draw=hardware(canvas,gl,world,models)
+   ({paint:draw,portrait}=hardware(canvas,gl,world,models))
    canvas.addEventListener('webglcontextlost',()=>{draw=software(world)})
   }
  }catch(e){console.warn('Switching to software rendering',e)}
  draw=draw||software(world)
- return (g,cam,p,c)=>draw(g,cam,p,c)
+ return {draw:(g,cam,p,c)=>draw(g,cam,p,c),portrait}
 }
 
 return {raster}
@@ -3057,8 +3634,9 @@ const {poly,makeSky,random}=modules.scenery
 const {createCars}=modules.motor
 const {createCoupe}=modules.coupe
 const {createHalo}=modules.halo
-// The player drives the graphite hoop car. The rival keeps the red coupe.
-const mine=createHalo(),theirs=createCoupe(),drawCar=createCars()
+const {createBloom}=modules.bloom
+// Every car in the draw. A driver's MODEL is an index into this list.
+const garage=[createCoupe(),createHalo(),createBloom()],drawCar=createCars()
 const sin=Math.sin,cos=Math.cos
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 function camera(w,h,r,inspect){
@@ -3071,7 +3649,10 @@ function camera(w,h,r,inspect){
  const seg=(p.s+lapLength)%lapLength
  const panorama=clamp(Math.min((seg-715)/115,(1300-seg)/115),0,1)
  const distance=2.15+panorama*1.75+f*Math.max(5.25/h,4.04/w)+arc*clamp(3.45-2.45*a,.23,1.6)+show*(a<1?1.25:0)
- const drop=.40+panorama*.065-arc*(a<1?.071:.093)
+ // Look over the roof of the tall truck once the chase view settles. An
+ // upright screen is already high enough.
+ const rise=(1-arc)*(1-show)*clamp(1.7*a-1,0,1)*Math.max(0,garage[p.model].height-1.7)*.2
+ const drop=.40+rise+panorama*.065-arc*(a<1?.071:.093)
  const elevation=(distance-2.15)*(drop*h/f)
  const yaw=p.heading-(p.heading-t.angle)*.54-p.steer*.104-arc*clamp(.115+(a-.8)*.32,.084,.327)
  const cy=cos(yaw),sy=sin(yaw)
@@ -3098,13 +3679,14 @@ function camera(w,h,r,inspect){
 // A tag is a screen overlay. Check the line to the roof against the
 // intervening deck and tunnel so the label cannot reveal a hidden rival.
 function visibleRoof(cam,p,c,delta){
+ const roof=garage[c.model].height-.21
  if(delta<20)return true
  const t=road(c.s),dx=t.x+t.cos*c.x-cam.x,dz=t.z-t.sin*c.x-cam.z
  for(let i=0;i<delta-2;i+=2){
   const s=p.s+i,b=road(s)
   const a=((b.x-cam.x)*b.sin+(b.z-cam.z)*b.cos)/(dx*b.sin+dz*b.cos)
   if(a<=0||a>=1)continue
-  const height=cam.y+(t.h+1.22-cam.y)*a-b.h
+  const height=cam.y+(t.h+roof-cam.y)*a-b.h
   if(height<=0)return false
   const x=Math.abs((cam.x+a*dx-b.x)*b.cos-(cam.z+a*dz-b.z)*b.sin)
   const meter=(s+lapLength)%lapLength
@@ -3113,7 +3695,7 @@ function visibleRoof(cam,p,c,delta){
  return true
 }
 function makeRenderer(canvas){
- const g=canvas.getContext('2d',{alpha:false}),world=raster(makeCity(),[mine,theirs]),sky=makeSky()
+ const g=canvas.getContext('2d',{alpha:false}),world=raster(makeCity(),garage),sky=makeSky()
  let w=0,h=0,dpr,slow=0,frames=0
  function resize(){
   const width=canvas.clientWidth,height=canvas.clientHeight
@@ -3137,14 +3719,14 @@ function makeRenderer(canvas){
   const rival=delta>2.52-cam.distance&&delta<104&&!c.recorded?c:null
   const player=inspect?{...p,heading:p.heading+inspect,steer:0,roll:0}:p
   let tag=null
-  if(world(g,cam,player,rival)){
-   if(rival)tag=cam.locate(c.s,c.x,1.47)
+  if(world.draw(g,cam,player,rival)){
+   if(rival)tag=cam.locate(c.s,c.x,garage[c.model].height+.04)
   }else{
-   if(rival&&delta>=0)tag=drawCar(g,c,cam,theirs)
-   drawCar(g,player,cam,mine)
+   if(rival&&delta>=0)tag=drawCar(g,c,cam,garage[c.model])
+   drawCar(g,player,cam,garage[p.model])
    if(rival&&delta<0){
     g.globalAlpha=clamp((cam.distance-2.22+delta)*.8,0,1)
-    tag=drawCar(g,c,cam,theirs)
+    tag=drawCar(g,c,cam,garage[c.model])
     g.globalAlpha=1
    }
    if(++frames>24&&!cam.inspect){
@@ -3165,20 +3747,67 @@ function makeRenderer(canvas){
   if(!tag||tag[3]>92||tag[3]<4.8||tag[0]<12*dpr||tag[0]>w-12*dpr||tag[1]>h*.84||!visibleRoof(cam,p,c,delta))return null
   return [tag[0]/dpr,tag[1]/dpr-4]
  }
- return {draw,resize}
+ // Paint one car for the draw box, all to one scale.
+ function portrait(canvas,model){
+  const w=canvas.width,h=canvas.height,g=canvas.getContext('2d'),t=road(0),f=w*1.5,yaw=t.angle+Math.PI-.66,distance=8.3
+  const car={s:0,x:0,model,heading:t.angle,roll:0,steer:0,rumble:0}
+  const cam={w,h,f,yaw,distance,horizon:h*.86-1.9*f/(distance-1.6),x:t.x-sin(yaw)*distance,y:t.h+1.9,z:t.z-cos(yaw)*distance,inspect:true}
+  if(world.portrait){
+   g.beginPath();g.ellipse(w*.5,h*.80,w*.37,h*.10,-.06,0,7);g.fillStyle='#0b061699';g.fill()
+   world.portrait(g,cam,car)
+  }
+  else drawCar(g,car,cam,garage[model])
+ }
+ return {draw,resize,portrait}
 }
 
-return {makeRenderer}
+return {makeRenderer,garage}
 })();
 modules.game=(()=>{
 const {clamp,newRace,step,topSpeed,lapLength,laps,road}=modules.race
-const {makeRenderer}=modules.renderer
+const {makeRenderer,garage}=modules.renderer
 const el=id=>document.getElementById(id)
 const view=makeRenderer(el('world'))
 const game=el('game'),pause=el('pause'),sound=el('sound'),result=el('result'),callout=el('callout')
 const pointer=new Map(),keys=new Set()
 let inspection=0,drag=null
-let race=newRace(),paused=false,last=0,finishDelay=0,steer=0
+let race,draw,paused=false,last=0,finishDelay=0,steer=0
+// The box runs through every car, slows down and lands on the player's. The
+// cars on the grid change with it, and the CPU lands on another at random.
+const reel=el('reel'),box=el('draw')
+const spinTime=matchMedia('(prefers-reduced-motion: reduce)').matches?.8:2.7,holdTime=1.15
+for(let i=0;i<=garage.length;i++){
+ const c=document.createElement('canvas')
+ c.width=640;c.height=400;view.portrait(c,i%garage.length);reel.append(c)
+}
+function seat(car,i){
+ car.model=i%garage.length;[car.wide,car.long]=garage[car.model].half
+}
+function grid(){
+ const n=garage.length,pick=Math.floor(Math.random()*n)
+ race=newRace();draw={t:0,stop:(spinTime>1?5:1)*n+pick,lead:1+Math.floor(Math.random()*(n-1)),at:-1}
+ el('drawn').textContent=''
+ spin(0)
+}
+function spin(dt){
+ const n=garage.length,{stop,lead}=draw
+ draw.t+=dt
+ const f=clamp(draw.t/spinTime,0,1),place=stop*(1-(1-f)**3),at=Math.round(place),done=f===1
+ if(at!==draw.at){
+  draw.at=at;seat(race.player,at);seat(race.cpu,at+lead)
+  if(dt&&!done)tone(380,.04)
+ }
+ reel.style.transform='translateY('+-((spinTime>1?place:at)%n)*100/(n+1)+'%)'
+ if(done&&!draw.done){
+  draw.done=true;tone(660,.14);tone(990,.3,.1)
+  el('drawn').textContent='Your car is the '+garage[race.player.model].name
+ }
+ box.classList.toggle('won',done)
+ // Whatever time is left over belongs to the countdown.
+ const over=draw.t-spinTime-holdTime
+ if(over<0)return 0
+ draw=null;return over
+}
 const revs=Array.from({length:20},(_,i)=>{
  const b=document.createElement('i')
  if(i>=17)b.className='hot'
@@ -3264,7 +3893,8 @@ function showHUD(){
  if(!banner.hidden)setText(banner,'LAP '+(n-1)+'  ·  '+timeFormat(race.splits[n-1]-race.splits[n-2]))
  setText(el('place'),(race.done?race.won:p.s>=c.s)?'1':'2')
  revs.forEach((b,i)=>b.classList.toggle('lit',i<Math.round(p.v/topSpeed*20)))
- const t=race.time,num=t<0?String(Math.ceil(-t)):t<.78?'GO!':''
+ box.hidden=paused||!draw
+ const t=race.time,num=draw?'':t<0?String(Math.ceil(-t)):t<.78?'GO!':''
  if(callout.textContent!==num){
   callout.textContent=num
   if(num&&t>-3)tone(t<0?540:1020,t<0?.18:.48)
@@ -3303,7 +3933,7 @@ function togglePause(){
 }
 function restart(){
  if(performance.now()-finishDelay<400)return
- clear();race=newRace();paused=false;last=0;render()
+ clear();grid();paused=false;last=0;render()
 }
 function side(e){return e.clientX<innerWidth*.5?-1:1}
 game.addEventListener('pointerdown',e=>{
@@ -3359,6 +3989,7 @@ window.addEventListener('resize',()=>{view.resize();render()})
 function advance(now){
  let dt=last?clamp((now-last)/1000,0,1):0
  last=now
+ if(draw)dt=spin(dt)
  while(dt>0&&!race.done){
   const slice=Math.min(dt,1/120)
   step(race,steer,slice);dt-=slice
@@ -3380,6 +4011,7 @@ function frame(){
  }
  requestAnimationFrame(frame)
 }
+grid()
 document.fonts.ready.then(()=>render())
 requestAnimationFrame(frame)
 
