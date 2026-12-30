@@ -3918,10 +3918,10 @@ const {Raider}=modules.raider
 // drawing. The two sides differ, and each follows its own drawing. Every tone
 // is the drawings' own and flat.
 const ink=0,roof=1,lid=2,face=3,side=4,back=5,low=6,edge=7,pale=8,shade=9,fold=10,brown=11,umber=12,glass=13,sheen=14,streak=15,pitch=16,marker=17,
- crayon=18,crayonHi=19,stamp=20,paper=21,paperLow=22,tape=23,tapeHi=24,tapeLow=25,seam=26,lamp=27,glow=28,rubber=29,scuff=30,wall=31,rim=32,rimLow=33,rimHi=34,cap=35,pencil=36,slat=37
+ crayon=18,crayonHi=19,stamp=20,paper=21,paperLow=22,tape=23,tapeHi=24,tapeLow=25,seam=26,lamp=27,glow=28,rubber=29,scuff=30,wall=31,rim=32,rimLow=33,rimHi=34,tapeTop=35,pencil=36,slat=37
 const paints=[
  [14,10,7],[237,182,105],[232,173,94],[214,153,80],[210,150,77],[209,151,79],[203,143,71],[252,217,154],[226,170,95],[190,130,62],[161,103,45],[104,63,25],[62,36,15],[26,25,22],[99,95,91],[60,57,54],[10,8,6],[27,20,14],
- [193,79,22],[213,104,48],[158,58,14],[245,228,201],[226,200,162],[226,174,107],[243,206,152],[219,166,98],[146,95,47],[255,250,228],[249,226,148],[40,37,32],[64,60,53],[48,45,39],[195,162,128],[148,117,87],[222,196,162],[57,52,45],[118,70,28],[74,70,64]
+ [193,79,22],[213,104,48],[158,58,14],[245,228,201],[226,200,162],[226,174,107],[243,206,152],[219,166,98],[146,95,47],[255,250,228],[249,226,148],[40,37,32],[64,60,53],[48,45,39],[195,162,128],[148,117,87],[222,196,162],[241,197,132],[118,70,28],[74,70,64]
 ].map(c=>[...c,8])
 const size=.006,middle=378,axles=[173,619],hub=57,arch=72
 // Nothing cut by hand is quite straight. The whole sheet wanders by a pixel.
@@ -3956,12 +3956,17 @@ const letters={A:'0 0 2 6 4 0|.8 2 3.3 2.1',C:'4 5 3 6 1.2 6 0 4.4 0 1.6 1.2 0 3
  I:'0 0 0 6',K:'0 0 0 6|3.7 6 .1 2.7|1.2 3.5 3.8 0',L:'.1 6 0 0 3.6 .2',M:'0 0 .5 6 2.5 1.8 4.6 6 5 0',N:'0 0 .1 6 3.8 0 3.9 6',O:'2.1 6 .6 5.1 0 3 .6 .9 2.1 0 3.6 .9 4.2 3 3.6 5.1 2.1 6',P:'0 0 0 6 2.8 6 3.9 4.9 3.8 3.7 2.7 2.8 0 2.7',R:'0 0 0 6 2.8 6 3.8 4.9 3.7 3.8 2.7 2.9 0 2.8|1.8 2.8 4 0',S:'3.8 5.2 2.8 6 1.2 6 .1 4.9 .7 3.6 3.1 2.5 3.8 1.3 2.8 0 1.2 0 0 .8',
  T:'0 5.9 4.4 6.1|2.2 6 2.3 0',U:'0 6 .1 1.5 1.2 0 2.7 0 3.8 1.5 3.8 6',W:'0 6 1.2 0 2.6 4.4 3.9 0 5.2 6',Y:'0 6 2 2.9 4 6|2 2.9 2 0',0:'1.8 6 .5 5 0 3 .5 1 1.8 0 3.1 1 3.6 3 3.1 5 1.8 6',1:'0 4.7 1.5 6 1.5 0|.3 0 2.7 0','-':'0 3 2.6 3.1',':':'.3 1.2 .3 1.4|.3 4.6 .3 4.8','!':'.8 6.2 .3 2|0 -.3 .1 0'}
 for(const k in letters)letters[k]=parse(letters[k])
+// The name on the bonnet, in small letters: four units high, six with a stem.
+const small={h:'0 6.6 .1 3 0 0|.1 2.4 1 3.7 2.1 3.9 2.8 3 2.9 0',i:'0 4 .1 0|.1 5.7 .2 5.9',y:'0 4 .5 1.8 1.6 .7|3.2 4.1 2.2 1.4 1.2 -1 -.2 -2.5',r:'0 4 .1 0|.1 2.3 .8 3.5 1.8 3.8',o:'1.7 4 .5 3.3 0 2 .5 .6 1.7 0 2.9 .7 3.4 2 2.9 3.4 1.7 4',
+ s:'2.6 3.5 1.7 4 .6 3.7 .3 2.8 1.2 2.1 2.3 1.6 2.6 .8 1.8 .1 .8 0 0 .5',c:'2.9 3.4 1.9 4 .8 3.5 0 2.2 .3 .8 1.4 0 2.8 .6',p:'0 4 .1 1 0 -2.6|.1 2.8 1 3.9 2.3 3.8 3 2.5 2.6 .8 1.5 .1 .1 .8',t:'1 5.8 1 1.6 1.5 .2 2.6 .3|-.2 4.1 2.6 4.2'}
+for(const k in small)small[k]=parse(small[k])
 
 class Carton extends Raider{
  constructor(at=place){super(at)}
  // Panels folded from one sheet. Corners that meet share a mitre, which closes
- // the outline round every edge of the box.
- fold(panels,sides=both){
+ // the outline round every edge of the box. CALM may turn the
+ // outline aside where two boxes touch.
+ fold(panels,sides=both,calm=(p,n)=>n){
   const meet=new Map(),key=p=>p.map(v=>Math.round(v*8)).join(' ')
   const all=panels.map(([grid,tone,up])=>{
    const rows=flip(hem(flip(hem(grid)))),h=rows.length,w=rows[0].length
@@ -3983,7 +3988,7 @@ class Carton extends Raider{
     const v=!i||i===w-1?ends(j,h)?.map(k=>list(k,i)):ends(i,w)?.map(k=>list(j,k)),own=list(j,i)
     return mitre(v?[...own,...v[0].filter(n=>same(n,v[1])&&!same(n,own))]:own)
    }))
-   for(const s of sides)this.stitch(rows.map((r,j)=>r.map((p,i)=>this.add(p,normals[j][i],tone,s))))
+   for(const s of sides)this.stitch(rows.map((r,j)=>r.map((p,i)=>this.add(p,calm(p,normals[j][i]),tone,s))))
   }
  }
  // Long lines bend with the panel they are drawn on.
@@ -3991,14 +3996,15 @@ class Carton extends Raider{
   const steps=points.slice(1).map((p,i)=>Math.ceil(Math.hypot(p[0]-points[i][0],p[1]-points[i][1])/22)),most=max(1,...steps)
   super.line(on,n>1?points:[points[0],...points.slice(1).flatMap((p,i)=>seq(steps[i]||1,k=>blend(points[i],p,(k+1)/(steps[i]||1))))],w,mat,{n:n>1?max(n,most):1,...o})
  }
- // A closed box, folded from flat board.
- box([x0,x1],[y0,y1],[s0,s1],{top=pale,wall=low,front=face,rear=back,under=umber}={},sides=once){
+ // A closed box, folded from flat board. No outline hangs from the height STEP,
+ // where it sits on another box.
+ box([x0,x1],[y0,y1],[s0,s1],{top=pale,wall=low,front=face,rear=back,under=umber,step=null}={},sides=once){
   const cut=(a,b)=>{const n=Math.ceil((b-a)/30);return seq(n+1,i=>lerp(a,b,i/n))},xs=cut(x0,x1),ys=cut(y0,y1),ss=cut(s0,s1)
   this.fold([
    [ss.map(s=>xs.map(x=>[x,y1,s])),top,[0,1,0]],[ss.map(s=>xs.map(x=>[x,y0,s])),under,[0,-1,0]],
    [ys.map(y=>xs.map(x=>[x,y,s0])),front,[0,0,-1]],[ys.map(y=>xs.map(x=>[x,y,s1])),rear,[0,0,1]],
    [ys.map(y=>ss.map(s=>[x1,y,s])),wall,[1,0,0]],[ys.map(y=>ss.map(s=>[x0,y,s])),wall,[-1,0,0]]
-  ],sides)
+  ],sides,(p,n)=>p[1]===step?[n[0],0,n[2]]:n)
  }
  // A stroke of a marker or crayon with round ends. TEXT holds lines of points.
  scrawl(on,text,w,mat=marker,{lift=1.1,n=3,sides=on.sides,to=(a,b)=>[a,b],taper}={}){
@@ -4007,7 +4013,7 @@ class Carton extends Raider{
    for(const part of pieces(cusps(pts),n)){
     const p=part.map(q=>on.at(...q,lift)),last=p.length-1,way=j=>unit(diff(p[min(last,j+1)][0],p[max(0,j-1)][0]))
     const row=(j,d,k)=>{const t=way(j),[c,q]=p[j],b=unit(cross(t,q)),o=along(c,t,d);return [[along(o,b,-k),q],[along(o,b,k),q]]}
-    const wide=j=>w/2*(taper?taper(j/max(1,last)):1)*(1+.1*sin(j*2.3+p[0][0][2])),a=wide(0),z=wide(last)
+    const wide=j=>w/2*(taper?taper(j/max(1,last)):1)*(1+min(.1,.2/w)*sin(j*2.3+p[0][0][2])),a=wide(0),z=wide(last)
     const rows=[row(0,-a*.92,a*.4),row(0,-a*.5,a*.86),...p.map((_,j)=>row(j,0,wide(j))),row(last,z*.5,z*.86),row(last,z*.92,z*.4)]
     for(const s of sides)this.stitch(rows.map(r=>r.map(([p,q])=>this.add(p,q,mat+.5,s))))
    }
@@ -4019,12 +4025,12 @@ class Carton extends Raider{
   for(const c of text){const at=x;this.scrawl(on,letters[c],w,mat,{n:2,...o,to:(u,v)=>{const f=(at+u)/all;return [lerp(a0,a1,f)+up[0]*v/6,lerp(b0,b1,f)+up[1]*v/6]}});x+=wide(c)+gap}
  }
  // A strip of tape from B0 to B1, torn off at either end.
- strip(on,[a0,a1],[b0,b1],{torn=[0,1],lift=.5,split=.48,sides=on.sides,swap=false,shine=true}={}){
+ strip(on,[a0,a1],[b0,b1],{torn=[0,1],lift=.5,split=.48,sides=on.sides,swap=false,shine=true,tones=[tape,tapeLow]}={}){
   const to=swap?(a,b)=>[b,a]:(a,b)=>[a,b],d=Math.sign(b1-b0),teeth=[0,-2.2,.4,-2.6,.2,-1.8,.6,-2.4,0,-2,.3,-2.3,0]
   const end=(b,t,k)=>seq(13,i=>[lerp(a0,a1,i/12),b+(t?teeth[i]*k:0)]),near=end(b0,torn[0],-d),far=end(b1,torn[1],d),mid=lerp(a0,a1,split),o={lift:lift+.5,sides}
   const put=(l,w,m,q)=>this.line(on,l.map(p=>to(...p)),w,m,{n:1,...o,...q})
-  this.art(on,[...near,...far.slice().reverse()].map(p=>to(...p)),tape,lift,{cell:26,sides})
-  this.art(on,[[mid+.6,b0+(torn[0]?d*2.6:0)],[lerp(mid,a1,.86),b0+(torn[0]?d*2.6:0)],[lerp(mid,a1,.86),b1-(torn[1]?d*3:0)],[mid+.6,b1-(torn[1]?d*3:0)]].map(p=>to(...p)),tapeLow,lift+.2,{cell:26,sides})
+  this.art(on,[...near,...far.slice().reverse()].map(p=>to(...p)),tones[0],lift,{cell:26,sides})
+  this.art(on,[[mid+.6,b0+(torn[0]?d*2.6:0)],[lerp(mid,a1,.86),b0+(torn[0]?d*2.6:0)],[lerp(mid,a1,.86),b1-(torn[1]?d*3:0)],[mid+.6,b1-(torn[1]?d*3:0)]].map(p=>to(...p)),tones[1],lift+.2,{cell:26,sides})
   put([[a0,b0],[a0,b1]],.9,seam);put([[a1,b0],[a1,b1]],.9,seam);put([[mid,b0],[mid,b1]],.7,seam);put([[mid+1.2,b0],[mid+1.2,b1]],1.2,tapeHi);put([[a0+1.2,b0],[a0+1.2,b1]],.8,tapeHi)
   if(torn[0])put(near,.9,seam);if(torn[1])put(far,.9,seam)
   if(shine)for(const [a,b,c] of [[.24,.16,.5],[.78,.42,.7]])put([[lerp(a0,a1,a),lerp(b0,b1,b)],[lerp(a0,a1,a+.03),lerp(b0,b1,c)]],.9,tapeHi)
@@ -4125,13 +4131,13 @@ function windows(m){
 const bends=[[[14.5,70],[27,68.6],[41,71.6],[54,69.4],[70,71],[88,68.4],[103,71.8],[119,69],[133,71.6],[148,69.4],[165.5,70]],[[14.5,70],[30,71.4],[45,68.8],[61,71.4],[76,69],[94,71.8],[108,68.6],[124,71],[139,69],[152,71.4],[165.5,70]]]
 function arches(m){
  for(const [q,c] of axles.entries()){
-  const at=(a,r,d)=>{const t=a*PI/180,s=c-r*cos(t),y=hub+r*sin(t);return [out(s,y)+d,y,s]},folds=bends[q],all=[]
+  const at=(a,r,d)=>{const t=a*PI/180,s=c-r*cos(t),y=hub+r*sin(t);return [out(s,y)+d,y,s]},folds=bends[q].map(([a,r])=>[a,70+(r-70)*.6]),all=[]
   folds.slice(1).forEach(([b,v],k)=>{
    const [a,u]=folds[k],n=k===folds.length-2?4:3,flat=(a,r)=>[r*cos(a*PI/180),r*sin(a*PI/180)]
-   for(let i=0;i<(k===folds.length-2?n+1:n);i++){const f=i/n,[x,y]=blend(flat(a,u),flat(b,v),f);all.push([lerp(a,b,f),Math.hypot(x,y),k])}
+   for(let i=0;i<(k===folds.length-2?n+1:n);i++){const f=i/n,[x,y]=blend(flat(a,u),flat(b,v),f);all.push([lerp(a,b,f),lerp(Math.hypot(x,y),lerp(u,v,f),.6),k])}
   })
   const up=[pale,lid,pale,side,pale,lid,pale,side,pale,side],crest=[lid,roof,side,lid,roof,pale,roof,lid,roof,pale],inner=k=>{const a=folds[k][0];return a>40&&a<118?umber:k%2?fold:brown}
-  m.loft(all.map(([a,r])=>[at(a,81.8,-.6),at(a,80.4,.9),at(a,76.4,7),at(a,r+.8,10.8),at(a,r-.6,9.8),at(a,r+1,-20)]),(j,i)=>{const k=all[j][2];return i<1?side:i<2?up[k]:i<3?crest[k]:i<4?edge:inner(k)+.5},{out:[1,.1,0]})
+  m.loft(all.map(([a,r])=>[at(a,81.8,-.6),at(a,80.4,.9),at(a,76.4,7),at(a,r+.8,10.8),at(a,r-.6,9.8),at(a,r+.4,-40)]),(j,i)=>{const k=all[j][2];return i<1?side:i<2?up[k]:i<3?crest[k]:i<4?edge:inner(k)+.5},{out:[1,.1,0]})
   const depth=rail(...all.map(([a,r])=>[a,r])),lip=m.panel((a,k)=>k<.5?at(a,lerp(80.6,76.4,2*k),lerp(.7,7,2*k)):at(a,lerp(76.4,depth(a)+.8,2*k-1),lerp(7,10.8,2*k-1)),[90,.3],[1,.1,0],both,.02)
   m.wire(all.map(([a,r])=>at(a,r,10.6)),1.25,ink)
   // The line where the strip is stuck on breaks off here and there.
@@ -4139,7 +4145,7 @@ function arches(m){
   folds.slice(1,-1).forEach(([a,r],i)=>{
    const d=[5,-6,4,-3,6,-5,3][i%7],k=[.35,.1,.5,.25,.05,.4][i%6]
    m.line(lip,[[a,.97],[a+d*.2,.75],[a+d*.45,.51],[a+d*.8,lerp(.5,k,.6)],[a+d,k*.8]],1.5,i%3?umber:ink,{n:1,lift:.7,taper:t=>1-.8*t});m.line(lip,[[a+1.8,.95],[a+1.8+d*.3,.52]],1.1,edge,{n:1,lift:.6,taper:t=>1-.6*t})
-   m.wire([at(a,r-.4,9.6),at(a,r+.4,-19)],.7,ink)
+   m.wire([at(a,r-.4,9.6),at(a,r,-39)],.7,ink)
   })
  }
 }
@@ -4154,19 +4160,21 @@ function sills(m){
  for(const y of [66,55,43])m.line(nose,[[158,y],[166,y-1.4]],1.2,ink,{n:1,lift:.5})
 }
 function mirrors(m){
- m.box([150,196.6],[181.6,225.4],[234,256.6],{top:roof,wall:side,front:side,rear:side,under:fold},both)
+ // A box with its corners knocked round. RING goes from the top inner corner by
+ // way of the outer ones, and D is how far it is drawn in.
+ const ring=d=>[[158,217],[188.6,217],[188.6,190],[158,190]].flatMap(([x,y],q)=>[0,1,2].map(k=>{const a=PI*(1-q/2-k/4);return [x+(8-d)*cos(a),y+(8.4-d)*sin(a)]})),up=(d,s)=>ring(d).map(p=>[...p,s])
+ m.prism([up(2.6,234),up(0,237.4),up(0,253.6),up(1.4,256.8)],(j,i)=>i<4?roof:i<7?side:i<10?fold:face,{ends:[face,face]})
  // The front is folded like an envelope, and so is the back.
- for(const [s,up,tones] of [[234,-1,[pale,side,fold,face]],[257,1,[pale,side,shade,face]]]){
-  const on=m.panel((x,y)=>[x,y,s],[170,200],[0,0,up]),c=[[152,224.4],[196.4,224.4],[196.4,182.6],[151.6,182.6]],o=up<0?[173,200]:[176,205]
-  c.forEach((p,i)=>m.art(on,[p,c[(i+1)%4],o],tones[i],.3,{cell:40}));c.forEach((p,i)=>m.line(on,[p,blend(p,o,.5),blend(p,o,i%2?.94:.8)],i%2?1:1.4,i%2?pencil:brown,{lift:.7,taper:t=>1-.7*t}))
-  m.line(on,[...c,c[0]],1.5,edge,{n:1,lift:.6})
+ for(const [s,z,d,tones] of [[234,-1,2.8,[pale,side,fold,face]],[256.8,1,1.6,[pale,side,shade,face]]]){
+  const on=m.panel((x,y)=>[x,y,s],[170,200],[0,0,z]),c=ring(d),o=z<0?[173,201]:[176,204.6]
+  for(const i of [0,1,2,3]){const p=c[3*i+1];m.art(on,[p,c[3*i+2],c[(3*i+3)%12],c[(3*i+4)%12],o],tones[i],.3,{cell:40});m.line(on,[p,blend(p,o,.5),blend(p,o,i%2?.94:.8)],i%2?1:1.4,i%2?pencil:brown,{lift:.7,taper:t=>1-.7*t})}
+  m.line(on,[...ring(d+.9),ring(d+.9)[0]],1.3,edge,{n:1,lift:.6})
  }
- const out=m.panel(...facing(196.6,both)),top=m.panel((x,s)=>[x,225.4,s],[170,245],[0,1,0]);m.comb(out,[253.6,224.6],[253.6,182.6],5);for(const s of [239.6,245.6])m.line(out,[[s,223],[s-.6,203],[s,184]],1,fold,{lift:.4})
- m.line(out,[[235,224.4],[256,224.4]],1.4,edge,{n:1,lift:.4});m.line(out,[[235.2,224],[235.2,183]],1.3,edge,{n:1,lift:.4});m.line(top,[[153,235],[196,235]],1.2,edge,{n:1,lift:.4});m.line(top,[[154,239],[176,241],[195,239.4]],1.5,ink,{lift:.5,taper:t=>1-.5*t});m.wire([[196.7,225.4,234],[196.7,225.4,256.6]],.7,ink)
- for(const [x,y,s,u,v,w] of [[151,225.4,234,196.6,225.4,234],[196.7,225.4,234,196.7,181.8,234]])m.wire([[x,y,s],[u,v,w]],.8,ink)
+ const out=m.panel(...facing(196.6,both)),top=m.panel((x,s)=>[x,225.4,s],[170,245],[0,1,0]);m.comb(out,[252.6,216.4],[252.6,190.6],4.2);for(const s of [241.4,246.4])m.line(out,[[s,216],[s-.6,203],[s,191]],1,fold,{lift:.4})
+ m.line(top,[[159,240],[176,242],[188,240.4]],1.4,ink,{lift:.5,taper:t=>1-.5*t});m.wire([...up(-.1,237.2),up(-.1,237.2)[0]],.75,ink);m.wire([...up(-.1,253.8),up(-.1,253.8)[0]].slice(0,7),.6,umber)
  // The arm: a flat strip from the door to the face of the mirror.
- const arm=[[138,[189,220.6],[187.4,235],[171,246.6],[170.4,222]],[150,[191.4,221],[190,236],[174.6,246],[173.6,222.6]],[163,[202,226.6],[201.4,238],[186,243],[185.6,228]],[169,[204.4,229],[204.4,236],[189,238],[188.6,230.6]]].map(([x,...p])=>p.map(([y,s])=>[x,y,s]))
- m.prism(arm,(j,i)=>[roof,side,fold,j?lid:pale][i],{ends:[fold,side]});for(const i of [0,1,2,3])m.wire(arm.map(r=>r[i]),.85,ink);m.wire([...arm[3],arm[3][0]],.8,ink)
+ const arm=[[138,[190,218],[188,235],[170,246.6],[168.6,219.6]],[150,[191.6,218.6],[190,236],[173,246],[171.6,220]],[163,[201,223.6],[200.4,238],[184.6,243],[183.6,224.6]],[170.6,[203.4,225.4],[203.4,238],[187,240],[186,226.6]]].map(([x,...p])=>p.map(([y,s])=>[x,y,s]))
+ m.prism(arm,(j,i)=>[roof,side,fold,j?lid:pale][i],{ends:[fold,pale]});for(const i of [0,1,2,3])m.wire(arm.map(r=>r[i]),.85,ink);m.wire([...arm[3],arm[3][0]],.8,ink)
 }
 
 function floor(m){
@@ -4180,17 +4188,17 @@ const down=y=>y>79.7?79+(y-79.7)*.879:79-(79.7-y)*.89,F=text=>parse(text).map(l=
 const smooth=(text,n=3)=>{const [l]=parse(text);return modules.mesh.spline([...l,l[0]],n).slice(0,-1).map(([x,y])=>[-x-2,down(y)])}
 function front(m,body){
  // Bumper: a wide box over a narrow one, with an air intake cut out of it.
- body.box([-170,170],[50,79],[0,102])
+ body.box([-170,170],[50,79],[0,102],{step:50})
  const cheek=y=>y>38?lerp(101,94,(y-38)/12):lerp(105,101,(y-30)/8),rows=[30,34,38,44,50]
  body.fold([
   [rows.map(y=>seq(4,i=>[lerp(cheek(y),166,i/3),y,5])),face,[0,0,-1]],[rows.map(y=>seq(5,i=>[166,y,lerp(5,100,i/4)])),low,[1,0,0]],[rows.map(y=>seq(5,i=>[cheek(y),y,lerp(5,100,i/4)])),fold,[-1,0,0]],
   [seq(4,i=>seq(5,k=>[lerp(105,166,i/3),30,lerp(5,100,k/4)])),umber,[0,-1,0]],[rows.map(y=>seq(4,i=>[lerp(cheek(y),166,i/3),y,100])),shade,[0,0,1]]
- ],both)
+ ],both,(p,n)=>p[0]<105.1?[0,n[1],n[2]]:n)
  // The intake: a black gap over a strip of board.
- const inside=m.panel((x,y)=>[x,y,24],[0,40],[0,0,-1],once),strip=m.panel((x,y)=>[x,y,13],[0,36],[0,0,-1],once)
- m.box([-104,104],[31,39.6],[13,40],{top:pale});m.art(inside,[[-112,51],[112,51],[112,36],[-112,36]],pitch,0,{cell:50});m.line(strip,[[-104,38],[104,38]],1.5,edge,{n:1,lift:.5});m.art(strip,[[-37,39.4],[45,39.4],[43,31.4],[-35,31.4]],shade,.5,{cell:50});for(const x of [-93,-86,88,95])m.line(inside,[[x,49.6],[x,40]],1.4,slat,{n:1,lift:.8})
+ const inside=m.panel((x,y)=>[x,y,9.4],[0,40],[0,0,-1],once),strip=m.panel((x,y)=>[x,y,5.6],[0,36],[0,0,-1],once)
+ m.box([-104,104],[30.4,37.4],[5.6,9],{top:fold});m.art(inside,[[-112,51],[112,51],[112,36],[-112,36]],pitch,0,{cell:50});m.line(strip,[[-104,36.2],[104,36.2]],1.4,edge,{n:1,lift:.5});m.art(strip,[[-37,37],[45,37],[43,31.4],[-35,31.4]],shade,.5,{cell:50});for(const x of [-93,-86,88,95])m.line(inside,[[x,49.6],[x,40]],1.4,slat,{n:1,lift:.8})
  const on=m.panel((x,y)=>[x,y,0],[0,60],[0,0,-1],once),jowl=m.panel((x,y)=>[x,y,5],[130,40],[0,0,-1],once)
- m.line(on,[[-168,77.2],[0,77.4],[168,77.2]],2,edge,{n:1,lift:.5});m.wire(seq(9,i=>[lerp(-170,170,i/8),79,0]),.9,ink,{sides:once});body.wire(seq(5,i=>[170,79,lerp(0,102,i/4)]),.9,ink);body.wire([[170,79,0],[170,64,0],[170,50,0]],.8,ink);body.wire([[166,50,5],[166,30,5]],.8,ink);m.line(on,[[-168,53.4],[-60,53],[168,53.4]],1.1,edge,{n:1,lift:.5})
+ m.line(on,[[-168,77.2],[0,77.4],[168,77.2]],2,edge,{n:1,lift:.5});m.wire(seq(9,i=>[lerp(-170,170,i/8),79,0]),.9,ink,{sides:once});body.wire(seq(5,i=>[170,79,lerp(0,102,i/4)]),.9,ink);body.wire([[170,79,0],[170,64,0],[170,50,0]],.8,ink);body.wire([[166,50,5],[166,30,5]],.8,ink);m.line(on,[[-168,53.4],[-60,53],[168,53.4]],1.1,edge,{n:1,lift:.5});m.line(on,[[-169.4,50.7],[0,50.6],[169.4,50.7]],1.3,ink,{n:1,lift:.6})
  const wing=m.panel(...facing(170,both)),chin=m.panel(...facing(166,both));body.comb(wing,[2.8,78],[2.8,51.4],4.6);body.comb(chin,[7.8,49],[7.8,31],4.4);body.line(chin,[[5,48.6],[50,48.6],[100,48.6]],2.4,ink,{n:1,lift:.8});for(const k of both){m.line(on,[[k*167.6,77],[k*167.6,52]],1.4,edge,{n:1,lift:.5});m.line(jowl,[[k*163.8,49],[k*163.8,31.4]],1.3,edge,{n:1,lift:.5});m.line(jowl,[[k*94,48.8],[k*166,48.8]],2.2,ink,{n:1,lift:.8})}
  // Flutes along the top edge of each wing.
  for(const [a,b] of [[8,14],[17,26],[30,33],[38,56],[60,63],[68,75],[80,97]])body.line(wing,[[a,77.6],[(a+b)/2,77],[b,77.7]],1.5,ink,{n:1,lift:.6})
@@ -4203,7 +4211,7 @@ function front(m,body){
   ['84 108.4 79.6 111.4 79.6 124 84 139.6 92 146 110 149.2 130 149.8 139.4 146.6 142.4 135 141.2 121 137 112.4 124 107.8 102 107','85.4 111.4 84 121 87.6 135 95 142 110 144.2 129 144.2 135.8 141 137.6 130 136 118 130.8 111.8 118 110',[97,111.8,117.4,136],'103.4 134.6 107.6 134 107.4 129 104 126.6 101.6 129.6','129 143.6 135.4 140.6 137.2 130 135.8 119 131 112.4 126 111.4 128.6 126']]
  for(const [socket,light,pupil,glint,warm] of eyes){
   put(smooth(socket),ink,.5);const inner=smooth(light),c=inner.reduce((a,p)=>[a[0]+p[0]/inner.length,a[1]+p[1]/inner.length],[0,0]),grow=(kx,ky)=>inner.map(([x,y])=>[c[0]+(x-c[0])*kx,c[1]+(y-c[1])*ky])
-  put(grow(1.12,1.16),brown,.8);put(grow(1.05,1.07),ink,1.05);put(inner,lamp,1.3);put(smooth(warm),glow,1.5);const [l,w,b,t]=pupil;put([[l+2,b],[w-3,b+.4],[w-.4,b+2.6],[w,t-3],[w-2.6,t],[l+3,t-.4],[l+.2,t-3],[l-.4,b+3]].map(([x,y])=>[-x-2,down(y)]),ink,1.8);put(smooth(glint,2),lamp,2.1)
+  put(grow(1.09,1.12),brown,.8);put(grow(1.045,1.06),ink,1.05);put(inner,lamp,1.3);put(smooth(warm),glow,1.5);const [l,w,b,t]=pupil;put([[l+2,b],[w-3,b+.4],[w-.4,b+2.6],[w,t-3],[w-2.6,t],[l+3,t-.4],[l+.2,t-3],[l-.4,b+3]].map(([x,y])=>[-x-2,down(y)]),ink,1.8);put(smooth(glint,2),lamp,2.1)
  }
  m.scrawl(f,F('126 135.4 127.4 125 126 111.6'),2.2,ink,{lift:2});m.scrawl(f,F('122.6 117 130 119 137.4 119.6'),1.6,ink,{lift:2});m.scrawl(f,F('-128 141 -129 130 -128 118|88 114 96 117.6'),.9,seam,{lift:1.8})
  const grin=smooth('-65.8 106.8 -63.6 108.4 -58 108.4 -20 108.2 20 108.2 50 108.5 56 108.5 57.8 106.8 53.4 96.4 48.8 92.2 43 91.5 10 91.4 -30 91.4 -51 91.6 -56.6 92.4 -61.6 97',2);put(grin,ink,.5)
@@ -4213,7 +4221,7 @@ function front(m,body){
  m.line(f,[[-154.6,82],[-154,150.4],...seq(11,i=>[lerp(-140,140,i/10),150.5]),[154,150.4],[154.6,82]],1.6,edge,{n:1,lift:.5})
  // The number plate is paper, taped on over the bumper and the intake.
  const card=F('-48.6 78 37 78 37.2 39.6 -48.4 39.8')[0],plate=m.panel((x,y)=>[x,y,-1.6],[0,60],[0,0,-1],once)
- m.prism([card.map(([x,y])=>[x,y,-1.6]),card.map(([x,y])=>[x,y,4])],paperLow+.5,{sides:once,ends:[paper+.5,paperLow+.5]});m.line(plate,[...card,card[0]],1.7,ink,{n:1,lift:.5})
+ m.prism([card.map(([x,y])=>[x,y,-1.6]),card.map(([x,y])=>[x,y,.8])],paperLow+.5,{sides:once,ends:[paper+.5,paperLow+.5]});m.line(plate,[...card,card[0]],1.7,ink,{n:1,lift:.5})
  for(const q of ['-48 77.4 -39 77.4 -38 70.4 -48 70.8','26.4 77.4 36.6 77.4 36.6 70.2 26 70.6','-48 47 -37 42 -39 40.4 -48 40.4'])m.art(plate,F(q)[0],tape,.4)
  m.write(plate,'FAST',[37.4,down(51.6)],[-1.6,down(53)],[0,12.4],2.3,marker);m.write(plate,'-01',[-5,down(52.8)],[-28.6,down(53.2)],[0,12],2.3,marker);m.scrawl(plate,F('-22 47.6 8 47.8|-5 43.6 10 43.6'),1);m.scrawl(plate,F('19.6 47 25 46 31 48.6|22 42.8 25 48.6 28.4 42.6|20 44.4 30.4 45.4'),1.3)
 }
@@ -4224,9 +4232,9 @@ const B=(x,s)=>{const t=s-.178*(x+5),u=x+.22*(t-92);return [-.9*(u+18)+4,87+(t-8
 function bonnet(m){
  const on=m.panel(over,[60,100],[0,1,0],once),pen=(t,w=3,mat=marker,o)=>m.scrawl(on,t,w,mat,{to:B,lift:1.7,...o})
  m.strip(on,[18.4,-20.4],[62,22],{torn:[0,0]})
- pen('-105 121.5 -88 97 -72 72|-81.5 87 -82 98 -79.5 99 -73 94 -65 82 -59 73|-69 100 -60 87 -53 76.5|-77.5 113.4 -73 109.4|-61.5 100 -52 90.4 -45 83.4|-52.4 104 -48 98 -42 82 -34 65 -29.4 59.6|-46 105 -38 93 -29.6 80.6|-37.6 94 -40.4 103 -39 106.6 -36.4 105.6 -33 101.6')
- pen('-29 107 -29.4 98 -24.6 88.6 -16 83.6 -13 86.4 -15.6 94 -22 102.6 -29 107|-10.6 108 -15 111 -17.6 107 -13 101 -4 96 0 90 -1.4 86 -5 86.6 -8 89.4|4.4 107.6 0 112.4 -2.6 108 1 97.6 7 89.6 13 88.6 14.4 93.4|7.4 112 14.4 101 23 89.6|14.4 101 13.4 110 15.4 112.6 19.6 108.6|22.4 112 28 102 34.4 92|13.6 126.4 17.6 121.6')
- pen('28.4 115 38 97 51 76.6|31.4 109 31 116 37 114.6 45 104 46 96.4 43 95 39 97.4|37 132.4 46 116 56 99.6 61 94.6 63.4 100|40.6 116.4 47 117.4 53 119.4')
+ // Each letter leans, so that the word stands up when seen from the corner.
+ const [from,foot,wide,high,slant,climb]=[80,86,3.5,6.2,.34,.06];let x=0
+ for(const c of 'hiyroscript'){const at=x;m.scrawl(on,small[c],3,marker,{n:3,lift:1.7,to:(u,v)=>{const d=(at+u)*wide;return [from-d+slant*v*high,foot+v*high+d*climb]}});x+=max(...small[c].flat().map(p=>p[0]))+1.5}
  pen('-17.4 61.6 8 67 34 71.6|34 71.6 28.4 58.6|28.4 58.6 31 56.4 45 59 58 60',3.2);pen('-51 57 -49 53.4 -41 61.6',1,pencil)
  const mark=(t,w,mat,c)=>m.scrawl(on,t,w,mat,{to:(x,s)=>[.35*(s-c)-x,s],lift:.9})
  mark('95.4 64.6 91 71 85.4 70.4 84 63.4 88 54 95.6 44.4 103 52 109 60 108.4 68 103 71.4 98 68.6 95 62.4|87 68.4 85.6 62 90 53',2.5,marker,58)
@@ -4253,7 +4261,7 @@ function creases(m){
 // Tape over the roof, both ways.
 function roofing(m){
  const on=m.panel(above,[0,500],[0,1,0],once),lip=m.panel((x,v)=>screen(x/out(post(190.5+v),190.5+v),v/99.5),[0,90],[0,1,-1],once),line=(l,w,mat,o)=>m.line(on,l,w,mat,{n:2,lift:.5,...o})
- m.strip(on,[491,535],[-140,140],{torn:[0,0],swap:true,lift:.5,shine:false});m.strip(on,[-19,20],[298,742],{torn:[0,0],lift:1.6,shine:false});for(const [x,a,b] of [[-10,330,372],[11,392,430],[-8,560,612],[12,640,700]])m.line(on,[[x,a],[x+.6,b]],.9,tapeHi,{n:1,lift:2.8});m.strip(lip,[-19,20],[99,79],{torn:[0,0],shine:false})
+ m.strip(on,[491,535],[-140,140],{torn:[0,0],swap:true,lift:.5,shine:false,tones:[tapeTop,roof]});m.strip(on,[-19,20],[298,742],{torn:[0,0],lift:1.6,shine:false,tones:[tapeHi,tapeTop]});for(const [x,a,b] of [[-10,330,372],[11,392,430],[-8,560,612],[12,640,700]])m.line(on,[[x,a],[x+.6,b]],.9,lamp,{n:1,lift:2.8});m.strip(lip,[-19,20],[99,79],{torn:[0,0],shine:false,tones:[tapeHi,tapeTop]})
  const by=m.panel(beside,[500,270],[1,0,0]);m.strip(by,[491,535],[289.8,256.6],{lift:.9})
  line([[-128,301],[0,301],[128,301]],1.8,edge);line([[-146,739],[0,739],[146,739]],1.8,edge);for(const k of both)line([[k*127,301],[k*136,520],[k*146,739]],1.8,edge)
  for(const [x,s,u,v] of [[126,302,96,340],[-126,302,-94,336],[146,737,112,694],[-146,737,-110,698]])line([[x,s],[lerp(x,u,.5),lerp(s,v,.45)],[u,v]],1.8,shade,{taper:t=>1-.8*t})
@@ -4327,7 +4335,7 @@ function rightSide(m){
  // Fender.
  pen('102 122.8 90 123.6 79 123.4 57 120.4|53 117.4 62 119 75 118 66 116.6 57 117.4|88 117 83.6 115.6',1.5);pen('95 111.6 75 111.4 58 111.6 46.4 108 58 107.6 75 109.4 90 110 72 106 46 100.6 60 102.6 84 104.6 70 102 60 100.6 83 100.6 72 97.6 61 96.6 78 98|79 95 82 90.6 66 92.4 57 94.4|88 98 85 98',1.7);pen('53 117.4 42 116.4 34 114',.8,pencil);pen('90 113.4 72 113 56 113.4|86 107.4 68 104 52 105|82 101.6 66 98.6|60 109 68 104.6 60 101 70 97',2.1);pen('98 113.6 76 115.6 50 113.4|92 106.4 70 109 48 105.6|86 97 70 95 60 98.4',1)
  // Along the box, from the tail.
- pen('670 247 671 253 677 259.4 684 261.4 691 258 694.4 250 693 241 687 231 678 221 668.6 213.6 663 221 654 232 646 244 643 254 646 262 652 264.4 660 261 666 254 670 247',7.4)
+ pen('670 246.4 673.4 255.4 683 261 692.6 255.6 693 242 683 226 668.6 213.6|668.6 213.6 655 230.6 644.4 248 645.4 261 654 264.4 664 257.4 670 246.4',7.6,marker,{n:7})
  pen('581.4 251 582.6 267.6 573 260.4 567.6 276 563 259.4 551 271.4 555.6 253.6',2,crayon);pen('581 252.6 569 253.6 555.6 253.4|586 250.6 580 250 565 249.6 552 249.8|580 250 579.8 247.4|558.6 250 559 247.4',1.7,crayon);pen('567.2 275.4 566.8 276.6|550.4 271.6 549.8 272.2|582.8 268 582.4 269',3.2,crayon)
  label(m,on,'614 235.4 505 225.6 514.4 157.2 623 170.6','619.6 229 604 238 599 234.4 615.4 219|516.4 227 505.4 224.4 500 216 504 211 509 215 518 222|526 161 514 170.4 510.4 169.4 507 163.6 525.4 155.6 530 157|627 181 622 182.4 613 167 616 165 624 168','572 236 547.6 234 546.8 225.4 571.4 223.6')
  m.write(on,'TO:',[608.4,215.2],[591.6,214.8],[-.8,8],1.9,marker,top);m.write(on,'FAST',[584.6,212],[557.4,209.8],[-.8,8.8],1.9,marker,top);m.write(on,'LANE',[551.4,208.4],[521,205.8],[-1.6,8.8],1.9,marker,top);pen('588 206.6 560 203.6 527.6 199.8',1.4,marker,top);pen('529 194.6 520.4 198.4|521 202.2 516.6 199',1.7,marker,top)
@@ -4347,7 +4355,7 @@ function rightSide(m){
 
 // The back, as seen from behind.
 function rear(m,body){
- body.box([-170,170],[49,78],[690,757],{front:brown,rear:back});body.box([-166,166],[30,49],[691,753],{front:brown,rear:back})
+ body.box([-170,170],[49,78],[690,757],{front:brown,rear:back,step:49});body.box([-166,166],[30,49],[691,753],{front:brown,rear:back})
  const on=m.panel(behind,[0,200],[0,0,1],once),pen=(t,w,mat,o)=>m.scrawl(on,t,w,mat,o),bar=m.panel((x,y)=>[x,y,757],[0,60],[0,0,1],once),under=m.panel((x,y)=>[x,y,753],[0,40],[0,0,1],once),line=(l,w,mat,o)=>m.line(on,l,w,mat,{n:2,lift:.8,...o})
  // Flaps folded in round the edge, and the light on them.
  m.art(on,[[-150,288],[150,288],[132,276],[-132,276]],pale,.35,{cell:30});m.art(on,[[-151,286],[-134.6,274],[-134.6,98],[-153,80]],pale,.35,{cell:30});m.art(on,[[151,286],[134,274],[134,98],[153,80]],low,.35,{cell:30})
@@ -4360,9 +4368,9 @@ function rear(m,body){
  pen('-83.6 166 -100 160 -118 151 -134 143 -147 131 -134 138 -118 143.4 -108.6 150',1.5);pen('-125 163 -135 151 -141 142|-121 151 -133 143.4',.9);pen('-97 148 -108 143 -126 132.4 -148 117 -134 124 -115 135 -97 146.6|-122 138 -140 126',1.6);pen('-100 139 -112 132 -127 122 -137 112.6 -124 118 -103 130',2.1);pen('-104 129 -117 121 -124.6 109.6 -115.6 113.2',1.4)
  pen('-113 97 -95 104 -80 111 -54 116.4 -62 108 -80 98 -100 83',2.4,crayon);pen('-98 93.6 -82 96 -68 100.4 -54 99.6',2.1,crayon);pen('101 98.6 108 102 118 104.4',1.3,umber);pen('137.6 103 138.8 102.6|135.4 111 137 112|146 108 146.6 105|141 96 143 94',1.8,umber)
  // The handle.
- m.art(on,[[-20,108],[22,108],[21,100.6],[-18,100.4]],fold,.4);m.brick([-23,24],[107.6,118.4],[741,749],{top:slat+.5,wall:ink,back:cap+.5},{b:2,sides:once});const grip=m.panel((x,y)=>[x,y,749],[0,113],[0,0,1],once);m.art(grip,[[-18,116],[19,116],[20,111.6],[-19,111.6]],slat,.4);m.line(grip,[[-20.6,109.8],[-20.6,116.2],[21.6,116.2],[21.6,109.8],[-20.6,109.8]],1.8,ink,{n:1,lift:.6})
+ m.art(on,[[-20,108],[22,108],[21,100.6],[-18,100.4]],fold,.4);m.brick([-23,24],[107.6,118.4],[741,749],{top:slat+.5,wall:ink,back:streak+.5},{b:2,sides:once});const grip=m.panel((x,y)=>[x,y,749],[0,113],[0,0,1],once);m.art(grip,[[-18,116],[19,116],[20,111.6],[-19,111.6]],slat,.4);m.line(grip,[[-20.6,109.8],[-20.6,116.2],[21.6,116.2],[21.6,109.8],[-20.6,109.8]],1.8,ink,{n:1,lift:.6})
  // The bumper.
- m.line(bar,[[-167,75],[0,75.2],[167,75]],2.2,edge,{n:1,lift:.5});for(const [x,p] of [[-136,bar],[134,bar]]){m.line(p,[[x,77],[x,50.6]],1.1,umber,{n:1,lift:.6});m.line(under,[[x+.6,48],[x+1,31.4]],1.1,umber,{n:1,lift:.6})}
+ m.line(bar,[[-167,75],[0,75.2],[167,75]],2.2,edge,{n:1,lift:.5});m.line(bar,[[-169.4,49.7],[0,49.6],[169.4,49.7]],1.3,ink,{n:1,lift:.6});for(const [x,p] of [[-136,bar],[134,bar]]){m.line(p,[[x,77],[x,50.6]],1.1,umber,{n:1,lift:.6});m.line(under,[[x+.6,48],[x+1,31.4]],1.1,umber,{n:1,lift:.6})}
  m.wire(seq(9,i=>[lerp(-170,170,i/8),78,757]),.9,ink,{sides:once});body.wire(seq(4,i=>[170,78,lerp(690,757,i/3)]),.9,ink);body.wire([[170,78,757],[170,64,757],[170,49,757]],.8,ink);body.wire([[166,49,753],[166,30,753]],.8,ink);m.line(under,seq(9,i=>[lerp(-166,166,i/8),47.6]),2.4,ink,{n:1,lift:.5});for(const [a,b] of [[-150,-132],[-96,-92],[-61,-28],[-20,-16],[34,70],[77,81],[112,150]])m.line(bar,[[a,76.9],[b,76.7]],1.2,ink,{n:1,lift:.7})
  for(const k of both){m.line(bar,[[k*168,76.6],[k*168,51]],1.5,edge,{n:1,lift:.5});m.line(under,[[k*164,48],[k*164,31.4]],1.3,edge,{n:1,lift:.5});m.line(bar,[[k*157,75],[k*159,62],[k*155,53]],.9,shade,{lift:.4})}
  const wing=m.panel(...facing(170,both)),chin=m.panel(...facing(166,both));body.comb(wing,[754.4,77],[754.4,50.4],4.2);body.comb(chin,[750.6,48],[750.6,31],4);body.line(chin,[[691,47.8],[753,47.8]],2.2,ink,{n:1,lift:.8})
@@ -4379,8 +4387,8 @@ function wheel(side,q,detail){
  const on=m.panel((u,v)=>[152.6,hub+v,axles[q]-u],[0,0],[1,0,0],sides,.3),o={sides,cell:80,step:80},disc=(r,x=0,y=0,k=detail?22:12)=>seq(k,i=>[x+r*cos(tau*i/k),y+r*sin(tau*i/k)])
  if(detail){const ring=(r,w,mat,a=0,b=1)=>m.line(m.panel((u,v)=>[165.2,hub+v,axles[q]-u],[0,40],[1,0,0],sides,.3),seq(33,i=>{const t=tau*lerp(a,b,i/32);return [r*cos(t),r*sin(t)]}),w,mat,{n:1,lift:.5});ring(47,1.1,ink)}
  m.line(on,seq(25,i=>[34*cos(tau*i/24),34*sin(tau*i/24)]),1.3,rimLow,{n:1,lift:.6,sides})
- for(let i=0;i<4;i++){const x=19.6*cos(i*PI/2),y=19.6*sin(i*PI/2);m.art(on,disc(4,x,y,12),ink,.8,o);if(detail)m.art(on,disc(2.2,x+.5,y-.4,10),cap,1.2,o)}
- m.art(on,disc(12.4),ink,.8,o);m.art(on,disc(9.6),cap,1.4,o);if(detail)m.art(on,seq(9,i=>[7*cos(PI*(i/8)+.4),7*sin(PI*(i/8)+.4)]),slat,1.8,o)
+ for(let i=0;i<4;i++){const x=19.6*cos(i*PI/2),y=19.6*sin(i*PI/2);m.art(on,disc(4,x,y,12),ink,.8,o);if(detail)m.art(on,disc(2.2,x+.5,y-.4,10),streak,1.2,o)}
+ m.art(on,disc(12.4),ink,.8,o);m.art(on,disc(9.6),streak,1.4,o);if(detail)m.art(on,seq(9,i=>[7*cos(PI*(i/8)+.4),7*sin(PI*(i/8)+.4)]),slat,1.8,o)
  return m.finish()
 }
 // The outline of a wheel: a closed drum, so that no gap shows through the rim.
