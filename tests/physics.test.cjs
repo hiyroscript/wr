@@ -11,7 +11,8 @@ const draw=html.slice(html.indexOf('function seat('),html.indexOf('function grid
 const garage=Array.from(html.matchAll(/return \{name:'([^']+)',.*half:(\[[\d.,]+\])(?:,ultimate:'(\w+)')?/g),
  m=>({name:m[1],half:JSON.parse(m[2]),ultimate:m[3]}))
 const halo=garage.findIndex(c=>c.name==='black hoop-wing car')
-const {newRace,road,step,seat,activateUltimate,cooldownLeft,topSpeed,boosted,burn,refill,laps,lapLength,finish}=Function('garage',
+const coupe=garage.findIndex(c=>c.name==='red coupe')
+const {newRace,road,step,seat,activateUltimate,onFire,cooldownLeft,topSpeed,boosted,burn,refill,laps,lapLength,finish}=Function('garage',
  'const modules={}\n'+physics+draw+'\nreturn {...modules.race,seat}')(garage)
 
 function solo(s=0,x=0,v=0){
@@ -200,8 +201,8 @@ test('rivals never boost',()=>{
  assert.ok(r.rivals.every(c=>!c.boost&&c.fuel===1&&c.v<=topSpeed))
 })
 
-test('only the black hoop-wing car charges an ultimate, 60 seconds after GO',()=>{
- assert.ok(halo>=0)
+test('only the hoop-wing car and red coupe charge an ultimate, 60 seconds after GO',()=>{
+ assert.ok(halo>=0&&coupe>=0)
  const r=newRace(),p=r.player
  seat(p,halo)
  assert.ok(!activateUltimate(r))
@@ -211,7 +212,7 @@ test('only the black hoop-wing car charges an ultimate, 60 seconds after GO',()=
  assert.ok(!activateUltimate(r))
  cruise(r,1/120,false)
  for(let i=0;i<garage.length;i++){
-  if(i===halo)continue
+  if(i===halo||i===coupe)continue
   seat(p,i)
   assert.ok(!activateUltimate(r))
  }
@@ -220,6 +221,107 @@ test('only the black hoop-wing car charges an ultimate, 60 seconds after GO',()=
  assert.equal(activateUltimate(r),'boost')
  assert.equal(p.s,s)
  assert.equal(p.v,v*1.1)
+})
+
+test('one tap ignites the coupe for the full speed bonus, with no second action',()=>{
+ const r=solo(0,0,topSpeed),p=r.player
+ seat(p,coupe)
+ r.time=60-1/120
+ assert.ok(!onFire(r)&&!activateUltimate(r))
+ cruise(r,1/120,false)
+ assert.equal(activateUltimate(r),'boost')
+ assert.ok(onFire(r)&&!r.canTeleport)
+ assert.equal(p.v,topSpeed*1.1)
+ const before=p.s
+ assert.ok(!activateUltimate(r))
+ assert.equal(p.s,before)
+ cruise(r,1,true)
+ assert.equal(p.v,boosted*1.1)
+ cruise(r,14-1/120,false)
+ assert.ok(onFire(r)&&!activateUltimate(r))
+ cruise(r,1/120,false)
+ assert.ok(!onFire(r)&&!activateUltimate(r))
+ assert.ok(Math.abs(p.v-topSpeed)<1e-9)
+ assert.ok(Math.abs(cooldownLeft(r)-60)<1e-9)
+ cruise(r,60,false)
+ assert.ok(activateUltimate(r)&&onFire(r))
+})
+
+function traffic(speed=40){
+ const r=newRace()
+ r.time=60
+ r.cars.forEach((c,i)=>{
+  seat(c,coupe+i)
+  Object.assign(c,{s:20+25*i,x:0,v:speed,command:0,think:10})
+ })
+ return r
+}
+
+test('ignition catches every touching rival, including lapped traffic, without hitting a near miss',()=>{
+ const r=traffic(),[front,side,miss]=r.rivals
+ front.s=r.player.s+lapLength+4.4
+ Object.assign(side,{s:r.player.s,x:-2.32})
+ Object.assign(miss,{s:r.player.s,x:2.33})
+ activateUltimate(r)
+ assert.equal(front.respawnAt,62)
+ assert.equal(side.respawnAt,62)
+ assert.ok(!miss.respawnAt&&!r.player.respawnAt)
+ drive(r,.1)
+ assert.ok(r.player.v>44)
+ assert.equal(r.player.bump,0)
+ assert.ok(!miss.respawnAt)
+})
+
+test('a rear impact during fire takes the attacker out of play for exactly two seconds',()=>{
+ const r=traffic(10),c=r.rivals[0]
+ Object.assign(c,{s:r.player.s-4.5,v:55})
+ const {model,phase}=c
+ activateUltimate(r)
+ assert.ok(!c.respawnAt)
+ step(r,0,1/120)
+ const {s,x}=c
+ assert.equal(c.respawnAt,r.time+2)
+ assert.ok(r.player.v<12&&r.player.bump===0)
+ // Another rival goes straight through the empty space.
+ const next=r.rivals[1]
+ Object.assign(next,{s:s-5,x,v:10})
+ drive(r,.5)
+ assert.ok(next.s>s&&next.bump===0)
+ drive(r,1.5-1/120)
+ assert.ok(c.respawnAt&&c.s===s&&c.x===x&&c.v===0)
+ step(r,0,1/120)
+ assert.ok(!c.respawnAt&&c.s===s&&c.x===x)
+ assert.equal(c.model,model)
+ assert.equal(c.phase,phase)
+ drive(r,.1)
+ assert.ok(c.v>0&&c.s>s)
+})
+
+test('respawning rivals get clear lanes even when the burning coupe stays put',()=>{
+ const r=traffic(0)
+ for(const c of r.rivals)c.s=r.player.s
+ activateUltimate(r)
+ drive(r,2,0,120,true)
+ for(const c of r.rivals){
+  assert.ok(!c.respawnAt&&Math.abs(c.x)<=7.06+1e-9)
+  for(const q of r.cars)if(q!==c)assert.ok(Math.abs(c.x-q.x)>2.32)
+ }
+})
+
+test('a late hit still respawns after fire expires and normal collisions return',()=>{
+ const r=traffic(),[c,other]=r.rivals
+ activateUltimate(r)
+ r.time=74.9
+ c.s=r.player.s+4.41
+ step(r,0,1/120)
+ assert.ok(c.respawnAt)
+ drive(r,.2)
+ assert.ok(!onFire(r)&&c.respawnAt)
+ Object.assign(other,{s:r.player.s+4.41,v:10})
+ step(r,0,1/120)
+ assert.ok(!other.respawnAt&&other.v>20&&r.player.bump>0)
+ drive(r,1.8)
+ assert.ok(!c.respawnAt&&c.v>0)
 })
 
 test('one optional teleport keeps the full 15-second bonus, then charging takes 60 seconds',()=>{

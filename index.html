@@ -363,7 +363,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 </style>
 </head>
 <body>
-<main id="game" aria-label="City Grand Prix. Three laps. Four racers. A box draws your car at random before the countdown, and no two racers share a car. You drive the car nearest the camera. Your opponents are marked CPU 1, CPU 2 and CPU 3. Hold the left or right half of the screen, the arrow keys, or A and D to steer. Press either brake pedal, the down arrow or S to brake, and brake in a turn to powerslide. Hold the flame button, the up arrow or W to boost. Emptying the boost bar locks it until it refills. The black hoop-wing car charges its ultimate in 60 seconds. Tap ULT or press E for 10% extra speed for 15 seconds. Tap again while active to teleport forward once. Only acceleration is automatic. Steer through every bend and away from barriers.">
+<main id="game" aria-label="City Grand Prix. Three laps. Four racers. A box draws your car at random before the countdown, and no two racers share a car. You drive the car nearest the camera. Your opponents are marked CPU 1, CPU 2 and CPU 3. Hold the left or right half of the screen, the arrow keys, or A and D to steer. Press either brake pedal, the down arrow or S to brake, and brake in a turn to powerslide. Hold the flame button, the up arrow or W to boost. Emptying the boost bar locks it until it refills. The red coupe and black hoop-wing car charge their ultimates in 60 seconds. Tap ULT or press E for 10% extra speed for 15 seconds. The red coupe catches fire immediately. Cars that touch it explode and respawn two seconds later. In the black car, tap again while active to teleport forward once. Only acceleration is automatic. Steer through every bend and away from barriers.">
   <canvas id="world" aria-hidden="true"></canvas>
   <div class="vignette"></div>
   <div id="position" class="display">
@@ -966,7 +966,7 @@ function createCoupe(){
  for(const [a,b,x] of [[86,685,94],[273,540,150],[93,136,144],[678,695,138]]){
   belly.solid([[-x,19,a],[x,19,a],[x,19,b],[-x,19,b]],[[-x,29,a],[x,29,a],[x,29,b],[-x,29,b]],under)
  }
- return {name:'red coupe',shell:body.finish(),nose:nose.finish(),tail:tail.finish(),hood:hood.finish(),belly:belly.finish(),wheels,paints,pipes:[[.593,.29,-2.12],[.763,.29,-2.12]],height:1.43,half:[1.09,2.19]}
+ return {name:'red coupe',shell:body.finish(),nose:nose.finish(),tail:tail.finish(),hood:hood.finish(),belly:belly.finish(),wheels,paints,pipes:[[.593,.29,-2.12],[.763,.29,-2.12]],height:1.43,half:[1.09,2.19],ultimate:'fire'}
 }
 
 return {createCoupe}
@@ -3564,7 +3564,7 @@ const laps=3,topSpeed=60,lapLength=3600,finish=lapLength*laps,wall=8.22
 // Boost adds 5% to top speed. A full tank burns for BURN seconds and takes
 // REFILL seconds to fill again.
 const boosted=topSpeed*1.05,burn=3,refill=5
-const cooldown=60,ultimateDuration=15,ultimateSpeed=1.10,teleportDistance=30
+const cooldown=60,ultimateDuration=15,ultimateSpeed=1.10,teleportDistance=30,respawnDelay=2
 // All models share the same handling. Distances are metres, time is
 // seconds and forces below are per unit mass.
 const wide=1.16,long=2.2
@@ -3610,7 +3610,7 @@ function gap(a,b){
 }
 function car(s,x){
  const heading=road(s).angle
- return {s,x,model:0,travel:0,v:0,heading,course:heading,view:heading,yaw:0,lock:0,steer:0,slide:0,slip:0,shove:0,roll:0,sway:0,pitch:0,dive:0,rumble:0,bump:0,blocked:0,fuel:1,spent:false,boost:false,boostHeld:false,flame:0,finishTime:null}
+ return {s,x,model:0,travel:0,v:0,heading,course:heading,view:heading,yaw:0,lock:0,steer:0,slide:0,slip:0,shove:0,roll:0,sway:0,pitch:0,dive:0,rumble:0,bump:0,blocked:0,fuel:1,spent:false,boost:false,boostHeld:false,flame:0,finishTime:null,respawnAt:0}
 }
 // Four racers line up in staggered boxes. The player starts from the back.
 // Rivals pick different lines but use the same controls as the player.
@@ -3625,15 +3625,22 @@ function cooldownLeft(r){
  const left=r.ultimateAt-Math.max(0,r.time)
  return left>1e-9?left:0
 }
-// The first tap starts the speed bonus. One more tap during those 15
-// seconds can teleport without cutting the bonus short or extending it.
+function onFire(r){
+ return r.player.ultimate==='fire'&&!r.done&&r.ultimateEnd>0&&r.ultimateEnd-r.time>1e-9
+}
+function overlaps(a,b,margin=0){
+ return Math.abs(gap(a,b))<2*long+margin&&Math.abs(a.x-b.x)<2*wide+margin
+}
+// A tap ignites the coupe immediately, even if the bumpers already touch.
+// Only the hoop-wing car gets a second action during the speed bonus.
 function activateUltimate(r){
  const p=r.player
- if(r.done||p.ultimate!=='teleport'||cooldownLeft(r)>0)return
+ if(r.done||!p.ultimate||cooldownLeft(r)>0)return
  if(!r.ultimateEnd){
   r.ultimateEnd=r.time+ultimateDuration
-  r.canTeleport=true
+  r.canTeleport=p.ultimate==='teleport'
   p.v*=ultimateSpeed
+  if(onFire(r))for(const c of r.rivals)burnOnContact(r,c)
   return 'boost'
  }
  if(!r.canTeleport)return
@@ -3641,7 +3648,7 @@ function activateUltimate(r){
  p.s+=teleportDistance
  // Skip traffic on the way, but land short of an occupied spot, even
  // when the car in the way is on a different lap.
- while(r.rivals.some(c=>!c.recorded&&Math.abs(gap(c,p))<2*long&&Math.abs(c.x-p.x)<2*wide)){
+ while(r.rivals.some(c=>!c.recorded&&!c.respawnAt&&overlaps(c,p))){
   p.s--
   if(p.s<=previous){p.s=previous;return}
  }
@@ -3655,6 +3662,21 @@ function activateUltimate(r){
  return 'teleport'
 }
 
+function burnOnContact(r,c){
+ if(c.respawnAt||c.finishTime!==null||!overlaps(r.player,c,1e-9))return
+ c.respawnAt=r.time+respawnDelay
+ c.blastSpeed=(r.player.v+c.v)*.5
+ c.v=0
+}
+function respawn(r,c){
+ // Keep the same lap and distance. Each of the other three cars can
+ // block at most one of these four slots. Try the closest ones first.
+ const edge=wall-wide-.02
+ const lanes=[-edge,-edge/3,edge/3,edge].sort((a,b)=>Math.abs(a-c.x)-Math.abs(b-c.x))
+ const x=[c.x,...lanes].find(x=>!r.cars.some(q=>q!==c&&!q.respawnAt&&!q.recorded&&overlaps({s:c.s,x},q,.02)))
+ Object.assign(c,car(c.s,x),{model:c.model,think:0,command:0})
+}
+
 function pilot(c,cars,dt){
  c.think=(c.think||0)-dt
  if(c.think>0&&!c.blocked)return c.command
@@ -3664,7 +3686,7 @@ function pilot(c,cars,dt){
  // Steer around slow cars, and stay in the room left by those alongside.
  let left=-5.35,right=5.35,close=0
  for(const q of cars){
-  if(q===c)continue
+  if(q===c||q.respawnAt)continue
   const ahead=gap(q,c),near=Math.abs(ahead),room=2*wide+.9
   if(ahead>0&&ahead<55&&q.v<.72*c.v){
    lane=q.x<0?2.6:-2.6
@@ -3838,8 +3860,10 @@ function collide(a,b,side,impact){
 }
 // Resolve one pair. DS and DX are their distances before this step.
 function touch(r,key,p,c,ds,dx){
+ if(p.respawnAt||c.respawnAt||p.finishTime!==null||c.finishTime!==null)return
+ if(p===r.player&&onFire(r))return burnOnContact(r,c)
  const lateral=2*wide-Math.abs(p.x-c.x),longitudinal=2*long-Math.abs(gap(c,p))
- if(lateral<=0||longitudinal<=0||p.finishTime!==null||c.finishTime!==null)return
+ if(lateral<=0||longitudinal<=0)return
  const impact=!r.contacts[key]
  if(Math.abs(ds)>=2*long||(Math.abs(dx)<2*wide&&longitudinal<lateral)){
   const a=ds>=0?p:c,b=ds>=0?c:p
@@ -3862,11 +3886,14 @@ function step(r,turn,dt,brake=false,boost=false){
  if(prev<=0)dt=r.time
  const previous=p.s,pairs=[]
  cars.forEach((a,i)=>cars.slice(i+1).forEach((b,j)=>pairs.push([i*cars.length+i+1+j,a,b,gap(b,a),b.x-a.x])))
- const inputs=cars.map(c=>c===p?turn:pilot(c,cars,dt))
- cars.forEach((c,i)=>drive(c,inputs[i],dt,c===p&&brake,c===p&&boost,c===p&&r.ultimateEnd?ultimateSpeed:1))
+ const inputs=cars.map(c=>c===p?turn:c.respawnAt?0:pilot(c,cars,dt))
+ cars.forEach((c,i)=>{
+  if(!c.respawnAt)drive(c,inputs[i],dt,c===p&&brake,c===p&&boost,c===p&&r.ultimateEnd?ultimateSpeed:1)
+ })
  for(const key in r.contacts)r.contacts[key]=Math.max(0,r.contacts[key]-dt)
  // Parting one pair can push a car into the next, so go round more than once.
  for(let i=0;i<3;i++)for(const [key,a,b,ds,dx] of pairs)touch(r,key,a,b,ds,dx)
+ for(const c of r.rivals)if(c.respawnAt&&c.respawnAt-r.time<1e-9)respawn(r,c)
  if(r.ultimateEnd&&r.ultimateEnd-r.time<1e-9){
   p.v/=ultimateSpeed
   r.ultimateAt=r.ultimateEnd+cooldown
@@ -3891,7 +3918,7 @@ function progress(r,previous,dt){
  if(p.recorded){r.won=r.place===1;r.done=true;r.time=p.finishTime}
 }
 
-return {road,clamp,lapLength,gap,finish,newRace,step,activateUltimate,ultimateDuration,cooldown,cooldownLeft,topSpeed,boosted,burn,refill,laps}
+return {road,clamp,lapLength,gap,finish,newRace,step,activateUltimate,onFire,respawnDelay,ultimateDuration,cooldown,cooldownLeft,topSpeed,boosted,burn,refill,laps}
 })();
 modules.motor=(()=>{
 const {road,clamp}=modules.race
@@ -5186,7 +5213,15 @@ function hardware(canvas,gl,world,models){
    end=b.end
   }
   if(end>start)gl.drawArrays(gl.TRIANGLES,start,end-start)
-  for(const car of cars)drawVehicle(cam,car)
+  for(const car of cars)if(!cam.beforePlayer||car!==cars[0])drawVehicle(cam,car)
+  if(cam.beforePlayer){
+   // Composite the burst behind the player. Keep the scene's depth when
+   // drawing the car so nearby traffic can still pass in front of it.
+   g.drawImage(canvas,0,0)
+   gl.clear(gl.COLOR_BUFFER_BIT)
+   cam.beforePlayer()
+   drawVehicle(cam,cars[0])
+  }
   g.drawImage(canvas,0,0)
   return true
  }
@@ -5319,7 +5354,7 @@ function raster(world,models){
 return {raster}
 })();
 modules.renderer=(()=>{
-const {clamp,road,lapLength,gap,ultimateDuration}=modules.race
+const {clamp,road,lapLength,gap,onFire,respawnDelay,ultimateDuration}=modules.race
 const {makeCity,tunnelStart,tunnelEnd}=modules.city
 const {raster}=modules.raster
 const {poly,makeSky,random}=modules.scenery
@@ -5419,6 +5454,158 @@ function speedLines(g,cam,time,strength){
   poly(g,i%3?'#e1ffff':'#44edff',x*start,y*start,x*end-y*k,y*end+x*k,x*end+y*k,y*end-x*k)
  }
 }
+// Warm light on the paint and asphalt. Stretch the same soft falloff for
+// the pool under the car, the flame roots and the flash of an impact.
+function glow(g,x,y,w,h,alpha){
+ g.save()
+ g.translate(x,y);g.scale(w,h)
+ const light=g.createRadialGradient(0,0,0,0,0,1)
+ light.addColorStop(0,'#ffad38');light.addColorStop(.38,'#ff4c08a0');light.addColorStop(1,'#ff230000')
+ g.globalCompositeOperation='lighter';g.globalAlpha*=alpha
+ g.fillStyle=light;g.fillRect(-1,-1,2,2)
+ g.restore()
+}
+
+// Anchor the flames to the roof, flanks and rear valance. The centre of
+// the rear window and the stripes stay visible through the fire.
+const flames=[]
+for(const side of [-1,1]){
+ for(let i=0;i<8;i++)flames.push([side*(.05+.087*i),1.43-.003*i*i,-.18,.5+.038*i+.18*cos(i*3.3),.1])
+ for(let i=0;i<14;i++)flames.push([side*(1.05+.055*sin(i*2)),.89-.046*i,1.15-.24*i,1.18+.43*cos(i*1.63),.157])
+ for(let i=0;i<5;i++)flames.push([side*(.54+.105*i),.24+.025*cos(i*5),-2.15,.25+.024*i*i,.1])
+}
+// A small heat map shared by both renderers. Two layers of noise moving
+// upwards at different speeds curl the edges and break up the flame tips.
+let texture
+function heatMap(){
+ if(texture)return texture
+ const n=224,canvas=document.createElement('canvas')
+ canvas.width=canvas.height=n
+ const ctx=canvas.getContext('2d'),image=ctx.createImageData(n,n)
+ const field=new Float32Array(n*n),noise=new Float32Array(128*128)
+ const rng=random(405)
+ for(const step of [16,8,4,2]){
+  const cells=128/step,values=Array.from({length:cells*cells},()=>rng()*2-1)
+  const at=(x,y)=>values[(y%cells)*cells+(x%cells)]
+  for(let y=0;y<128;y++)for(let x=0;x<128;x++){
+   const i=Math.floor(x/step),j=Math.floor(y/step),u=x/step-i,v=y/step-j
+   noise[y*128+x]+=Math.sqrt(step)*.25*((at(i,j)*(1-u)+at(i+1,j)*u)*(1-v)+(at(i,j+1)*(1-u)+at(i+1,j+1)*u)*v)
+  }
+ }
+ // Merge the heat of overlapping plumes before colouring the flame.
+ function stamp(x,y,rad,heat){
+  const left=Math.max(0,Math.floor(x-rad)),right=Math.min(n,x+rad)
+  const bottom=Math.min(n,y+rad),falloff=1/(rad*rad)
+  for(let row=Math.max(0,Math.floor(y-rad));row<bottom;row++){
+   const t=heat-(row-y)**2*falloff
+   for(let col=left;col<right;col++){
+    const p=row*n+col
+    field[p]=Math.max(field[p],t-(col-x)**2*falloff)
+   }
+  }
+ }
+ function draw(g,cx,cy,size,time){
+  const data=image.data,scroll=Math.floor(time*86),drift=Math.floor(time*52)
+  for(let y=0;y<n;y++){
+   const row=((y+scroll)&127)*128,next=((y+drift)&127)*128
+   for(let x=0;x<n;x++){
+    const i=(y*n+x)*4,a=noise[row+(x&127)],b=noise[next+((x+56)&127)]
+    const u=Math.round(x+4*a+2*b),v=Math.round(y+2*b)
+    const base=u>=0&&u<n&&v>=0&&v<n?field[v*n+u]:0
+    if(!base){data[i+3]=0;continue}
+    const heat=base+.32*b+.19*a
+    data[i]=255;data[i+1]=(heat-.25)*380;data[i+2]=(heat-.94)*565
+    data[i+3]=Math.min(base*1150,(heat-.13)*750)
+   }
+  }
+  ctx.putImageData(image,0,0)
+  g.drawImage(canvas,cx-size/2,cy-size/2,size,size)
+  field.fill(0)
+ }
+ texture={n,stamp,draw}
+ return texture
+}
+function fire(g,cam,p,time,strength){
+ const t=road(p.s),hs=sin(p.heading),hc=cos(p.heading),pitch=p.pitch+t.grade*cos(p.heading-t.angle)
+ const wind=clamp(p.v/modules.race.topSpeed,0,1),clock=reduced.matches?0:time
+ function at(x,y,z,back=0){
+  return cam.project(t.x+t.cos*p.x+hc*x+hs*z-sin(p.course)*back,t.h+y-x*p.roll+z*pitch-t.grade*back,
+   t.z-t.sin*p.x-hs*x+hc*z-cos(p.course)*back)
+ }
+ g.save()
+ g.globalAlpha=strength
+ const [tx,ty,k]=at(0,.05,-2.1)
+ glow(g,tx,ty,2.1*k,.5*k,.68)
+ for(const side of [-1,1]){
+  const [x,y]=at(side,.8,-1.7)
+  glow(g,x,y,.95*k,1.16*k,.96)
+ }
+ const [x,y]=at(0,1.45,-.25)
+ glow(g,x,y,1.3*k,.68*k,.65)
+ // Flames rise off the body and trail the direction of travel in a slide.
+ const {n,stamp,draw}=heatMap(),[cx,cy,scale]=at(0,1,-.85),unit=34/scale
+ flames.forEach(([a,b,z,h,w],i)=>{
+  const beat=clock*(8+i%5)+i*2.4
+  const height=h*strength*(1+.21*sin(beat)+.15*sin(1.71*beat))
+  const steps=Math.ceil(9*height)
+  for(let j=0;j<=steps;j++){
+   const f=j/steps,rise=f*height
+   const [x,y,s]=at(a+rise*(Math.sign(a)*.2+.1*sin(beat-f*5)),b+rise,z,rise*wind*.63)
+   stamp((x-cx)*unit+n/2,(y-cy)*unit+n/2,w*s*unit*(1.65-.54*f),1.05-.94*f)
+  }
+ })
+ draw(g,cx,cy,n/unit,clock)
+ if(!reduced.matches)for(let i=0;i<78;i++){
+  const [a,b,z]=flames[i*17%flames.length],side=Math.sign(a),age=(time*(1.3+.37*(i%5))+i*.617)%1
+  const [x,y,k]=at(a+side*age*(.5+.7*sin(i*3.3)+.4*wind),b+age*(1.6+.95*cos(i*2.4)),z,age*wind*1.55)
+  const w=k*.019*sin(Math.PI*age),dx=side*w*(1+wind*2),dy=w*(2.3+1.7*sin(i))
+  poly(g,i%3?'#ffea69':'#ff7522',x-w,y,x+dx,y-dy,x+w,y,x-dx*.55,y+dy*.55)
+ }
+ g.restore()
+}
+
+// The burst inherits forward motion briefly, then the car outruns it.
+// Race time drives the whole effect, including the smoke and falling sparks.
+const blastDuration=.7
+function explosion(g,cam,c,age){
+ const [x,y,k,depth]=cam.locate(c.s+c.blastSpeed*age/(1+age*2),c.x,1+age*3.5)
+ if(depth<=1.2)return
+ const scale=Math.min(k,cam.f*.185),fade=clamp((depth-1.2)/2,0,1)*(1-age/blastDuration)
+ const burst=Math.min(1,age/.3),radius=.55+1.13*(1-(1-burst)**3)
+ g.save()
+ g.translate(x,y);g.scale(scale,scale)
+ g.globalAlpha=fade
+ if(!reduced.matches){
+  // Debris and an expanding pressure ring.
+  g.lineWidth=.086*(1-burst);g.strokeStyle='#ffeda0'
+  if(burst<1){
+   g.beginPath();g.arc(0,0,.85+2*burst,0,Math.PI*2);g.stroke()
+  }
+  for(let i=0;i<30;i++){
+   const a=i*2.4,dx=cos(a),dy=sin(a),d=radius*(1.1+.63*sin(4.8*i))+age*2
+   const u=dx*d,v=dy*d+age*age*5,w=i%3?.055:.14,l=w*(i%3?9:2)
+   poly(g,i%3?'#ffdb36':'#382039',u-dx*l,v-dy*l,u-dy*w,v+dx*w,u+dx*l,v+dy*l,u+dy*w,v-dx*w)
+  }
+ }
+ // Expanding smoke behind the fireball.
+ for(let i=0;i<12;i++){
+  const a=i*2.4,d=radius*(.52+.2*sin(i*7))+age
+  g.fillStyle=i%2?'#39213adb':'#563449db'
+  g.beginPath();g.arc(cos(a)*d,sin(a)*d,radius*(.51+.14*cos(i*5.2))*(1-age/blastDuration),0,2*Math.PI);g.fill()
+ }
+ if(age<.38){
+  const {n,stamp,draw}=heatMap(),unit=n/6
+  const heat=1.48-3.7*age
+  stamp(n/2,n/2,radius*unit,heat+.18)
+  for(let i=0;i<14;i++){
+   const a=i*2.4,d=radius*unit*(.65+.22*sin(i*7))
+   stamp(n/2+cos(a)*d,n/2+sin(a)*d,radius*unit*(.63+.12*sin(5.2*i)),heat)
+  }
+  glow(g,0,0,3,3,1-burst)
+  draw(g,0,0,6,reduced.matches?0:age)
+ }
+ g.restore()
+}
 function makeRenderer(canvas){
  const g=canvas.getContext('2d',{alpha:false}),world=raster(makeCity(),garage),sky=makeSky()
  let w=0,h=0,dpr,slow=0,frames=0
@@ -5434,6 +5621,8 @@ function makeRenderer(canvas){
   const power=fade*fade*(3-2*fade)
   const cam=camera(w,h,r,inspect,reduced.matches?0:power),p=r.player
   cam.inspect=inspect!=null
+  // Build the noise tile during the countdown, once the draw has settled.
+  if(!texture&&r.time>-3&&r.time<0&&p.ultimate==='fire')heatMap()
   g.save()
   const tile=Math.ceil(cam.f*2.0943951),skyHeight=Math.ceil(tile*768/2048)
   g.fillStyle='#1556d3';g.fillRect(0,0,w,h)
@@ -5444,13 +5633,18 @@ function makeRenderer(canvas){
   const started=performance.now()
   cam.pixels=slow>5?345000:545000
   // Rivals in view, from the farthest to the nearest.
-  const rivals=r.rivals.map((car,i)=>({car,i,delta:gap(car,p)})).filter(({car,delta})=>delta>2.52-cam.distance&&delta<104&&!car.recorded).sort((a,b)=>b.delta-a.delta)
+  const rivals=r.rivals.map((car,i)=>({car,i,delta:gap(car,p)})).filter(({car,delta})=>delta>2.52-cam.distance&&delta<104&&!car.recorded&&!car.respawnAt).sort((a,b)=>b.delta-a.delta)
   const player=inspect?{...p,heading:p.heading+inspect,steer:0,roll:0,pitch:0}:p
+  const blasts=r.rivals.filter(c=>c.respawnAt&&r.time+respawnDelay-c.respawnAt<blastDuration)
+  if(blasts.length&&!cam.inspect)cam.beforePlayer=()=>{
+   for(const c of blasts)explosion(g,cam,c,r.time+respawnDelay-c.respawnAt)
+  }
   if(world.draw(g,cam,[player,...rivals.map(q=>q.car)])){
    for(const q of rivals)q.tag=cam.locate(q.car.s,q.car.x,garage[q.car.model].height+.04)
   }else{
    const paint=q=>{q.tag=drawCar(g,q.car,cam,garage[q.car.model])}
    for(const q of rivals)if(q.delta>=0)paint(q)
+   cam.beforePlayer?.()
    drawCar(g,player,cam,garage[p.model])
    for(const q of rivals)if(q.delta<0){
     g.globalAlpha=clamp((cam.distance-2.22+q.delta)*.8,0,1);paint(q)
@@ -5500,6 +5694,7 @@ function makeRenderer(canvas){
     g.fill()
    }
   }
+  if(onFire(r)&&!cam.inspect)fire(g,cam,p,r.time,.6+.4*fade)
   const scrape=p.blocked&&p.v>6?.55:0
   if((p.rumble>0&&p.v>1)||p.bump>0){
    const side=p.x>0?1:-1,origin=cam.locate(p.s-2,p.x+side,0.2)
@@ -5732,6 +5927,7 @@ function drawMap(p,rivals){
  const [x,y]=point(0)
  map.save();map.translate(x,y);map.rotate(-.43);map.fillStyle='#11162a';map.fillRect(-17,-5,34,10);map.restore()
  for(let [car,col,r] of [...rivals.map((c,i)=>[c,tints[i],12]).reverse(),[p,'#ffe336',15]]){
+  if(car.respawnAt)continue
   const [x,y]=point(car.s)
   map.beginPath();map.arc(x,y,r,0,Math.PI*2);map.fillStyle=col;map.strokeStyle='#161533';map.lineWidth=5
   map.fill();map.stroke()
@@ -5747,17 +5943,19 @@ function showHUD(){
  el('gauge').setAttribute('aria-valuenow',String(Math.round(p.fuel*10)*10))
  for(const name of ['tank','boost'])el(name).classList.toggle('spent',p.spent)
  el('boost').classList.toggle('held',p.boost&&!paused&&!race.done)
- ultimate.hidden=!!draw||paused||race.done||p.ultimate!=='teleport'
+ ultimate.hidden=!!draw||paused||race.done||!p.ultimate
  const active=!!race.ultimateEnd
  el('meter').classList.toggle('active',active&&!ultimate.hidden)
  if(!ultimate.hidden){
   const left=active?race.ultimateEnd-race.time:cooldownLeft(race)
   ultimate.disabled=active?!race.canTeleport:left>0
   ultimate.classList.toggle('active',active)
-  const label=race.canTeleport?'Teleport forward':active?'Ultimate active':'Ultimate ability. Gain 10% speed for 15 seconds'
+  const fire=p.ultimate==='fire'
+  const label=fire?(active?'Fire active':'Ignite the car and gain 10% speed for 15 seconds. Rivals explode on contact.')
+   :race.canTeleport?'Teleport forward':active?'Ultimate active':'Ultimate ability. Gain 10% speed for 15 seconds'
   ultimate.setAttribute('aria-label',label)
   ultimate.title=label+(ultimate.disabled?'':' (E)')
-  setText(el('ultLabel'),race.canTeleport?'WARP':'ULT')
+  setText(el('ultLabel'),race.canTeleport?'WARP':active&&fire?'FIRE':'ULT')
   setText(el('cooldown'),left?String(Math.ceil(left-1e-9)):'')
   el('charge').style.strokeDashoffset=(active?1-left/ultimateDuration:left/cooldown).toFixed(4)
  }
