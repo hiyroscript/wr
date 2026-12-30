@@ -17,7 +17,7 @@ const named=name=>garage.findIndex(c=>c.name===name)
 const coupe=named('red coupe'),halo=named('black hoop-wing car'),truck=named('flower monster truck'),turtle=named('turtle car'),raider=named('armoured muscle car'),cloud=named('cloud car'),gray=named('graphite sports car'),box=named('cardboard box car')
 const game=Function('garage',
  'const modules={}\n'+physics+draw+'\nreturn {...modules.race,seat}')(garage)
-const {road,gap,step,seat,activateUltimate,onFire,blooming,inBloom,bloomRadius,onAutopilot,onOil,lie,spread,wetness,cooldownLeft,topSpeed,boosted,burn,refill,swell,settle,laps,lapLength,finish}=game
+const {road,gap,step,seat,activateUltimate,onFire,shielded,shieldRadius,shieldHeight,blooming,inBloom,bloomRadius,onAutopilot,onOil,lie,spread,wetness,cooldownLeft,topSpeed,boosted,burn,refill,swell,settle,laps,lapLength,finish}=game
 // Every driver has a car by the time the countdown starts.
 function newRace(){
  const r=game.newRace()
@@ -389,8 +389,8 @@ test('rivals never boost',()=>{
  assert.ok(r.rivals.every(c=>!c.boost&&c.surge===0&&c.fuel===1&&c.v<=topSpeed))
 })
 
-test('the six cars with ultimates charge in 60 seconds after GO',()=>{
- assert.ok(halo>=0&&coupe>=0&&cloud>=0&&raider>=0&&gray>=0&&truck>=0)
+test('the seven cars with ultimates charge in 60 seconds after GO',()=>{
+ assert.ok(halo>=0&&coupe>=0&&cloud>=0&&raider>=0&&gray>=0&&truck>=0&&turtle>=0)
  const r=newRace(),p=r.player
  seat(p,halo)
  assert.ok(!activateUltimate(r))
@@ -400,7 +400,7 @@ test('the six cars with ultimates charge in 60 seconds after GO',()=>{
  assert.ok(!activateUltimate(r))
  cruise(r,1/120,false)
  for(let i=0;i<garage.length;i++){
-  if([halo,coupe,cloud,raider,gray,truck].includes(i))continue
+  if([halo,coupe,cloud,raider,gray,truck,turtle].includes(i))continue
   seat(p,i)
   assert.ok(!activateUltimate(r))
  }
@@ -447,6 +447,124 @@ function traffic(speed=40){
  return r
 }
 
+test('the green sphere encloses the whole turtle for one 15-second speed bonus',()=>{
+ const car=garage[turtle]
+ for(const {data,indices} of [car.shell,car.nose,car.tail,car.hood,car.belly,...car.wheels.map(w=>w.mesh)]){
+  for(const i of indices)assert.ok(Math.hypot(data[i*7],data[i*7+1]-shieldHeight,data[i*7+2])<shieldRadius)
+ }
+ const r=solo(0,0,topSpeed),p=r.player
+ seat(p,turtle)
+ r.time=60-1/120
+ assert.ok(!activateUltimate(r)&&!shielded(r))
+ cruise(r,1/120,false)
+ assert.equal(activateUltimate(r),'boost')
+ assert.ok(shielded(r)&&!activateUltimate(r)&&!p.ghost)
+ assert.equal(p.v,topSpeed*1.1)
+ cruise(r,15-1/120,false)
+ assert.ok(shielded(r))
+ cruise(r,1/120,false)
+ assert.ok(!shielded(r)&&Math.abs(cooldownLeft(r)-60)<1e-9)
+})
+
+test('a shield stops ignition and burning impacts while the bumpers still collide',()=>{
+ for(const player of [true,false]){
+  const {r,p,c}=rival(player?coupe:turtle,{})
+  seat(p,player?turtle:coupe)
+  const [shell,red]=player?[p,c]:[c,p]
+  activateUltimate(r,shell)
+  r.time++
+  Object.assign(red,{s:shell.s-tail(turtle)-nose(coupe)-.005,v:55})
+  activateUltimate(r,red)
+  assert.ok(!shell.respawnAt&&onFire(r,red))
+  step(r,0,1/120)
+  assert.ok(!shell.respawnAt&&!red.respawnAt&&shell.bump>0&&shared(shell,red)<1e-6)
+  r.time=shell.ultimateEnd-1/120
+  Object.assign(red,{s:shell.s-tail(turtle)-nose(coupe),x:shell.x,v:60})
+  step(r,0,1/120)
+  assert.ok(shell.respawnAt&&!shielded(r,shell)&&onFire(r,red))
+ }
+})
+
+test('only a ghost turning solid inside the active sphere blows itself up',()=>{
+ for(const player of [true,false])for(const x of [0,3,shieldRadius+wide(cloud)+.05]){
+  const {r,p,c}=rival(player?turtle:cloud,{})
+  seat(p,player?cloud:turtle)
+  const [ghost,shell]=player?[p,c]:[c,p]
+  activateUltimate(r,ghost)
+  r.time++
+  activateUltimate(r,shell)
+  place(ghost,shell.s+lapLength,x,shell.v)
+  if(x===3)assert.equal(shared(ghost,shell),0,'inside the shield but clear of the turtle')
+  r.time=ghost.ultimateEnd-2/120
+  step(r,0,1/120)
+  assert.ok(ghost.ghost&&!ghost.respawnAt&&!shell.respawnAt)
+  step(r,0,1/120)
+  assert.ok(!ghost.ghost&&!shell.respawnAt&&shielded(r,shell))
+  assert.equal(ghost.respawnAt,x<=3?r.time+2:0)
+  if(ghost.respawnAt){
+   drive(r,2)
+   assert.ok(!ghost.respawnAt&&!ghost.ghost&&ghost.model===cloud)
+  }
+ }
+})
+
+test('when both ultimates expire together the turtle is vulnerable in either player order',()=>{
+ for(const player of [true,false]){
+  const {r,p,c}=rival(player?turtle:cloud,{})
+  seat(p,player?cloud:turtle)
+  activateUltimate(r,p);activateUltimate(r,c)
+  c.s=p.s
+  r.time=75-1/120
+  step(r,0,1/120)
+  assert.ok((player?c:p).respawnAt&&!(player?p:c).respawnAt)
+ }
+})
+
+test('the turtle sees through flowers only while its shield is up, whoever goes first',()=>{
+ for(const first of [turtle,truck]){
+  const {r,p,c}=rival(truck,{s:12})
+  seat(p,turtle)
+  activateUltimate(r,first===truck?c:p)
+  assert.equal(inBloom(r,p),first===truck)
+  r.time++
+  activateUltimate(r,first===truck?p:c)
+  assert.ok(!inBloom(r,p)&&blooming(r)===c)
+  r.time=75-1/120
+  step(r,0,1/120)
+  assert.equal(inBloom(r,p),first===turtle)
+ }
+})
+
+test('a shielded turtle leaves the oil on the road for the next car',()=>{
+ const {r,c}=spill(turtle),[q]=r.puddles
+ c.ultimateAt=60
+ place(c,q.s,q.x)
+ step(r,0,1/120)
+ assert.ok(shielded(r,c)&&onOil(r,c,q)&&!q.holder&&!c.slick)
+ place(c,q.s-10,q.x)
+ const next=Object.assign(solo(q.s,q.x).player,{phase:0,ultimateAt:Infinity})
+ seat(next,halo)
+ r.cars.push(next);r.rivals.push(next)
+ step(r,0,1/120)
+ assert.equal(q.holder,next)
+ assert.equal(next.slick,r.time+5)
+})
+
+test('a puddle under the player takes hold on the first step without the shield',()=>{
+ const {r,p,c}=rival(gray,{s:35})
+ seat(p,turtle)
+ activateUltimate(r)
+ r.time=74
+ activateUltimate(r,c)
+ const [q]=r.puddles
+ place(p,q.s,q.x)
+ r.time=75-2/120
+ step(r,0,1/120)
+ assert.ok(shielded(r)&&!q.holder&&!p.slick)
+ step(r,0,1/120)
+ assert.ok(!shielded(r)&&q.holder===p&&p.slick===r.time+5)
+})
+
 test('the truck carries a circle for the whole speed bonus and keeps its own view clear',()=>{
  const r=traffic(),p=r.player,[front,back,side]=r.rivals
  seat(p,truck);seat(back,cloud)
@@ -459,7 +577,7 @@ test('the truck carries a circle for the whole speed bonus and keeps its own vie
  assert.equal(activateUltimate(r),'boost')
  assert.equal(p.v,44)
  assert.ok(!activateUltimate(r))
- const covered=c=>inBloom(c,blooming(r))
+ const covered=c=>inBloom(r,c)
  assert.ok(!covered(p)&&covered(front)&&covered(back)&&!covered(side))
  p.s+=2
  assert.ok(covered(front)&&!covered(back)&&covered(side))
@@ -479,7 +597,7 @@ test('a CPU truck blinds the player even from behind, but a wreck or finish clea
  assert.ok(!blooming(r))
  c.s=p.s-8
  step(r,0,1/120)
- const covered=()=>inBloom(p,blooming(r))
+ const covered=()=>inBloom(r,p)
  assert.ok(covered())
  for(const car of [c,p]){
   car.respawnAt=r.time+2
@@ -504,11 +622,11 @@ test('flowers hide distant traffic from CPU drivers only while they are inside t
  activateUltimate(r)
  c.think=0
  step(r,0,1/120)
- assert.ok(inBloom(c,blooming(r))&&c.command<0)
+ assert.ok(inBloom(r,c)&&c.command<0)
  // As soon as the truck pulls clear the coupe can see it again.
  p.s+=8;c.think=0
  step(r,0,1/120)
- assert.ok(!inBloom(c,blooming(r))&&c.command>0)
+ assert.ok(!inBloom(r,c)&&c.command>0)
 })
 
 test('ignition catches every touching rival, including lapped traffic, without hitting a near miss',()=>{
@@ -756,7 +874,7 @@ test('a ghost slips past a burning rival, but its driver can blow up the player 
 test('CPU drivers hold an ultimate until 60 seconds, then wait for a good moment',()=>{
  const used=c=>c.ultimateEnd>0
  // Nobody around: each waits as long as its own patience lasts.
- for(const model of [coupe,halo,cloud,raider,gray,truck]){
+ for(const model of [coupe,halo,cloud,raider,gray,truck,turtle]){
   const {r,p,c}=rival(model,{phase:4})
   r.time=58;p.s=c.s-300;p.v=0
   drive(r,2+6-.05,0,120,true)
@@ -788,12 +906,10 @@ test('CPU drivers hold an ultimate until 60 seconds, then wait for a good moment
  const wait=rival(gray,{phase:6})
  step(wait.r,0,1/120)
  assert.ok(!used(wait.c))
- // The two cars without one never do.
- for(const model of [turtle,box]){
-  const {r,c}=rival(model,{phase:0})
-  drive(r,2)
-  assert.ok(!used(c)&&!c.ghost&&c.v<=topSpeed)
- }
+ // The box is the only car without an ultimate.
+ const {r,c}=rival(box,{phase:0})
+ drive(r,2)
+ assert.ok(!used(c)&&!c.ghost&&c.v<=topSpeed)
 })
 
 test('a CPU hoop-wing car warps past the next car once, and always before time runs out',()=>{
@@ -1479,6 +1595,6 @@ test('four-car races with every ultimate record three laps and finish with steer
   assert.equal(r.clock,r.player.finishTime-r.splits[0])
   assert.ok(r.cars.every(c=>!c.ghost))
  }
- assert.deepEqual(seen,new Set([coupe,halo,cloud,raider,gray,truck]))
+ assert.deepEqual(seen,new Set([coupe,halo,cloud,raider,gray,truck,turtle]))
  assert.ok(wrecks>0&&caught>0)
 })
