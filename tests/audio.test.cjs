@@ -37,7 +37,7 @@ async function setup(){
 
 test('only the black hoop-wing car makes sound, from GO until the finish',async()=>{
  const {race,started,update}=await setup()
- assert.ok(halo>=0&&garage.length>=6)
+ assert.ok(halo>=0&&garage.length>=7)
  for(const [model] of garage.entries()){
   if(model===halo)continue
   race.player.model=model

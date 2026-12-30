@@ -92,8 +92,17 @@ test('the grid waits for GO and all four cars accelerate from rest',()=>{
  assert.ok(r.cars.every(c=>c.v>13&&c.v<17))
 })
 
+test('a part that stays still beside a turning wheel shares its hub',()=>{
+ const {wheels}=garage[named('graphite sports car')]
+ const [brakes,turning]=[wheels.filter(w=>w.still),wheels.filter(w=>!w.still)]
+ assert.ok(brakes.length===4&&turning.length===4)
+ for(const b of brakes)assert.ok(turning.some(w=>w.x===b.x&&w.y===b.y&&w.z===b.z&&w.front===b.front))
+ // Both renderers hold it still.
+ assert.match(html,/w\.still\?0:car\.travel/);assert.match(html,/wheel\.still\?0:c\.travel/)
+})
+
 test('every hitbox follows the outline of its own car',()=>{
- assert.ok(garage.length>=6)
+ assert.ok(garage.length>=7)
  for(const car of garage){
   const {pieces}=car.hitbox
   // Only the widest point of the mesh in each 2 mm slice could poke out.
