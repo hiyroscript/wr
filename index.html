@@ -2083,7 +2083,7 @@ const flat=()=>1
 // by bearing: 0 faces the windscreen and pi faces the tail.
 const summit=[0,274,372]
 const hoop=spline([[0,231,219],[30,230,223],[58,225,238],[84,215,265],[102,205,293],[114,191,313],[122,173,326],[128,150,335],[136,131,358],[141,123,392],[142,127,422],[138,138,441],
- [127,147,460],[115,153,481],[105,153.5,504],[95,150,526],[84,143,545],[73,133,557],[59,121,564],[42,112,564],[21,106,563],[0,105,562]],8)
+ [131,148,465],[122,154,490],[114,155.5,514],[105,153,533],[93,146,547],[79,135,557],[62,121.5,563],[43,112,565],[21,106,564],[0,105,563]],8)
 const bearings=hoop.map(([x,,s])=>Math.atan2(x,summit[2]-s))
 function base(a){
  let i=1
@@ -2271,8 +2271,8 @@ function bands(m){
  m.rope([...belt,...belt.slice(0,-1).reverse().map(([x,y,s,r])=>[-x,y,s,r])],{k:2,sides:once,out,joints:[.085,.16,.235,.30,.37,.442].flatMap(u=>[[u,-6],[1-u,6]]).concat([[.012,0],[.988,0]])})
  m.rope([[136,124.5,336,6.4],[138,124.5,315,6.2],[138,124.5,288,5.2]],{out:()=>[1,0,0],joints:[[.06,3]]})
  // The lip under the eyes becomes the fender band, the sill and the rear stay.
- m.rope([[26,86,31,9],[41,84,36,9],[54,80,42,7.2],[67,79,51,6.3],[80,82,58,6.3],[92,85,68,6.4],[105,92,86,6.6],[115,103,107,7],[122,116,128,7.4],[130,126,145,7.9],[139,132,166,8.2],[145,131,188,8.4],[148,121,211,8.6],[149,103,230,8.8],[147,80,242,9.6],[143,59,252,11],[140,51,266,12],[139,51,300,12.3],
-  [139,51,345,12.3],[139,53,376,12.3],[138,62,398,12],[136,79,413,11.4],[134,100,426,10.4],[133,118,440,9.4],[132,132,456,8]],{k:2,out:([x,,s])=>s>130?[.94,.34,0]:unit([x*.6,10,s-130]),tint:(u,mat)=>u<.215?mat===honey?pale:mat===tan?fresh:skin:mat,
+ m.rope([[37,85,38,7],[43,83,37,8.6],[54,80,42,7.2],[67,79,51,6.3],[80,82,58,6.3],[92,85,68,6.4],[105,92,86,6.6],[115,103,107,7],[122,116,128,7.4],[130,126,145,7.9],[139,132,166,8.2],[145,131,188,8.4],[148,121,211,8.6],[149,103,230,8.8],[147,80,242,9.6],[143,59,252,11],[140,51,266,12],[139,51,300,12.3],
+  [139,51,345,12.3],[139,53,376,12.3],[138,62,398,12],[136,79,413,11.4],[134,100,426,10.4],[133,117,439,9.4],[134,130,447,8.8],[134,139,453,8]],{k:2,cap:[0,0],out:([x,,s])=>s>130?[.94,.34,0]:unit([x*.6,10,s-130]),tint:(u,mat)=>u<.215?mat===honey?pale:mat===tan?fresh:skin:mat,
   joints:[[.262,-4,1.3],[.335,-4],[.60,5],[.705,5],[.80,5],[.893,5]]})
 }
 
@@ -2319,11 +2319,11 @@ function head(m,lid){
 function muzzle(m){
  // The snout, as half widths and depths at each height from its crown down.
  const rows=[[9,127,44,47],[20,121.5,31,45],[31,112,21,44],[40,102,14.5,42],[47,91,12,40],[47,81,12,38],[41,73,15,36],[30,65.5,20,34],[13,60.5,25,33],[2,59.5,28,31]]
- const f=(u,v)=>{const a=PI*(u-.5),[w,y,front,back]=run(rows,v);return [w*sin(a),y-(v>.5?0:3*sin(a)**2),back-(back-front)*cos(a)]}
+ const f=(u,v)=>{const a=PI*(u-.5),[w,y,front,back]=run(rows,v);return [w*sin(a),y-3*sin(a)**2*clamp(2-3*v,0,1),back-(back-front)*cos(a)]}
  const snout=m.sheet(f,{nu:20,nv:18,thick:0,rims:[0,0,0,0],up:[0,0,-1],sides:once,single:true,paint:(u,v)=>v>.86?skin:fresh})
  const P=(x,y)=>pin(f,x,y)
  for(const s of [-1,1])m.mark(snout,P(s*20,98),0,4,7,ink,{turn:s*.55})
- m.decal(snout,[[-33,109],[-18,119],[0,123],[18,119],[33,109]].map(p=>P(...p)),[[-33,107.5],[-18,115],[0,118.5],[18,115],[33,107.5]].map(p=>P(...p)),pale,{n:14,k:1,lift:.5})
+ m.decal(snout,[[-33,109],[-18,119],[0,123],[18,119],[33,109]].map(p=>P(...p)),[[-33,107.5],[-18,115],[0,118.5],[18,115],[33,107.5]].map(p=>P(...p)),pale,{n:20,k:3,lift:1.1})
  // The smile: a line under the snout that flicks up at both corners.
  m.rope([[-41,74.5,27,1.3],[-31,66,24,1.9],[-16,60.5,25.5,2],[0,58.5,27,2],[16,60.5,25.5,2],[31,66,24,1.9],[41,74.5,27,1.3]],{sides:once,mats:[ink,ink,ink],k:3})
  m.rope([[57,71,44,.8],[49,74.5,34,1.7],[42,79.5,26.5,1.3],[37.5,83.5,21.5,.4]],{mats:[ink,ink,ink],k:2})
@@ -2338,24 +2338,24 @@ function plastron(m,rump){
  const taper=flat,P=(x,y)=>pin(chin,x,y)
  m.vein(jaw,[[0,37],[26,38],[52,41.5],[76,46.5],[97,53]].map(p=>P(...p)),1.7,rib,{taper,n:12});m.vein(jaw,[[70,80],[66,58],[58,38],[47,26]].map(p=>P(...p)),1.7,rib,{taper,n:10})
  m.vein(jaw,[[.1,0],[.5,0],[1,0]],1.7,rib,{taper,n:10})
- m.decal(jaw,[[0,.80],[.35,.76],[.70,.60],[.99,.0]],[[0,1],[.35,1],[.7,1],[.99,1]],olive,{n:10,k:3,lift:.35})
+ m.decal(jaw,[[0,.80],[.35,.76],[.70,.60],[.99,.0]],[[0,.965],[.35,.965],[.7,.965],[.97,.965]],olive,{n:16,k:3,lift:.35})
  const tail=weave([
-  [[0,108,553],[36,107,552],[72,105,546],[108,103,526]],[[0,84,561],[35,84,559],[69,84,552],[104,84,532]],[[0,58,560],[34,58,558],[66,59,551],[98,61,531]],[[0,34,548],[32,34,546],[62,35,539],[93,38,522]]
+  [[0,108,553],[36,107,552],[72,105,546],[108,103,520]],[[0,84,561],[35,84,559],[70,84,552],[107,84,524]],[[0,58,560],[34,58,558],[68,59,551],[105,61,522]],[[0,34,548],[32,34,546],[65,35,539],[102,38,511]]
  ])
  const pan=rump.sheet(tail,{nu:10,nv:10,thick:0,rim:2.8,rims:[0,1,0,1],up:[0,0,1],single:true,paint:u=>u<.22||u>.76?olive:belly}),Q=(x,y)=>pin(tail,x,y)
  rump.vein(pan,[[0,53],[32,53.5],[64,56],[97,61]].map(p=>Q(...p)),1.7,rib,{taper,n:10});rump.vein(pan,[[30,96],[31,76],[35,55],[42,36]].map(p=>Q(...p)),1.7,rib,{taper,n:10})
- rump.decal(pan,[[.12,.86],[.45,.82],[.72,.66],[.78,.4]],[[.12,1],[.45,1],[.72,1],[.78,1]],olive,{n:8,k:3,lift:.35})
+ rump.decal(pan,[[.12,.86],[.45,.82],[.72,.66],[.78,.4]],[[.12,.96],[.45,.96],[.72,.96],[.78,.96]],olive,{n:14,k:3,lift:.35})
 }
 function tail(m){
  // Housing under the rim and the burning lamps.
  const box=weave([
-  [[36,116,560],[60,126,560],[80,137,555],[98,147,538],[110,149,506]],[[38,107,562],[62,114,562],[84,123,554],[105,133,536],[119,137,503]],[[42,98,559],[66,99,557],[92,103,547],[114,112,529],[129,125,497]]
+  [[36,112,561],[62,122,561],[84,137,556],[104,148,540],[118,150,512]],[[38,104,566],[64,110,567],[89,121,562],[111,133,544],[126,138,510]],[[42,95,561],[68,94,560],[96,98,551],[119,108,531],[134,124,500]],[[42,92,550],[68,91,548],[94,95,539],[116,105,520],[131,121,492]]
  ])
- const pod=m.sheet(box,{nu:7,nv:11,thick:0,rims:[0,1,0,1],up:[0,0,1],single:true,paint:(u,v)=>u>.6&&v<.96?shell:ink})
+ const pod=m.sheet(box,{nu:7,nv:11,thick:0,rims:[0,1,0,1],up:[0,0,1],single:true,paint:(u,v)=>v<.64?shell:ink})
  const P=(x,y)=>pin(box,x,y),lamp=(a,b,mat,lift)=>m.decal(pod,a.map(p=>P(...p)),b.map(p=>P(...p)),mat,{n:12,k:3,lift})
- lamp([[54,103],[82,126],[104,136],[125,138]],[[54,102],[86,104.5],[111,116],[125,136]],ink,.5)
- lamp([[63,107.5],[84,121.5],[103,130],[120,133.5]],[[63,107],[88,109.5],[108,118.5],[120,132.5]],red,1)
- lamp([[72,111.5],[88,119.5],[101,125.5],[115,129.5]],[[72,111],[90,114],[105,120.5],[115,128.5]],glow,1.5)
+ lamp([[54,103],[82,126],[106,138],[128,138]],[[54,102],[88,101],[115,113],[128,136]],ink,.5)
+ lamp([[62,107],[84,122],[105,133],[125,134]],[[62,105.5],[89,105],[113,116],[125,133]],red,1)
+ lamp([[72,110],[88,119],[104,126.5],[119,130]],[[72,109],[91,110.5],[109,118.5],[119,129]],glow,1.5)
  m.rope([[-54,27,551,10],[0,27,554,10],[54,27,551,10]],{sides:once,mats:[rubber,soot,ink],k:3})
 }
 
@@ -2372,7 +2372,7 @@ function foot(m,spec){
  })
  const pad=m.sheet(weave(rows),{nu:26,nv:12,thick:0,rims:[0,1,1,1],rim:3.4,up:[0,1,0],single:true,paint:(u,v)=>v<.05?spot:v<.16?moss:v>.94?moss:abs(v-.46)<.17&&abs(u-.5)<.36?lush:leg})
  // Close the arch down to the wheel.
- const lip=seq(27,i=>{const [x,y,a]=pad.f(i/26,1),w=Math.atan2(y-hub,a-s);return [[x,y,a],[x-62,y-2*sin(w),a-2*cos(w)]]})
+ const lip=seq(27,i=>{const [x,y,a]=pad.f(i/26,1),w=Math.atan2(y-hub,a-s);return [[x,y,a],[x-68,y-2*sin(w),a-2*cos(w)]]})
  for(const k of both)m.stitch(lip.map(r=>r.map(p=>m.add(p,[.4,-.6,0],ink,k))))
  for(const j of [0,1]){
   const e=seq(13,i=>pad.f(j,i/12)),c=e.reduce((a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]]).map(x=>x/13)
@@ -2385,7 +2385,7 @@ function foot(m,spec){
  })
  for(const [x,y,a,lean=0] of claws){
   const out=unit([lean,0,a<s?-1:1]),across=[-out[2],0,out[0]]
-  m.egg(along([x,y+1,a],out,-2.5),[12.4,16.4,10],[ink,ink],{n:14,k:8,axes:[across,[0,1,0],out]})
+  m.egg(along([x,y+1,a],out,-1.2),[12.4,16.6,10],[ink,ink],{n:14,k:8,axes:[across,[0,1,0],out]})
   m.egg(along([x,y,a],out,2.5),[9.4,13.2,9],[claw,horn],{n:14,k:10,cut:-.45,axes:[across,[0,1,0],out]})
  }
 }
@@ -2425,8 +2425,12 @@ function floor(m){
   m.strip([a,b].map(s=>c.map(([p,y])=>[[p,y,s],none])),()=>mat)
   for(const s of [a,b])m.strip([lo,hi].map(y=>[-x,x].map(p=>[[p,y,s],none])),()=>mat)
  }
- box(98,30,118,100,512,ink);box(128,31,46,236,404,skin);box(84,26,42,118,540,skin)
- box(96,100,138,400,506,ink);box(112,100,142,400,478,ink);box(106,100,136,170,440,ink)
+ box(98,30,118,100,512,ink);box(128,31,46,236,404,skin);box(96,27,44,118,500,skin)
+ box(84,94,130,400,541,ink);box(100,100,140,400,522,ink);box(112,100,142,400,478,ink);box(106,100,136,170,440,ink)
+ // A dark disc behind each wheel shuts the arch.
+ for(const [s,y,q] of [[axles[0],45,53],[axles[1],49,56.5]])for(const k of both){
+  const v=seq(24,i=>m.add([104,y+q*cos(tau*i/24),s+q*sin(tau*i/24)],none,ink,k));for(let i=2;i<24;i++)m.indices.push(v[0],v[i-1],v[i])
+ }
 }
 
 function wheel(axle,side,detail){
@@ -4199,7 +4203,15 @@ function makeRenderer(canvas){
   const car={s:0,x:0,model,heading:t.angle,roll:0,steer:0,rumble:0}
   const cam={w,h,f,yaw,distance,horizon:h*.86-1.9*f/(distance-1.6),x:t.x-sin(yaw)*distance,y:t.h+1.9,z:t.z-cos(yaw)*distance,inspect:true}
   if(world.portrait){
-   g.beginPath();g.ellipse(w*.5,h*.80,w*.37,h*.10,-.06,0,7);g.fillStyle='#0b061699';g.fill()
+   // The shadow is the car's own rounded footprint, seen by the same camera.
+   const [wide,long]=garage[model].half,round=v=>Math.sign(v)*Math.abs(v)**.55
+   g.beginPath()
+   for(let i=0;i<72;i++){
+    const across=wide*round(cos(i*Math.PI/36)),along=long*round(sin(i*Math.PI/36))
+    const dx=t.x+t.cos*across+t.sin*along-cam.x,dz=t.z-t.sin*across+t.cos*along-cam.z,k=f/(dz*cos(yaw)+dx*sin(yaw))
+    g.lineTo(w*.5+(dx*cos(yaw)-dz*sin(yaw))*k,cam.horizon+1.9*k)
+   }
+   g.fillStyle='#0b061699';g.fill()
    world.portrait(g,cam,car)
   }
   else drawCar(g,car,cam,garage[model])
