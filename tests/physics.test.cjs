@@ -11,7 +11,7 @@ const draw=html.slice(html.indexOf('function seat('),html.indexOf('function grid
 const garage=Array.from(html.matchAll(/return \{name:'([^']+)',.*half:(\[[\d.,]+\])(?:,ultimate:'(\w+)')?/g),
  m=>({name:m[1],half:JSON.parse(m[2]),ultimate:m[3]}))
 const halo=garage.findIndex(c=>c.name==='black hoop-wing car')
-const {newRace,road,step,seat,teleport,cooldownLeft,topSpeed,boosted,burn,refill,laps,lapLength,finish}=Function('garage',
+const {newRace,road,step,seat,activateUltimate,cooldownLeft,topSpeed,boosted,burn,refill,laps,lapLength,finish}=Function('garage',
  'const modules={}\n'+physics+draw+'\nreturn {...modules.race,seat}')(garage)
 
 function solo(s=0,x=0,v=0){
@@ -182,38 +182,76 @@ test('rivals never boost',()=>{
  assert.ok(r.rivals.every(c=>!c.boost&&c.fuel===1&&c.v<=topSpeed))
 })
 
-test('only the black hoop-wing car can teleport, once per 30 seconds from GO',()=>{
+test('only the black hoop-wing car charges an ultimate, 60 seconds after GO',()=>{
  assert.ok(halo>=0)
  const r=newRace(),p=r.player
  seat(p,halo)
- assert.equal(teleport(r),false)
+ assert.ok(!activateUltimate(r))
  drive(r,3)
- assert.equal(cooldownLeft(r),30)
- cruise(r,30-1/120,false)
- assert.equal(teleport(r),false)
+ assert.equal(cooldownLeft(r),60)
+ cruise(r,60-1/120,false)
+ assert.ok(!activateUltimate(r))
  cruise(r,1/120,false)
  for(let i=0;i<garage.length;i++){
   if(i===halo)continue
   seat(p,i)
-  assert.equal(teleport(r),false)
+  assert.ok(!activateUltimate(r))
  }
  seat(p,halo)
- assert.equal(teleport(r),true)
- assert.equal(teleport(r),false)
- cruise(r,30-1/120,false)
- assert.equal(teleport(r),false)
+ const {s,v}=p
+ assert.equal(activateUltimate(r),'boost')
+ assert.equal(p.s,s)
+ assert.equal(p.v,v*1.1)
+})
+
+test('one optional teleport keeps the full 15-second bonus, then charging takes 60 seconds',()=>{
+ const r=solo(0,0,topSpeed),p=r.player
+ seat(p,halo)
+ r.time=60
+ assert.equal(activateUltimate(r),'boost')
+ cruise(r,5,false)
+ assert.equal(p.v,topSpeed*1.1)
+ const before=p.s
+ assert.equal(activateUltimate(r),'teleport')
+ assert.ok(!activateUltimate(r))
+ assert.equal(p.s,before+30)
+ cruise(r,10-1/120,false)
+ assert.equal(p.v,topSpeed*1.1)
  cruise(r,1/120,false)
- assert.equal(teleport(r),true)
+ assert.ok(Math.abs(p.v-topSpeed)<1e-9)
+ assert.ok(Math.abs(cooldownLeft(r)-60)<1e-9)
+ cruise(r,60-1/120,false)
+ assert.ok(!activateUltimate(r))
+ cruise(r,1/120,false)
+ assert.equal(activateUltimate(r),'boost')
+ assert.equal(activateUltimate(r),'teleport')
+})
+
+test('the speed bonus stacks with ordinary boost and an unused teleport expires',()=>{
+ const r=solo(0,0,topSpeed),p=r.player
+ seat(p,halo)
+ r.time=64
+ assert.equal(activateUltimate(r),'boost')
+ cruise(r,12,false)
+ assert.equal(p.fuel,1)
+ assert.equal(p.v,topSpeed*1.1)
+ cruise(r,2,true)
+ assert.equal(p.v,boosted*1.1)
+ assert.ok(p.boost&&p.fuel<1&&r.canTeleport)
+ cruise(r,1,true)
+ assert.ok(Math.abs(p.v-boosted)<1e-9)
+ assert.ok(!r.canTeleport&&!activateUltimate(r))
 })
 
 test('teleport carries the same lane and momentum around a bend in zero time',()=>{
  const r=solo(700,3,50),p=r.player
  seat(p,halo)
- r.time=31
+ r.time=61
  p.heading+=.14;p.course+=.07;p.boost=true;p.fuel=.52
+ assert.equal(activateUltimate(r),'boost')
  const before={...p}
- assert.ok(teleport(r))
- assert.equal(r.time,31)
+ assert.equal(activateUltimate(r),'teleport')
+ assert.equal(r.time,61)
  assert.equal(p.s,before.s+30)
  for(const key of ['x','v','travel','boost','fuel'])assert.equal(p[key],before[key])
  for(const key of ['heading','course','view']){
@@ -231,7 +269,8 @@ test('teleport passes traffic but lands clear of cars across the lap seam',()=>{
  Object.assign(passed,{s:p.s+8,x:p.x})
  Object.assign(blocking,{s:10,x:p.x})
  Object.assign(otherLane,{s:5,x:p.x+4})
- assert.ok(teleport(r))
+ assert.equal(activateUltimate(r),'boost')
+ assert.equal(activateUltimate(r),'teleport')
  assert.equal(p.s,lapLength+5)
  assert.equal(passed.s,lapLength-12)
  assert.equal(blocking.s,10)
@@ -244,12 +283,13 @@ test('a teleport across the finish counts immediately and only once',()=>{
  seat(r.player,halo)
  r.time=200
  r.splits=[2,72,139]
- assert.ok(teleport(r))
+ assert.equal(activateUltimate(r),'boost')
+ assert.equal(activateUltimate(r),'teleport')
  assert.ok(r.done&&r.won)
  assert.equal(r.player.finishTime,200)
  assert.equal(r.clock,198)
  assert.deepEqual(r.splits,[2,72,139,200])
- assert.equal(teleport(r),false)
+ assert.ok(!activateUltimate(r))
 })
 
 test('a glancing hit slides along the rail and a square one stops the car',()=>{
