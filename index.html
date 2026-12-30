@@ -3601,11 +3601,12 @@ function pilot(c,cars,dt){
 function steering(c,turn,dt){
  const v=c.v
  c.hold=turn&&Math.sign(c.hold)===turn?c.hold+turn*dt:turn*dt
- const pressure=.37+.63*clamp(Math.abs(c.hold)/.25,0,1)
- const curvature=Math.max(.00815,.39/Math.max(v,1))
+ // Give quick taps a predictable angle, then build to full lock by 150 ms.
+ const pressure=.45+.55*clamp((Math.abs(c.hold)-.06)/.09,0,1)
+ const curvature=Math.max(.0085,.44/Math.max(v,1))
  const lock=Math.min(.32,Math.atan(wheelbase*curvature))
  const target=turn*pressure*lock
- c.steer=mix(c.steer,target,1-Math.exp(-24*dt))
+ c.steer=mix(c.steer,target,1-Math.exp(-64*dt))
 }
 
 // A single-track model. The body turns under the difference in axle
@@ -3627,7 +3628,8 @@ function cornering(c,lateral,dt){
  const front=slip+c.steer-spin,rear=slip+spin
  const response=Math.min(stiffness+.1*v*v,lateral/Math.max(1e-6,Math.abs(front),Math.abs(rear)))
  const corner=(front+rear)*.5*response
- const yawAccel=(front-rear)*response/wheelbase
+ // Lower yaw inertia lets the body respond faster without adding tyre grip.
+ const yawAccel=1.5*(front-rear)*response/wheelbase
  c.yaw=clamp(c.yaw+yawAccel*dt,-lateral/v,lateral/v)
  c.heading+=c.yaw*dt
  c.course+=corner/v*dt

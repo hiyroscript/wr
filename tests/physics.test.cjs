@@ -74,6 +74,24 @@ test('release centers the wheels and preserves the chosen direction',()=>{
  assert.ok(Math.abs(hold-steer(.25,1,240))<.05)
 })
 
+test('the car responds promptly to a press, reversal and release',()=>{
+ for(const speed of [15,30,50,topSpeed]){
+  const r=solo(0,-2,speed)
+  const p=drive(r,.1,1)
+  assert.ok(p.yaw>.17,'start turning within 100 ms')
+  drive(r,.3,1)
+  assert.ok(p.yaw>.4,'reach a sustained turn')
+  drive(r,.1,-1)
+  assert.ok(p.yaw<0,'reverse rotation within 100 ms')
+  drive(r,.2,-1)
+  const heading=p.heading
+  drive(r,.2)
+  assert.ok(Math.abs(p.yaw)<.02,'settle within 200 ms')
+  assert.ok(Math.abs(p.heading-heading)<2*Math.PI/180,'coast less than two degrees')
+  assert.equal(p.blocked,0)
+ }
+})
+
 test('a bend cannot turn or brake the player, even near the edge',()=>{
  const r=solo(570,0,50),p=r.player
  const heading=p.heading
