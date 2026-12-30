@@ -323,7 +323,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 </style>
 </head>
 <body>
-<main id="game" aria-label="City Grand Prix. Three laps. Four racers. A box draws your car at random before the countdown, and no two racers share a car. You drive the car nearest the camera. Your opponents are marked CPU 1, CPU 2 and CPU 3. Hold the left or right half of the screen, the arrow keys, or A and D to steer. Acceleration is automatic.">
+<main id="game" aria-label="City Grand Prix. Three laps. Four racers. A box draws your car at random before the countdown, and no two racers share a car. You drive the car nearest the camera. Your opponents are marked CPU 1, CPU 2 and CPU 3. Hold the left or right half of the screen, the arrow keys, or A and D to steer. Acceleration and braking are automatic.">
   <canvas id="world" aria-hidden="true"></canvas>
   <div class="vignette"></div>
   <div id="position" class="display">
@@ -3507,7 +3507,10 @@ return {createRaider}
 modules.race=(()=>{
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
 const mix=(a,b,t)=>a+(b-a)*t
-const laps=3,topSpeed=60,lapLength=topSpeed*60,finish=lapLength*laps,roadEdge=6.4,wall=7.15
+const laps=3,topSpeed=60,lapLength=3600,finish=lapLength*laps,wall=8.22
+// The draw only changes the bodywork. All distances are metres, time is
+// seconds and forces below are per unit mass, for every driver and model.
+const wide=1.16,long=2.2,wheelbase=2.65,grip=14.5,braking=9.5,stiffness=365
 const sin=Math.sin,cos=Math.cos,pi=Math.PI,half=lapLength/2
 const bends=[[0,0],[172,0],[340,.63],[568,-.44],[630,-.44],[905,1.06],[1110,1.06],[1370,2.4],[1490,2.13],[1700,pi],[1800,pi]]
 const hills=[[0,10],[85,10],[350,4],[650,9],[1060,17],[1270,14],[1470,5],[1720,10],[1800,10]]
@@ -3536,46 +3539,50 @@ for(let i=0;i<=lapLength;i++){
  const yaw=value(i+.5,bends),dy=value(i+1,hills)-h,run=Math.sqrt(1-dy*dy)
  X+=sin(yaw)*run; Z+=cos(yaw)*run
 }
+// Work backwards from each bend using v² = u² + 2as. Automatic braking
+// leaves some grip in reserve for line changes. Samples are one metre apart.
+let approach=topSpeed
+for(let i=lapLength;i>=0;i--){
+ const t=track[i]
+ const corner=t.k?Math.sqrt(.74*grip/Math.abs(t.k)):topSpeed
+ t.speedLimit=Math.min(topSpeed,corner,approach)
+ approach=Math.sqrt(t.speedLimit**2+2*braking)
+}
 function road(s){
  const n=Math.floor(s/lapLength),idx=s-n*lapLength,i=Math.floor(idx)
  const a=track[i],b=track[i+1]||track[1],t=idx-i
  if(!t&&!n)return a
  const angle=mix(a.angle,b.angle,t)+n*2*pi
- return {x:mix(a.x,b.x,t),z:mix(a.z,b.z,t),h:mix(a.h,b.h,t),angle,sin:sin(angle),cos:cos(angle),k:mix(a.k,b.k,t),grade:mix(a.grade,b.grade,t)}
+ return {x:mix(a.x,b.x,t),z:mix(a.z,b.z,t),h:mix(a.h,b.h,t),angle,sin:sin(angle),cos:cos(angle),k:mix(a.k,b.k,t),grade:mix(a.grade,b.grade,t),speedLimit:mix(a.speedLimit,b.speedLimit,t)}
 }
 // Distance between cars on the physical circuit, including lapped traffic.
 function gap(a,b){
  const ds=a.s-b.s
  return ds-Math.round(ds/lapLength)*lapLength
 }
-// WIDE and LONG are half the width and length used for contact.
 function car(s,x){
- return {s,x,model:0,wide:1.09,long:2.19,v:0,steer:0,heading:road(s).angle,roll:0,rumble:0,bump:0,finishTime:null,
-         hold:0,blocked:0}
+ const heading=road(s).angle
+ return {s,x,model:0,travel:0,v:0,heading,course:heading,yaw:0,steer:0,roll:0,pitch:0,rumble:0,bump:0,blocked:0,finishTime:null}
 }
 // Four racers line up in staggered boxes. The player starts from the back.
-// Each rival weaves to its own rhythm, so that they do not drive in file. One
-// is quicker to react than the others, and it is not always the same one.
+// Rivals pick different lines but use the same controls as the player.
 function newRace(){
- const player=car(-24,-1.65),best=Math.floor(Math.random()*3)
- const rivals=[[-18.5,1.65],[-12.5,-1.65],[-6.5,1.65]].map(([s,x],i)=>Object.assign(car(s,x),{phase:Math.random()*2*pi,reaction:.21+.03*((i+best)%3)}))
+ const player=car(-24,-1.65)
+ const rivals=[[-18.5,1.65],[-12.5,-1.65],[-6.5,1.65]].map(([s,x])=>Object.assign(car(s,x),{phase:Math.random()*2*pi}))
  return {time:-3,player,rivals,cars:[player,...rivals],splits:[],clock:0,place:4,won:false,done:false,contacts:{},shake:0}
 }
 
-// Only the rivals anticipate corners. They issue the same left / right / release
-// commands as the player, with a short reaction time between decisions.
 function pilot(c,cars,dt){
  c.think=(c.think||0)-dt
  if(c.think>0&&!c.blocked)return c.command
- c.think=c.reaction
- const distance=Math.max(9,c.v*.52)
- const target=road(c.s+distance),t=road(c.s)
- let lane=1.7*cos(c.s*.012+c.phase)+1.4*sin(c.s*.023+c.phase)-clamp(t.k*640,-4.1,4.1)
+ c.think=.21
+ const t=road(c.s)
+ let lane=1.55*cos(c.s*.012+c.phase)+1.35*sin(c.s*.023+c.phase)-clamp(t.k*150,-1,1)
  // Steer around slow cars, and stay in the room left by those alongside.
  let left=-5.35,right=5.35,close=0
  for(const q of cars){
   if(q===c)continue
-  const ahead=gap(q,c),near=Math.abs(ahead),room=c.wide+q.wide+1.3
+  const ahead=gap(q,c),near=Math.abs(ahead),room=2*wide+.9
   if(ahead>0&&ahead<55&&q.v<.72*c.v){
    lane=q.x<0?2.6:-2.6
   }else if(near<10&&Math.abs(q.x-c.x)<room+.5){
@@ -3585,77 +3592,142 @@ function pilot(c,cars,dt){
   }
  }
  lane=mix(lane,left>right?(left+right)/2:clamp(lane,left,right),close)
- const dx=target.x+target.cos*lane-(t.x+t.cos*c.x)
- const dz=target.z-target.sin*lane-(t.z-t.sin*c.x)
- const diff=Math.atan2(dx,dz)-c.heading,error=Math.atan2(sin(diff),cos(diff))
- c.command=c.blocked?-c.blocked:Math.abs(error)>.065?Math.sign(error):0
+ // Allow for the distance the car will coast sideways after release.
+ const error=lane-c.x-.48*c.v*sin(c.course-t.angle)
+ c.command=c.blocked?-c.blocked:Math.abs(error)>.75?Math.sign(error):0
  return c.command
 }
-// Arcade pace is measured along the racing line. Intersect the current
-// heading ray with the next transverse station on the deck. No yaw correction
-// is applied here, even on the tightest bend or after a hit.
-function move(c,metres,t){
- const delta=c.heading-t.angle
- const s=c.s+metres*clamp(cos(delta)/.84,0,1),next=road(s)
- const dx=t.x+c.x*t.cos-next.x,dz=t.z-c.x*t.sin-next.z
- c.x=dx*next.cos-dz*next.sin-(dx*next.sin+dz*next.cos)*Math.tan(clamp(c.heading-next.angle,-1.3,1.3))
- c.s=s
+
+// Reduce steering sensitivity with speed and near the inside kerb.
+// A short tap changes the line. Release settles the car parallel to
+// the road on straights and helps it pull away from a barrier.
+function steering(c,t,turn,lateral,dt){
+ const v=c.v
+ const bend=road(c.s+.29*v).k*v*v
+ const sideways=v*sin(c.course-t.angle)
+ const inside=clamp(turn*t.k*350,0,1)*clamp((turn*c.x+1.5)/5,0,1)
+ const recover=clamp((Math.abs(c.x)-5.6)*1.6,0,2.1)
+ const targetSideways=turn?turn*Math.min(4.5-2.6*inside,v*.16):-Math.sign(c.x)*recover
+ const demand=.12*bend+4.5*(targetSideways-sideways-.16*(v*c.yaw-bend))
+ const target=clamp(demand,-1.7*lateral,1.7*lateral)
+ const angle=Math.atan(wheelbase*target/Math.max(v*v,36))
+ c.steer=mix(c.steer,clamp(angle,-.32,.32),1-Math.exp(-19*dt))
 }
+
+// A single-track model. The body turns under the difference in axle
+// forces. Their sum changes the direction the car is actually travelling.
+function cornering(c,lateral,dt){
+ const v=c.v
+ if(v<5){
+  // At walking pace the wheels roll without appreciable slip.
+  c.yaw=v*Math.tan(c.steer)/wheelbase
+  c.heading+=c.yaw*dt
+  c.course=c.heading+c.steer*.5
+  return v*c.yaw
+ }
+ // Linear tyre response up to the friction circle. The axles share
+ // weight equally, with the centre of mass halfway between them.
+ const slip=c.heading-c.course,spin=c.yaw*wheelbase/(2*v)
+ const front=clamp(stiffness*(slip+c.steer-spin),-lateral,lateral)
+ const rear=clamp(stiffness*(slip+spin),-lateral,lateral)
+ const corner=(front+rear)*.5
+ // Stability control opposes excess slip if a shove saturates both tyres.
+ const excess=slip-clamp(slip,-.045,.045)
+ const yawAccel=(front-rear)/wheelbase-clamp(60*excess,-4,4)
+ c.yaw=clamp(c.yaw+yawAccel*dt,-lateral/v,lateral/v)
+ c.heading+=c.yaw*dt
+ c.course+=corner/v*dt
+ return corner
+}
+
 function drive(c,turn,dt){
  if(c.s>finish+230)return
- const t=road(c.s),previous=c.s,angle=c.heading-t.angle
- // Taps make fine adjustments. Holding builds up to full steering lock.
- // Releasing immediately stops yaw, including in the middle of a bend.
- c.hold=turn&&Math.sign(c.hold)===turn?c.hold+turn*dt:turn*dt
- const rate=.33+.35*clamp(Math.abs(c.hold)/.25,0,1)
- if(turn&&angle*turn<.52)c.heading+=turn*rate*dt
- c.steer=mix(c.steer,turn,1-Math.exp(-14*dt))
- c.roll=mix(c.roll,-.041*c.steer*c.v/topSpeed,1-Math.exp(-9*dt))
- c.bump=Math.max(0,c.bump-3.5*dt)
+ const t=road(c.s),previous=c.s,v=c.v
  const rough=clamp((Math.abs(c.x)-5.87)/.68,0,1)
  c.rumble=rough
- if(!c.blocked)c.v+=clamp(topSpeed-rough*9-c.v,-19*dt,(11.8-6*c.v/topSpeed)*dt)
- if(c.v>0)move(c,c.v*dt,t)
- // A glancing blow can slide along a barrier, but friction stops the car
- // unless the driver points back onto the road. Contact never changes yaw.
- const delta=c.heading-road(c.s).angle
- const side=Math.sign(c.x)
- const limit=wall+1.09-c.wide-Math.max(0,2.1*Math.abs(sin(delta))+1.12*(cos(delta)-1))
- const pinned=c.v===0&&c.blocked===side
- if((pinned||Math.abs(c.x)>=limit-1e-6)&&delta*side>0){
-  if(!c.blocked)c.bump=clamp(c.v*Math.abs(sin(delta))*.08,.15,1)
-  c.blocked=side
-  c.v=Math.max(0,c.v-(26+100*Math.abs(sin(delta)))*dt)
- }else{
-  c.blocked=0
- }
- c.x=clamp(c.x,-limit,limit)
+ c.bump=Math.max(0,c.bump-3.5*dt)
+
+ // Power-limited acceleration, air and rolling resistance, and hill grade.
+ const limit=t.speedLimit-rough*7
+ const resistance=.18+.00072*v*v+9.81*t.grade+rough*5
+ const throttle=Math.min(8.7,245/Math.max(v,1))
+ const traction=grip*(1-.25*rough)
+ const pedal=clamp((limit-v)*6+resistance,-Math.min(braking,traction),Math.min(throttle,traction))
+ const lateral=Math.sqrt(traction*traction-pedal*pedal)
+
+ steering(c,t,turn,lateral,dt)
+ const course=c.course,corner=cornering(c,lateral,dt)
+ const scrub=Math.abs(corner*(c.heading-c.course+c.steer*.5))
+ const acceleration=pedal-resistance-scrub
+ c.v=clamp(v+acceleration*dt,0,topSpeed)
+ const suspension=1-Math.exp(-9*dt)
+ c.roll=mix(c.roll,-.045*corner/grip,suspension)
+ c.pitch=mix(c.pitch,clamp(acceleration*.002,-.025,.025),suspension)
+
+ // Project the actual distance onto the circuit. An inside line is
+ // shorter, and motion across the road no longer counts as forward travel.
+ const distance=(v+c.v)*.5*dt,delta=(course+c.course)*.5-t.angle
+ const ds=distance*cos(delta)/(1-t.k*c.x)
+ c.travel+=distance
+ c.s+=ds
+ c.x+=distance*sin(delta-.5*t.k*ds)
+ barrier(c,road(c.s),dt)
  if(c.s>=finish&&c.finishTime===null)c.finishTime=(finish-previous)/(c.s-previous||1)
+}
+function barrier(c,next,dt){
+ const side=Math.sign(c.x),edge=clearance(c,next)
+ const normal=side*c.v*sin(c.course-next.angle)
+ if(Math.abs(c.x)>=edge&&normal>0){
+  // Remove the velocity into the rail, keeping steering away from it.
+  if(!c.blocked){
+   c.bump=clamp(normal*.14,.15,1)
+   c.v=Math.max(0,c.v*cos(c.course-next.angle)-.65*normal)
+  }
+  c.course=next.angle
+  if((c.heading-next.angle)*side>0)c.heading=next.angle
+  if((c.yaw-next.k*c.v)*side>0)c.yaw=next.k*c.v
+  c.blocked=side
+ }else if(Math.abs(c.x)<edge-.08)c.blocked=0
+ if(c.blocked)c.v*=Math.exp(-.23*dt)
+ c.x=clamp(c.x,-edge,edge)
+}
+function clearance(c,t=road(c.s)){
+ const angle=c.heading-t.angle
+ return wall-wide*cos(angle)-long*Math.abs(sin(angle))
+}
+// Exchange momentum along the contact normal in each car's local road
+// frame. This also handles side swipes and cars on different laps.
+function collide(a,b,side,impact){
+ const axis=side?pi/2:0
+ const da=road(a.s).angle+axis-a.course,db=road(b.s).angle+axis-b.course
+ const closing=Math.max(0,a.v*cos(da)-b.v*cos(db))
+ if(!closing)return
+ const impulse=closing*(impact?.56:.5)
+ function push(c,angle,dv){
+  const forward=c.v+dv*cos(angle),across=dv*sin(angle)
+  c.course+=Math.atan2(across,forward)
+  c.v=Math.min(topSpeed,Math.hypot(forward,across))
+ }
+ push(a,da,-impulse)
+ push(b,db,impulse)
+ if(impact)a.bump=b.bump=clamp(closing*.13,.1,1)
 }
 // Resolve one pair. DS and DX are their distances before this step.
 function touch(r,key,p,c,ds,dx){
- const wide=p.wide+c.wide,long=p.long+c.long
- const lateral=wide-Math.abs(p.x-c.x),longitudinal=long-Math.abs(gap(c,p))
+ const lateral=2*wide-Math.abs(p.x-c.x),longitudinal=2*long-Math.abs(gap(c,p))
  if(lateral<=0||longitudinal<=0||p.finishTime!==null||c.finishTime!==null)return
  const impact=!r.contacts[key]
- if(Math.abs(ds)>=long||(Math.abs(dx)<wide&&longitudinal<lateral)){
+ if(Math.abs(ds)>=2*long||(Math.abs(dx)<2*wide&&longitudinal<lateral)){
   const a=ds>=0?p:c,b=ds>=0?c:p
-  a.s+=gap(b,a)-long
-  // Allow a driver to pull out from behind a stationary bumper.
-  const steerOut=Math.sin(a.heading-road(a.s).angle)
-  if(b.v<2&&Math.abs(steerOut)>.08)
-   a.x=clamp(a.x+r.dt*steerOut*5,a.wide-wall-1.09,wall+1.09-a.wide)
-  const closing=Math.max(a.v-b.v,0)
-  a.v=Math.max(0,Math.min(a.v,b.v)-(impact?1.1:0))
-  b.v=Math.min(topSpeed,b.v+closing*.25)
+  a.s+=gap(b,a)-2*long
+  collide(a,b,false,impact)
  }else{
   // Neither car may be pushed through the barrier on its own side.
-  const sign=dx>0?1:-1,[l,q]=dx>0?[p,c]:[c,p],edge=wall+1.09-wide/2
-  const mid=clamp((c.x+p.x)/2,l.wide-edge,edge-q.wide)
-  c.x=mid+sign*wide/2;p.x=mid-sign*wide/2
-  if(impact){c.v*=.985;p.v*=.985}
+  const [left,right]=dx>0?[p,c]:[c,p]
+  const mid=clamp((c.x+p.x)/2,wide-clearance(left),clearance(right)-wide)
+  left.x=mid-wide;right.x=mid+wide
+  collide(left,right,true,impact)
  }
- if(impact)p.bump=c.bump=.65
  r.contacts[key]=.35
 }
 function step(r,turn,dt){
@@ -3663,8 +3735,7 @@ function step(r,turn,dt){
  const prev=r.time,{player:p,rivals,cars}=r
  r.time+=dt
  if(r.time<=0)return
- if(prev<=0){dt=r.time;for(const c of cars)c.v=topSpeed}
- r.dt=dt
+ if(prev<=0)dt=r.time
  const previous=p.s,pairs=[]
  cars.forEach((a,i)=>cars.slice(i+1).forEach((b,j)=>pairs.push([i*cars.length+i+1+j,a,b,gap(b,a),b.x-a.x])))
  const inputs=cars.map(c=>c===p?turn:pilot(c,cars,dt))
@@ -3674,7 +3745,7 @@ function step(r,turn,dt){
  for(let i=0;i<3;i++)for(const [key,a,b,ds,dx] of pairs)touch(r,key,a,b,ds,dx)
  for(const a of cars)if(a.finishTime!==null&&!a.recorded){a.finishTime=r.time-dt+dt*a.finishTime;a.recorded=true}
  // The clock and each split use interpolated stripe crossings, independent
- // of frame rate. The rolling grid feeds into the first timed lap.
+ // of frame rate. The launch from the grid feeds into the first timed lap.
  const stripe=r.splits.length*lapLength
  if(p.s>=stripe&&r.splits.length<=laps){
   r.splits.push(r.time-dt+dt*clamp((stripe-previous)/(p.s-previous||1),0,1))
@@ -3776,6 +3847,8 @@ function raster(){
     const turn=(y-.39)*roll
     y-=x*roll;x+=turn
     nx+=ny*roll;ny-=nx*roll
+    y+=z*frame.pitch;z-=(y-.39)*frame.pitch
+    ny+=nz*frame.pitch;nz-=ny*frame.pitch
    }
    y+=z*grade
    nz-=ny*grade
@@ -3949,7 +4022,7 @@ function createCars(){
   const w=ceil((right-left)*ratio),h=ceil((bottom-top)*ratio)
   renderer.begin(w,h)
   const frame={
-   paints,dx,dy,dz,cs,sn,roll:c.roll,grade,
+   paints,dx,dy,dz,cs,sn,roll:c.roll,pitch:c.pitch,grade,
    eyex:-dx*cs+dz*sn,eyey:-dy,eyez:-dz*cs-dx*sn,
    ox:(cam.w*.5-left)*ratio-.5,oy:(cam.horizon-top)*ratio-.5,f:cam.f*ratio,
    sunx:-sin(c.heading+.58)*.877,sunz:cos(c.heading+.58)*.877,
@@ -3967,8 +4040,8 @@ function createCars(){
   if(!front&&!rear||frame.eyey<1.4||height>2)renderer.draw(belly,frame)
   for(const wheel of wheels){
    if((rear&&wheel.front||front&&!wheel.front)&&side<.65)continue
-   wheel.steer=wheel.front?c.steer*.235:0
-   wheel.spin=c.s/wheel.y
+   wheel.steer=wheel.front?c.steer:0
+   wheel.spin=c.travel/wheel.y
    renderer.draw(Math.sign(wheel.x)*frame.eyex>.7&&cam.f/dz>60?wheel.mesh:wheel.low,frame,wheel)
   }
   if(!renderer.finish(g,left,top,ratio,surface))return null
@@ -4705,7 +4778,7 @@ function carsGL(gl,models){
  uniform vec2 direction,axis;
  uniform vec3 center,eye,lens,hub;
  uniform vec4 spin;
- uniform vec2 tilt;
+ uniform vec3 tilt;
  uniform bool isWheel;
  out vec3 color;
  out float facing;
@@ -4723,6 +4796,8 @@ function carsGL(gl,models){
    }else{
     p.xy+=vec2(p.y-.39,-p.x)*tilt.x;
     n.xy+=vec2(n.y,-n.x)*tilt.x;
+    p.yz+=vec2(p.z,.39-p.y)*tilt.z;
+    n.yz+=vec2(n.z,-n.y)*tilt.z;
    }
    p.y+=p.z*tilt.y;n.z-=n.y*tilt.y;
    p+=n*ink.x;cel=vec2(0.);
@@ -4835,14 +4910,14 @@ function carsGL(gl,models){
   gl.uniform3f(uniform.eye,cam.x,cam.y,cam.z)
   gl.uniform3f(uniform.center,t.x+t.cos*car.x,t.h+car.rumble*.016*Math.sin(1.6*car.s),t.z-t.sin*car.x)
   gl.uniform3f(uniform.lens,cam.f*2/cam.w,cam.f*2/cam.h,1-cam.horizon*2/cam.h)
-  gl.uniform2f(uniform.tilt,car.roll,t.grade*Math.cos(a-t.angle))
+  gl.uniform3f(uniform.tilt,car.roll,t.grade*Math.cos(a-t.angle),car.pitch)
   for(const [width,depth] of ink?[[0,0],ink]:[[0,0]]){
    gl.uniform2f(uniform.ink,width,depth)
    gl.uniform1i(uniform.isWheel,0)
    for(let draw of body)draw()
    gl.uniform1i(uniform.isWheel,1)
    for(let w of wheels){
-    const rotation=car.s/w.hub[1],turn=w.front?car.steer*.235:0
+    const rotation=car.travel/w.hub[1],turn=w.front?car.steer:0
     gl.uniform3fv(uniform.hub,w.hub)
     gl.uniform4f(uniform.spin,Math.cos(rotation),Math.sin(rotation),Math.cos(turn),Math.sin(turn))
     w.draw()
@@ -4950,7 +5025,8 @@ function hardware(canvas,gl,world,models){
   gl.useProgram(program)
   shade.forEach(([place,girth],i)=>{
    const car=cars[i]
-   shadow(place,car);gl.uniform2f(girth,car?car.wide-.25:0,car?car.long-.24:0)
+   const half=car&&models[car.model].half
+   shadow(place,car);gl.uniform2f(girth,half?half[0]-.25:0,half?half[1]-.24:0)
   })
   const {w,h,f,horizon,yaw,x,y,z}=cam
   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h)}
@@ -5193,7 +5269,7 @@ function makeRenderer(canvas){
   cam.pixels=slow>5?345000:545000
   // Rivals in view, from the farthest to the nearest.
   const rivals=r.rivals.map((car,i)=>({car,i,delta:gap(car,p)})).filter(({car,delta})=>delta>2.52-cam.distance&&delta<104&&!car.recorded).sort((a,b)=>b.delta-a.delta)
-  const player=inspect?{...p,heading:p.heading+inspect,steer:0,roll:0}:p
+  const player=inspect?{...p,heading:p.heading+inspect,steer:0,roll:0,pitch:0}:p
   if(world.draw(g,cam,[player,...rivals.map(q=>q.car)])){
    for(const q of rivals)q.tag=cam.locate(q.car.s,q.car.x,garage[q.car.model].height+.04)
   }else{
@@ -5228,7 +5304,7 @@ function makeRenderer(canvas){
  // Paint one car for the draw box, all to one scale.
  function portrait(canvas,model){
   const w=canvas.width,h=canvas.height,g=canvas.getContext('2d'),t=road(0),f=w*1.5,yaw=t.angle+Math.PI-.66,distance=8.3
-  const car={s:0,x:0,model,heading:t.angle,roll:0,steer:0,rumble:0}
+  const car={s:0,x:0,model,travel:0,heading:t.angle,roll:0,pitch:0,steer:0,rumble:0}
   const cam={w,h,f,yaw,distance,horizon:h*.86-1.9*f/(distance-1.6),x:t.x-sin(yaw)*distance,y:t.h+1.9,z:t.z-cos(yaw)*distance,inspect:true}
   if(world.portrait){
    // The shadow is the car's own rounded footprint, seen by the same camera.
@@ -5272,7 +5348,7 @@ function shuffle(a){
  return a
 }
 function seat(car,i){
- car.model=i%garage.length;[car.wide,car.long]=garage[car.model].half
+ car.model=i%garage.length
 }
 function grid(){
  const n=garage.length,pick=Math.floor(Math.random()*n)
@@ -5377,8 +5453,8 @@ function drawMap(p,rivals){
 }
 function showHUD(){
  const p=race.player
- // Highlight the way off the barrier if the driver comes to a stop.
- const pinned=p.blocked&&p.v<1&&!paused&&!race.done
+ // Highlight the way off the barrier during a scrape.
+ const pinned=p.blocked&&!paused&&!race.done
  el('left').classList.toggle('recover',!!pinned&&p.blocked>0)
  el('right').classList.toggle('recover',!!pinned&&p.blocked<0)
  setText(el('speed'),String(Math.round(p.v*3.6)))
