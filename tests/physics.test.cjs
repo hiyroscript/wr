@@ -17,7 +17,7 @@ const named=name=>garage.findIndex(c=>c.name===name)
 const coupe=named('red coupe'),halo=named('black hoop-wing car'),truck=named('flower monster truck'),turtle=named('turtle car'),raider=named('armoured muscle car')
 const game=Function('garage',
  'const modules={}\n'+physics+draw+'\nreturn {...modules.race,seat}')(garage)
-const {road,gap,step,seat,activateUltimate,onFire,cooldownLeft,topSpeed,boosted,burn,refill,laps,lapLength,finish}=game
+const {road,gap,step,seat,activateUltimate,onFire,cooldownLeft,topSpeed,boosted,burn,refill,swell,settle,laps,lapLength,finish}=game
 // Every driver has a car by the time the countdown starts.
 function newRace(){
  const r=game.newRace()
@@ -344,10 +344,40 @@ test('emptying the tank locks the boost until it is full',()=>{
  assert.ok(p.boost)
 })
 
+test('every car builds the boost view while held and lets it fade on release or an empty tank',()=>{
+ for(let i=0;i<garage.length;i++){
+  const r=solo(0,0,topSpeed),p=r.player
+  seat(p,i)
+  assert.equal(p.surge,0)
+  cruise(r,swell/2,true)
+  assert.ok(p.surge>.4&&p.surge<.6,garage[i].name)
+  cruise(r,swell,true)
+  assert.equal(p.surge,1)
+  cruise(r,settle/2,false)
+  assert.ok(p.surge>.4&&p.surge<.6)
+  cruise(r,settle,false)
+  assert.equal(p.surge,0)
+  cruise(r,refill,false)
+  cruise(r,burn-.1,true)
+  assert.equal(p.surge,1)
+  cruise(r,.1+settle+.1,true)
+  assert.ok(p.spent&&p.surge===0)
+ }
+})
+
+test('no two cars share the colour of their speed lines',()=>{
+ for(const car of garage){
+  assert.equal(car.streaks?.length,2,car.name)
+  // The renderer adds its own two digits of opacity.
+  assert.ok(car.streaks.every(c=>/^#[0-9a-f]{6}$/.test(c)),car.name)
+ }
+ assert.equal(new Set(garage.map(c=>c.streaks[0])).size,garage.length)
+})
+
 test('rivals never boost',()=>{
  const r=newRace()
  drive(r,10,0,120,false,true)
- assert.ok(r.rivals.every(c=>!c.boost&&c.fuel===1&&c.v<=topSpeed))
+ assert.ok(r.rivals.every(c=>!c.boost&&c.surge===0&&c.fuel===1&&c.v<=topSpeed))
 })
 
 test('only the hoop-wing car and red coupe charge an ultimate, 60 seconds after GO',()=>{

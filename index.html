@@ -966,7 +966,7 @@ function createCoupe(){
  for(const [a,b,x] of [[86,685,94],[273,540,150],[93,136,144],[678,695,138]]){
   belly.solid([[-x,19,a],[x,19,a],[x,19,b],[-x,19,b]],[[-x,29,a],[x,29,a],[x,29,b],[-x,29,b]],under)
  }
- return {name:'red coupe',shell:body.finish(),nose:nose.finish(),tail:tail.finish(),hood:hood.finish(),belly:belly.finish(),wheels,paints,pipes:[[.593,.29,-2.12],[.763,.29,-2.12]],height:1.43,half:[1.09,2.19],ultimate:'fire'}
+ return {name:'red coupe',shell:body.finish(),nose:nose.finish(),tail:tail.finish(),hood:hood.finish(),belly:belly.finish(),wheels,paints,pipes:[[.593,.29,-2.12],[.763,.29,-2.12]],height:1.43,half:[1.09,2.19],ultimate:'fire',streaks:['#ff1a2b','#ffd9d2']}
 }
 
 return {createCoupe}
@@ -1574,7 +1574,7 @@ function createHalo(){
   const [x,y,z]=place([side*140,axleY,s])
   wheels.push({x,y,z,front:!i,mesh:wheel(side,s,true),low:wheel(side,s,false)})
  }
- return {name:'black hoop-wing car',shell:shell.finish(),nose:nose.finish(),tail:tail.finish(),hood:bonnet.finish(),belly:belly.finish(),wheels,paints,ink:[.0105,.04725],height:1.66,half:[1.09,2.19],ultimate:'teleport',sound:'electric'}
+ return {name:'black hoop-wing car',shell:shell.finish(),nose:nose.finish(),tail:tail.finish(),hood:bonnet.finish(),belly:belly.finish(),wheels,paints,ink:[.0105,.04725],height:1.66,half:[1.09,2.19],ultimate:'teleport',sound:'electric',streaks:['#0b0c10','#17f7fa']}
 }
 
 return {createHalo}
@@ -2107,7 +2107,7 @@ function createBloom(){
   const [x,y,z]=place([side*117,hub,s])
   wheels.push({x,y,z,front:s===axles[0],mesh:wheel(side,s,true),low:wheel(side,s,false),line:tyre(side,s)})
  }
- return {name:'flower monster truck',shell:shell.finish(),nose:nose.finish(),tail:rump.finish(),hood:hood.finish(),belly:belly.finish(),wheels,paints,ink:[.0135,.012],height:2.32,half:[1.25,2.2]}
+ return {name:'flower monster truck',shell:shell.finish(),nose:nose.finish(),tail:rump.finish(),hood:hood.finish(),belly:belly.finish(),wheels,paints,ink:[.0135,.012],height:2.32,half:[1.25,2.2],streaks:['#ff3f92','#ffe0ee']}
 }
 
 return {createBloom,Flora,run,weave,pin,along,clamp,both,left,right,once}
@@ -2528,7 +2528,7 @@ function createTurtle(){
   const [x,y,z]=place([side*wide,radius[i],axles[i]])
   wheels.push({x,y,z,front:!i,mesh:wheel(i,side,true),low:wheel(i,side,false),line:tyre(i,side)})
  }
- return {name:'turtle car',shell:body.finish(),nose:nose.finish(),tail:rump.finish(),hood:lid.finish(),belly:under.finish(),wheels,paints,ink:[.021,.004],height:2.04,half:[1.3,2.1]}
+ return {name:'turtle car',shell:body.finish(),nose:nose.finish(),tail:rump.finish(),hood:lid.finish(),belly:under.finish(),wheels,paints,ink:[.021,.004],height:2.04,half:[1.3,2.1],streaks:['#6fd010','#eeffc4']}
 }
 
 return {createTurtle}
@@ -3053,7 +3053,7 @@ function createCloud(){
   const inset=s===axles[0]?0:6,[x,y,z]=place([side*(track-inset),hub,s])
   wheels.push({x,y,z,front:!inset,mesh:wheel(side,s,inset,true),low:wheel(side,s,inset,false)})
  }
- return {name:'cloud car',shell:shell.finish(),nose:nose.finish(),tail:rump.finish(),hood:mascot.finish(),belly:under.finish(),wheels,paints,ink:[.024,.004],pipes:[[.593,.228,-2.05]],height:1.64,half:[1.06,2.25]}
+ return {name:'cloud car',shell:shell.finish(),nose:nose.finish(),tail:rump.finish(),hood:mascot.finish(),belly:under.finish(),wheels,paints,ink:[.024,.004],pipes:[[.593,.228,-2.05]],height:1.64,half:[1.06,2.25],streaks:['#ffffff','#8fd3ff']}
 }
 
 return {createCloud,Cruiser,rail,path}
@@ -3551,7 +3551,7 @@ function createRaider(){
   const back=s===axles[1],[x,y,z]=place([k*130,hub,s])
   wheels.push({x,y,z,front:!back,mesh:wheel(k,s,back,true),low:wheel(k,s,back,false),line:drum(k,s,back)})
  }
- return {name:'armoured muscle car',shell:shell.finish(),nose:nose.finish(),tail:rump.finish(),hood:roof.finish(),belly:under.finish(),wheels,paints,ink:[.024,.004],pipes:[[.475,.25,-2.12],[.625,.25,-2.12]],height:1.82,half:[1.06,2.24]}
+ return {name:'armoured muscle car',shell:shell.finish(),nose:nose.finish(),tail:rump.finish(),hood:roof.finish(),belly:under.finish(),wheels,paints,ink:[.024,.004],pipes:[[.475,.25,-2.12],[.625,.25,-2.12]],height:1.82,half:[1.06,2.24],streaks:['#bb4be2','#f3d2ff']}
 }
 
 return {createRaider}
@@ -3654,6 +3654,8 @@ const laps=3,topSpeed=60,lapLength=3600,finish=lapLength*laps,wall=8.22
 // Boost adds 5% to top speed. A full tank burns for BURN seconds and takes
 // REFILL seconds to fill again.
 const boosted=topSpeed*1.05,burn=3,refill=5
+// Seconds for the wide lens and streaks of either boost to build and to fade.
+const swell=.32,settle=.45
 const cooldown=60,ultimateDuration=15,ultimateSpeed=1.10,teleportDistance=30,respawnDelay=2
 // All models share the same handling, but each has its own hitbox. Distances
 // are metres, time is seconds and forces below are per unit mass.
@@ -3699,7 +3701,7 @@ function gap(a,b){
 }
 function car(s,x){
  const heading=road(s).angle
- return {s,x,model:0,hitbox:null,travel:0,v:0,heading,course:heading,view:heading,yaw:0,lock:0,steer:0,slide:0,slip:0,shove:0,roll:0,sway:0,pitch:0,dive:0,rumble:0,bump:0,blocked:0,fuel:1,spent:false,boost:false,boostHeld:false,flame:0,finishTime:null,respawnAt:0}
+ return {s,x,model:0,hitbox:null,travel:0,v:0,heading,course:heading,view:heading,yaw:0,lock:0,steer:0,slide:0,slip:0,shove:0,roll:0,sway:0,pitch:0,dive:0,rumble:0,bump:0,blocked:0,fuel:1,spent:false,boost:false,boostHeld:false,flame:0,surge:0,finishTime:null,respawnAt:0}
 }
 // Four racers line up in staggered boxes. The player starts from the back.
 // Rivals pick different lines but use the same controls as the player.
@@ -3914,6 +3916,7 @@ function nitro(c,pressed,dt){
  if(c.fuel===0)c.spent=true
  else if(c.fuel===1)c.spent=false
  c.flame=mix(c.flame,c.boost?1:0,1-Math.exp(-18*dt))
+ c.surge=clamp(c.surge+(c.boost?dt/swell:-dt/settle),0,1)
 }
 
 function drive(c,turn,dt,brake=false,boost=false,speedFactor=1){
@@ -4077,7 +4080,7 @@ function progress(r,previous,dt){
  if(p.recorded){r.won=r.place===1;r.done=true;r.time=p.finishTime}
 }
 
-return {road,clamp,lapLength,gap,finish,newRace,step,activateUltimate,onFire,respawnDelay,ultimateDuration,cooldown,cooldownLeft,topSpeed,boosted,burn,refill,laps}
+return {road,clamp,lapLength,gap,finish,newRace,step,activateUltimate,onFire,respawnDelay,ultimateDuration,cooldown,cooldownLeft,topSpeed,boosted,burn,refill,swell,settle,laps}
 })();
 modules.motor=(()=>{
 const {road,clamp}=modules.race
@@ -5513,7 +5516,7 @@ function raster(world,models){
 return {raster}
 })();
 modules.renderer=(()=>{
-const {clamp,road,lapLength,gap,onFire,respawnDelay,ultimateDuration}=modules.race
+const {clamp,road,lapLength,gap,onFire,respawnDelay,ultimateDuration,swell,settle}=modules.race
 const {makeCity,tunnelStart,tunnelEnd}=modules.city
 const {raster}=modules.raster
 const {poly,makeSky,random}=modules.scenery
@@ -5526,7 +5529,8 @@ const {createCloud}=modules.cloud
 const {createRaider}=modules.raider
 const {measure}=modules.hitbox
 // Every car in the draw. A driver's MODEL is an index into this list. PIPES
-// are the exhausts on the right of the cars that have them.
+// are the exhausts on the right of the cars that have them. STREAKS are the
+// colours of its speed lines: the dominant colour of the car, then a glint.
 const garage=[createCoupe(),createHalo(),createBloom(),createTurtle(),createCloud(),createRaider()],drawCar=createCars()
 for(const car of garage)car.hitbox=measure(car)
 const sin=Math.sin,cos=Math.cos
@@ -5599,11 +5603,11 @@ const streaks=Array.from({length:76},(_,i)=>{
  return {x:edge<2?edge:rng(),y:edge<2?rng():edge-2,
   phase:rng(),rate:1.6+1.8*rng(),length:.09+.17*rng(),width:.002+.007*rng()}
 })
-function speedLines(g,cam,time,strength){
+function speedLines(g,cam,time,strength,[main,glint]){
  const {w,h,horizon}=cam
  const glow=g.createLinearGradient(0,0,w,0)
- glow.addColorStop(0,'#32eaff55');glow.addColorStop(.14,'#32eaff00')
- glow.addColorStop(.86,'#32eaff00');glow.addColorStop(1,'#32eaff55')
+ glow.addColorStop(0,main+'55');glow.addColorStop(.14,main+'00')
+ glow.addColorStop(.86,main+'00');glow.addColorStop(1,main+'55')
  g.globalAlpha=strength;g.fillStyle=glow;g.fillRect(0,0,w,h)
  g.translate(w/2,horizon)
  for(const [i,s] of streaks.entries()){
@@ -5612,7 +5616,7 @@ function speedLines(g,cam,time,strength){
   const start=.60+.46*t,end=start+s.length
   const k=s.width*Math.min(w,h)*(.4+.6*t)/Math.hypot(x,y)
   g.globalAlpha=strength*.72*sin(Math.PI*t)
-  poly(g,i%3?'#e1ffff':'#44edff',x*start,y*start,x*end-y*k,y*end+x*k,x*end+y*k,y*end-x*k)
+  poly(g,i%3?main:glint,x*start,y*start,x*end-y*k,y*end+x*k,x*end+y*k,y*end-x*k)
  }
 }
 // Warm light on the paint and asphalt. Stretch the same soft falloff for
@@ -5778,9 +5782,11 @@ function makeRenderer(canvas){
  resize()
  function draw(r,inspect){
   const left=r.ultimateEnd-r.time
-  const fade=r.ultimateEnd&&!r.done&&inspect==null?clamp(Math.min((ultimateDuration-left)/.32,left/.45),0,1):0
-  const power=fade*fade*(3-2*fade)
-  const cam=camera(w,h,r,inspect,reduced.matches?0:power),p=r.player
+  const fade=r.ultimateEnd&&!r.done&&inspect==null?clamp(Math.min((ultimateDuration-left)/swell,left/settle),0,1):0
+  // Ordinary boost widens the view just as far. Using both adds nothing more,
+  // and one can take over from the other without a dip.
+  const p=r.player,rush=r.done||inspect!=null?0:Math.max(fade,p.surge),power=rush*rush*(3-2*rush)
+  const cam=camera(w,h,r,inspect,reduced.matches?0:power)
   cam.inspect=inspect!=null
   // Build the noise tile during the countdown, once the draw has settled.
   if(!texture&&r.time>-3&&r.time<0&&p.ultimate==='fire')heatMap()
@@ -5866,7 +5872,7 @@ function makeRenderer(canvas){
    }
    g.globalAlpha=1
   }
-  if(power&&!reduced.matches)speedLines(g,cam,r.time,power)
+  if(power&&!reduced.matches)speedLines(g,cam,r.time,power,garage[p.model].streaks)
   g.restore()
   // Where to pin each rival's name, or null while it is out of sight.
   const tags=r.rivals.map(()=>null)
