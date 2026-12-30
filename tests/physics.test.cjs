@@ -153,6 +153,24 @@ test('boost adds five percent while held and fades on release',()=>{
  assert.equal(p.v,topSpeed)
 })
 
+test('a press during the countdown cannot start boost automatically at GO',()=>{
+ const r=newRace()
+ const p=drive(r,4,0,120,false,true)
+ assert.ok(p.v>0&&!p.boost&&p.fuel===1)
+ drive(r,.1)
+ drive(r,.1,0,120,false,true)
+ assert.ok(p.boost&&p.fuel<1)
+})
+
+test('boost needs a fresh press after a refill even if held the entire time',()=>{
+ const r=solo(0,0,topSpeed),p=cruise(r,burn+refill+2,true)
+ assert.ok(!p.boost&&!p.spent&&p.fuel===1)
+ assert.equal(p.v,topSpeed)
+ cruise(r,.1,false)
+ cruise(r,.1,true)
+ assert.ok(p.boost&&p.fuel<1)
+})
+
 test('a part used tank refills on release and is ready at once',()=>{
  const r=solo(0,0,topSpeed),p=cruise(r,1.5,true),left=p.fuel
  cruise(r,1,false)
