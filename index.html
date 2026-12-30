@@ -368,7 +368,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 </style>
 </head>
 <body>
-<main id="game" aria-label="City Grand Prix. Three laps. Four racers. A box draws your car at random before the countdown, and no two racers share a car. You drive the car nearest the camera. Your opponents are marked CPU 1, CPU 2 and CPU 3. Hold the left or right half of the screen, the arrow keys, or A and D to steer. Press either brake pedal, the down arrow or S to brake, and brake in a turn to powerslide. Hold the flame button, the up arrow or W to boost. Emptying the boost bar locks it until it refills. The red coupe, black hoop-wing car, cloud car and violet muscle car charge their ultimates in 60 seconds. Tap ULT or press E for 10% extra speed for 15 seconds. The red coupe catches fire immediately. The cloud car turns half transparent, and no car can hit it or be hit by it. Cars explode if they touch the burning coupe, or if the cloud car is inside them when it turns solid again. They respawn two seconds later. In the black car, tap again while active to teleport forward once. The violet car drives itself until its ultimate ends. It avoids every car and barrier and boosts whenever it can, for 15% extra speed, but ignores your controls. CPU cars use their ultimates too, and can blow you up. Only acceleration is automatic. Steer through every bend and away from barriers.">
+<main id="game" aria-label="City Grand Prix. Three laps. Four racers. A box draws your car at random before the countdown, and no two racers share a car. You drive the car nearest the camera. Your opponents are marked CPU 1, CPU 2 and CPU 3. Hold the left or right half of the screen, the arrow keys, or A and D to steer. Press either brake pedal, the down arrow or S to brake, and brake in a turn to powerslide. Hold the flame button, the up arrow or W to boost. Emptying the boost bar locks it until it refills. The red coupe, black hoop-wing car, cloud car, violet muscle car and gray sports car charge their ultimates in 60 seconds. Tap ULT or press E for 10% extra speed for 15 seconds. The red coupe catches fire immediately. The cloud car turns half transparent, and no car can hit it or be hit by it. Cars explode if they touch the burning coupe, or if the cloud car is inside them when it turns solid again. They respawn two seconds later. In the black car, tap again while active to teleport forward once. The violet car drives itself until its ultimate ends. It avoids every car and barrier and boosts whenever it can, for 15% extra speed, but ignores your controls. The gray car leaks a puddle of oil behind it right away, with 10 seconds left and with 5 seconds left. Whoever drives on one drags it along, and left and right are swapped for them for 5 seconds. CPU cars use their ultimates too, and can blow you up. Only acceleration is automatic. Steer through every bend and away from barriers.">
   <canvas id="world" aria-hidden="true"></canvas>
   <div class="vignette"></div>
   <div id="position" class="display">
@@ -3901,7 +3901,7 @@ function createGraphite(){
   const [x,y,z]=place([k*130,hubs[q],axles[q]]),hub={x,y,z,front:!q},still=brake(k,q)
   wheels.push({...hub,mesh:wheel(k,q,true),low:wheel(k,q,false),line:drum(k,q)},{...hub,still:true,mesh:still,low:still})
  }
- return {name:'graphite sports car',shell:shell.finish(),nose:nose.finish(),tail:rump.finish(),hood:lid.finish(),belly:under.finish(),wheels,paints,ink:[.024,.004],pipes:[[.585,.263,-2.25]],height:1.36,half:[1.03,2.25],streaks:['#aeb2bd','#ffffff']}
+ return {name:'graphite sports car',shell:shell.finish(),nose:nose.finish(),tail:rump.finish(),hood:lid.finish(),belly:under.finish(),wheels,paints,ink:[.024,.004],pipes:[[.585,.263,-2.25]],height:1.36,half:[1.03,2.25],ultimate:'oil',streaks:['#aeb2bd','#ffffff']}
 }
 
 return {createGraphite}
@@ -4479,6 +4479,22 @@ function piece(ring){
   return [x,z,(v-z)/d,(x-u)/d]
  })
 }
+// The patch of road that a car stands on: the ground under its tyres and between
+// them, without the mirrors and bumpers that only hang over it. A tyre touches
+// the road wherever it is within a finger's breadth of its lowest point.
+function tread(car){
+ const line=[]
+ for(const {mesh:{data},still} of car.wheels){
+  if(still)continue
+  let low=Infinity,wide=0,back=Infinity,front=-Infinity
+  for(let i=0;i<data.length;i+=7)low=min(low,data[i+1])
+  for(let i=0;i<data.length;i+=7)if(data[i+1]<low+.03){
+   wide=max(wide,abs(data[i]));back=min(back,data[i+2]);front=max(front,data[i+2])
+  }
+  line.push([wide,back],[wide,front])
+ }
+ return piece(hull(line.sort((a,b)=>a[1]-b[1]||b[0]-a[0])))
+}
 function measure(car){
  const line=profile([car.shell,car.nose,car.tail,car.hood,car.belly,...car.wheels.map(w=>w.mesh)])
  const pieces=[]
@@ -4496,7 +4512,7 @@ function measure(car){
   pieces.push(piece(simplify(ring)))
  }
  const corners=pieces.flat()
- return {pieces,wide:max(...corners.map(p=>p[0])),reach:max(...corners.map(p=>hypot(p[0],p[1])))}
+ return {pieces,tread:tread(car),wide:max(...corners.map(p=>p[0])),reach:max(...corners.map(p=>hypot(p[0],p[1])))}
 }
 
 return {measure}
@@ -4555,14 +4571,14 @@ function gap(a,b){
 }
 function car(s,x){
  const heading=road(s).angle
- return {s,x,model:0,hitbox:null,travel:0,v:0,heading,course:heading,view:heading,yaw:0,lock:0,steer:0,slide:0,slip:0,shove:0,roll:0,sway:0,pitch:0,dive:0,rumble:0,bump:0,blocked:0,fuel:1,spent:false,boost:false,boostHeld:false,flame:0,surge:0,finishTime:null,ultimateAt:cooldown,ultimateEnd:0,canTeleport:false,ghost:false,plan:null,warpedAt:-9,wreckedAt:-9,respawnAt:0}
+ return {s,x,model:0,hitbox:null,travel:0,v:0,heading,course:heading,view:heading,yaw:0,lock:0,steer:0,slide:0,slip:0,shove:0,roll:0,sway:0,pitch:0,dive:0,rumble:0,bump:0,blocked:0,fuel:1,spent:false,boost:false,boostHeld:false,flame:0,surge:0,finishTime:null,ultimateAt:cooldown,ultimateEnd:0,canTeleport:false,ghost:false,leaks:0,leakedAt:-9,slick:0,plan:null,warpedAt:-9,wreckedAt:-9,respawnAt:0}
 }
 // Four racers line up in staggered boxes. The player starts from the back.
 // Rivals pick different lines but use the same controls as the player.
 function newRace(){
  const player=car(-24,-1.65)
  const rivals=[[-18.5,1.65],[-12.5,-1.65],[-6.5,1.65]].map(([s,x])=>Object.assign(car(s,x),{phase:Math.random()*2*pi}))
- return {time:-3,player,rivals,cars:[player,...rivals],splits:[],clock:0,place:4,won:false,done:false,contacts:{},shake:0}
+ return {time:-3,player,rivals,cars:[player,...rivals],puddles:[],splits:[],clock:0,place:4,won:false,done:false,contacts:{},shake:0}
 }
 
 // Race time starts at GO and stops while paused.
@@ -4576,6 +4592,104 @@ function onFire(r,c=r.player){
 // The violet car drives itself for as long as its ultimate lasts.
 function onAutopilot(c){
  return c.ultimate==='autopilot'&&c.ultimateEnd>0
+}
+// The gray car leaks three puddles of oil during its ultimate, one every LEAKGAP
+// seconds. A puddle lies there for OILLIFE seconds. The first car to drive on it
+// takes it along and steers the wrong way round, and the time starts again. After
+// that it dries up, which is only for show.
+const leakGap=5,oilLife=5,spreading=.25,drying=.6
+// Each puddle gets its own shape at random: a circle that bulges out in two to
+// five lobes, with smaller waves on top and a few drops around it. All of them
+// cover the same area. The road shader draws it from these numbers, and OUTLINES
+// follow the same edges to within a few millimetres for the hitbox.
+function splash(){
+ const random=Math.random,main=Math.floor(random()*4)
+ const wave=[.3,.25,.17,.12].map((most,i)=>i===main?most*(.7+.4*random()):.11*random()),phase=wave.map(()=>random()*2*pi)
+ const radius=2/Math.sqrt(1+wave.reduce((sum,a)=>sum+a*a,0)/2)
+ const rim=a=>radius*wave.reduce((sum,w,i)=>sum+w*cos((i+2)*a-phase[i]),1)
+ const drops=wave.map(()=>{
+  const a=random()*2*pi,size=.1+.2*random(),far=rim(a)+size+.05+.4*random()
+  return [far*sin(a),far*cos(a),size]
+ })
+ const ring=(n,point)=>Array.from({length:n},(_,i)=>point(i*2*pi/n))
+ const outlines=[ring(128,a=>[rim(a)*sin(a),rim(a)*cos(a)]),...drops.map(([x,z,size])=>ring(24,a=>[x+size*sin(a),z+size*cos(a)]))]
+ return {wave,phase,radius,drops,outlines,reach:Math.max(...outlines.flat().map(p=>Math.hypot(...p)))}
+}
+// Leak a puddle right behind the rear bumper, whichever way the car points.
+function leak(r){
+ for(const c of r.cars){
+  // A wreck has to wait until it respawns.
+  if(!c.leaks||c.respawnAt||c.finishTime!==null||c.ultimateEnd-r.time>leakGap*c.leaks+1e-9)continue
+  c.leaks--
+  c.leakedAt=r.time
+  const shape=splash(),t=road(c.s),delta=c.heading-t.angle
+  const back=Math.max(...c.hitbox.pieces.flat().map(p=>-p[1]))+Math.max(...shape.outlines.flat().map(p=>p[1]))
+  r.puddles.push({...shape,s:c.s-back*cos(delta)/(1-t.k*c.x),x:clamp(c.x-back*sin(delta),-5.5,5.5),turn:c.heading,born:r.time,end:r.time+oilLife,holder:null,across:0,along:0})
+ }
+}
+// Where a puddle is: its centre, the way it is turned and the slope of the road
+// under it. One that a car has picked up goes wherever the car does.
+function lie(p,c=p.holder){
+ const t=road(c?c.s:p.s),x=c?c.x:p.x,turn=c?c.heading+p.turn:p.turn
+ const u=c?cos(c.heading):1,v=c?sin(c.heading):0
+ const dx=p.across*u+p.along*v,dz=p.along*u-p.across*v,slope=[t.grade*t.sin,t.grade*t.cos]
+ return {x:t.x+x*t.cos+dx,y:t.h+dx*slope[0]+dz*slope[1],z:t.z-x*t.sin+dz,turn,slope}
+}
+// It spreads out as it lands and fades once its time is up.
+const spread=(r,p)=>1-.65*(1-clamp((r.time-p.born)/spreading,0,1))**3
+const wetness=(r,p)=>clamp(1-(r.time-p.end)/drying,0,1)
+// Whether the line from A to B passes over a convex piece.
+function cuts(a,b,piece){
+ let from=0,to=1
+ for(const [x,z,u,v] of piece){
+  const d=(a[0]-x)*u+(a[1]-z)*v,e=(b[0]-x)*u+(b[1]-z)*v
+  if(d>0&&e>0)return false
+  if(d>0)from=Math.max(from,d/(d-e))
+  else if(e>0)to=Math.min(to,d/(d-e))
+  if(from>to)return false
+ }
+ return true
+}
+// Whether car C is on a puddle: some of the oil, drops included, is under its
+// tyres or between them. This compares the outline that is drawn with the patch
+// of road the car stands on, so a near miss is a miss.
+function onOil(r,c,p){
+ const near=c.hitbox.reach+p.reach
+ if(Math.abs(gap(c,p))>near+1||Math.abs(c.x-p.x)>near+1)return false
+ const {x,z,turn}=lie(p),t=road(c.s),dx=x-t.x-c.x*t.cos,dz=z-t.z+c.x*t.sin
+ const u=cos(c.heading),v=sin(c.heading),a=dx*u-dz*v,b=dx*v+dz*u
+ const size=spread(r,p)*(r.berth||1),i=size*cos(turn-c.heading),j=size*sin(turn-c.heading)
+ const [X,Z]=c.hitbox.tread[0]
+ for(const outline of p.outlines){
+  const ring=outline.map(([x,z])=>[a+x*i+z*j,b-x*j+z*i])
+  let from=ring.at(-1),inside=false
+  for(const to of ring){
+   if(cuts(from,to,c.hitbox.tread))return true
+   // The oil may also reach out past the car on every side.
+   if(from[1]>Z!==to[1]>Z&&X<from[0]+(to[0]-from[0])*(Z-from[1])/(to[1]-from[1]))inside=!inside
+   from=to
+  }
+  if(inside)return true
+ }
+ return false
+}
+// The gray car drives over oil unharmed, and nothing sticks to a ghost.
+function soak(r,dt){
+ for(const p of r.puddles){
+  if(p.holder){
+   // The puddle slides in under the middle of the car.
+   const rest=Math.exp(-6*dt)
+   p.across*=rest;p.along*=rest
+   continue
+  }
+  if(p.end-r.time<1e-9)continue
+  const c=r.cars.find(c=>c.ultimate!=='oil'&&solid(c)&&onOil(r,c,p))
+  if(!c)continue
+  const {x,z,turn}=lie(p),t=road(c.s),dx=x-t.x-c.x*t.cos,dz=z-t.z+c.x*t.sin,u=cos(c.heading),v=sin(c.heading)
+  Object.assign(p,{holder:c,across:dx*u-dz*v,along:dx*v+dz*u,turn:turn-c.heading,end:r.time+oilLife})
+  c.slick=p.end
+ }
+ r.puddles=r.puddles.filter(p=>wetness(r,p)>0)
 }
 // The pieces of a car's hitbox where it stands on the circuit, turned with it.
 function footprint(c){
@@ -4636,8 +4750,8 @@ function contact(a,b,margin=0,before){
 const touching=.01
 // The player taps for this and CPU drivers decide for themselves, by the same
 // rules. It ignites the coupe immediately, even if the bumpers already touch,
-// turns the cloud car into a ghost that no car can touch, and hands the violet
-// car to its autopilot.
+// turns the cloud car into a ghost that no car can touch, hands the violet car to
+// its autopilot and springs the gray car's first leak.
 // Only the hoop-wing car gets a second action during the speed bonus.
 function activateUltimate(r,c=r.player){
  if(r.done||!c.ultimate||c.respawnAt||c.finishTime!==null||cooldownLeft(r,c)>0)return
@@ -4645,7 +4759,9 @@ function activateUltimate(r,c=r.player){
   c.ultimateEnd=r.time+ultimateDuration
   c.canTeleport=c.ultimate==='teleport'
   c.ghost=c.ultimate==='ghost'
+  c.leaks=c.ultimate==='oil'?ultimateDuration/leakGap:0
   c.v*=ultimateSpeed
+  leak(r)
   if(onFire(r,c))for(const q of r.cars)if(q!==c)burnOnContact(r,c,q)
   return 'boost'
  }
@@ -4684,8 +4800,9 @@ function tempted(r,c){
   const left=c.ultimateEnd-r.time
   return c.canTeleport&&left<ultimateDuration-1&&(danger||near(5,27)||left<3)
  }
- // The coupe wants prey ahead, the ghost traffic to drive through.
- const [from,to]={fire:[4,35],ghost:[-6,14],teleport:[5,40],autopilot:[5,40]}[c.ultimate]
+ // The coupe wants prey ahead, the ghost traffic to drive through, and the gray
+ // car somebody behind who could reach the oil in time.
+ const [from,to]={fire:[4,35],ghost:[-6,14],teleport:[5,40],autopilot:[5,40],oil:[-60,-5]}[c.ultimate]
  return danger||near(from,to)||r.time-c.ultimateAt>c.phase*1.5
 }
 
@@ -4694,10 +4811,12 @@ function tempted(r,c){
 function solid(c){
  return !c.ghost&&!c.respawnAt&&c.finishTime===null
 }
-// Car BY blows up car C, which is out of the race until it respawns.
+// Car BY blows up car C, which is out of the race until it respawns. Any oil
+// that it had picked up burns away.
 function wreck(r,c,by){
  c.blastSpeed=(by.v+c.v)*.5
- Object.assign(c,{wreckedAt:r.time,respawnAt:r.time+respawnDelay,v:0,boost:false,flame:0,slide:0,bump:0,rumble:0,blocked:0})
+ r.puddles=r.puddles.filter(p=>p.holder!==c)
+ Object.assign(c,{wreckedAt:r.time,respawnAt:r.time+respawnDelay,v:0,boost:false,flame:0,slide:0,bump:0,rumble:0,blocked:0,slick:0})
 }
 function burnOnContact(r,c,q){
  if(solid(q)&&contact(c,q,touching))wreck(r,q,c)
@@ -4706,8 +4825,8 @@ function respawn(r,c){
  // Take the free spot closest to where it was hit. It is nearly always
  // level with it. If the others fill the whole road, look further back.
  // Its ultimate and its tank carry on as they were.
- const {model,hitbox,ultimate,ultimateAt,ultimateEnd,canTeleport,fuel,spent,boostHeld}=c
- const kept={model,hitbox,ultimate,ultimateAt,ultimateEnd,canTeleport,fuel,spent,boostHeld,think:0,command:0}
+ const {model,hitbox,ultimate,ultimateAt,ultimateEnd,canTeleport,leaks,fuel,spent,boostHeld}=c
+ const kept={model,hitbox,ultimate,ultimateAt,ultimateEnd,canTeleport,leaks,fuel,spent,boostHeld,think:0,command:0}
  const others=r.cars.filter(q=>q!==c&&!q.respawnAt&&!q.recorded)
  for(let back=0;;back++){
   const spot=Object.assign(car(c.s-back,0),kept)
@@ -4811,19 +4930,19 @@ function choose(r,c){
  }
  return best
 }
-// The cars that could meet C within its foresight.
+// The cars that could meet C within its foresight, or leak oil in its way.
 function nearby(r,c){
  const reach=(front,back)=>12+foresight*Math.max(0,front-back)
  return r.cars.filter(q=>{
   if(q===c||q.finishTime!==null)return false
   const ahead=gap(q,c)
-  return ahead>0?ahead<reach(topSpeed*1.15,q.v):-ahead<reach(q.v&&topSpeed*ultimateSpeed,c.v)+(q.ultimate==='teleport'?teleportDistance:0)
+  return ahead>0?ahead<reach(topSpeed*1.15,q.leaks?0:q.v):-ahead<reach(q.v&&topSpeed*ultimateSpeed,c.v)+(q.ultimate==='teleport'?teleportDistance:0)
  })
 }
 // Drive copies of C and the cars around it along one plan. Returns how it went,
 // or nothing as soon as it can no longer beat the best score so far.
 function rehearse(r,c,near,plan,best){
- const me={...c},drill={...plan},others=near.map(q=>({...q})),world={time:r.time,cars:[me,...others],done:false}
+ const me={...c},drill={...plan},others=near.map(q=>({...q})),world={time:r.time,cars:[me,...others],puddles:r.puddles.map(p=>({...p})),berth:1.15,done:false}
  let risk=0,cost=0,input={turn:c.lock,brake:false,boost:c.boost}
  // The next half second needs small steps, and the rest can do with fewer.
  for(let t=0,tick=1/60;t<foresight-1e-9;){
@@ -4842,11 +4961,15 @@ function rehearse(r,c,near,plan,best){
    // Rivals may use their own ultimates on the way, just as in step().
    if(q.phase!==undefined&&q.ultimate&&!cooldownLeft(world,q)&&tempted(world,q))activateUltimate(world,q)
    // Nobody can tell what the player is about to do.
-   const turn=q.phase===undefined?helm(q,q.x):pilot(world,q,tick)
+   const turn=q.phase===undefined?helm(q,q.x):steered(q,pilot(world,q,tick),world.time-tick)
    drive(q,turn,tick,false,q.boost,q.ultimateEnd>world.time?ultimateSpeed:1)
   }
   drive(me,turn,tick,brake,boost,ultimateSpeed)
-  const weight=25*tick*Math.exp(-t)
+  const weight=25*tick*Math.exp(-t),{slick}=me
+  // Oil cannot fool the autopilot, but it might still be there when the driver
+  // takes over, so go round it and leave a little room.
+  leak(world);soak(world,tick)
+  if(me.slick!==slick)risk+=12*Math.exp(-t)
   for(const q of others){
    if(q.respawnAt||Math.abs(gap(q,me))>12)continue
    const room=space(me,q)
@@ -5035,6 +5158,9 @@ function part(a,b,{x,z,depth}){
  // Neither car may be pushed through the barrier on its own side.
  shift(a,-shift(b,across/2-shift(a,-across/2)))
 }
+// A car with oil on its tyres goes left when its driver steers right. TIME is the
+// start of the step.
+const steered=(c,turn,time)=>c.slick-time>1e-9?-turn:turn
 // Exchange momentum along the contact normal, a compass direction from A to
 // B. This also handles side swipes and cars on different laps.
 function collide(a,b,normal,impact){
@@ -5074,7 +5200,7 @@ function step(r,turn,dt,brake=false,boost=false){
  const previous=p.s,pairs=[],before=cars.map(c=>({...c}))
  cars.forEach((a,i)=>cars.slice(i+1).forEach((b,j)=>pairs.push([i*cars.length+i+1+j,a,b,[before[i],before[i+1+j]]])))
  // The autopilot takes every control away from the player.
- const inputs=cars.map(c=>c.respawnAt?null:onAutopilot(c)?autopilot(r,c,dt):c===p?{turn,brake,boost}:{turn:pilot(r,c,dt)})
+ const inputs=cars.map(c=>c.respawnAt?null:onAutopilot(c)?autopilot(r,c,dt):c===p?{turn:steered(c,turn,prev),brake,boost}:{turn:steered(c,pilot(r,c,dt),prev)})
  cars.forEach((c,i)=>{
   const input=inputs[i]
   if(input)return drive(c,input.turn,dt,input.brake,input.boost,c.ultimateEnd?ultimateSpeed:1)
@@ -5088,11 +5214,14 @@ function step(r,turn,dt,brake=false,boost=false){
  // Parting one pair can push a car into the next, so go round more than once.
  for(let i=0;i<3;i++)for(const [key,a,b,was] of pairs)touch(r,key,a,b,was)
  for(const c of cars)if(c.respawnAt&&c.respawnAt-r.time<1e-9)respawn(r,c)
+ leak(r)
+ soak(r,dt)
  for(const c of cars)if(c.ultimateEnd&&c.ultimateEnd-r.time<1e-9){
   c.v/=ultimateSpeed
   c.ultimateAt=c.ultimateEnd+cooldown
   c.ultimateEnd=0
   c.canTeleport=false
+  c.leaks=0
   // The driver is back in control. A boost carries on if its button is held.
   if(c.plan){c.plan=null;c.boostHeld=c===p&&boost}
   // A ghost that turns solid inside other cars blows them apart.
@@ -5119,7 +5248,7 @@ function progress(r,previous,dt){
  if(p.recorded){r.won=r.place===1;r.done=true;r.time=p.finishTime;for(const c of cars)c.ghost=false}
 }
 
-return {road,clamp,lapLength,gap,finish,newRace,step,activateUltimate,onFire,onAutopilot,ultimateDuration,cooldown,cooldownLeft,topSpeed,boosted,burn,refill,swell,settle,laps}
+return {road,clamp,lapLength,gap,finish,newRace,step,activateUltimate,onFire,onAutopilot,steered,lie,spread,wetness,onOil,ultimateDuration,cooldown,cooldownLeft,topSpeed,boosted,burn,refill,swell,settle,laps}
 })();
 modules.motor=(()=>{
 const {road,clamp}=modules.race
@@ -6333,14 +6462,14 @@ function hardware(canvas,gl,world,models){
  uniform vec2 direction;
  uniform vec3 lens;
  out vec2 tex;
- out vec2 ground;
+ out vec3 ground;
  flat out vec4 tint;
  void main(){
    vec3 d=position-eye;
    float z=dot(d.xz,direction);
    float x=dot(d.xz,vec2(direction.y,-direction.x));
    gl_Position=vec4(x*lens.x,d.y*lens.y+z*lens.z,1.0008893*z-.72032,z);
-   tex=uv/2048.;ground=position.xz;
+   tex=uv/2048.;ground=position;
    int c=int(paint);
    tint=vec4(vec3((c>>16)&255,(c>>8)&255,c&255)/255.,paint<0.?1.:0.);
  }`)
@@ -6348,11 +6477,56 @@ function hardware(canvas,gl,world,models){
  precision highp float;
  uniform sampler2D atlas;
  in vec2 tex;
- in vec2 ground;
+ in vec3 ground;
+ uniform vec3 eye;
  uniform vec4 cars[4];
  uniform vec3 girth[4];
+ // Up to three puddles. TURN holds the sine and cosine of the way each is
+ // turned, its size and how wet it is. The rest is its shape, see splash().
+ uniform vec3 oilPlace[3],oilDrops[12];
+ uniform vec4 oilTurn[3],oilWave[3],oilPhase[3];
+ uniform vec3 oilLie[3];
+ uniform int oils;
+ // Paint the oil over tarmac, kerbs and road markings alike, wherever they are
+ // level with the road under the puddle.
+ vec3 oily(vec3 color,vec3 across,vec3 down){
+  for(int i=0;i<oils;i++){
+   vec4 turn=oilTurn[i];
+   vec3 d=ground-oilPlace[i];
+   if(abs(d.y-dot(d.xz,oilLie[i].xy))>.07)continue;
+   vec2 p=vec2(dot(d.xz,vec2(turn.y,-turn.x)),dot(d.xz,turn.xy))/turn.z;
+   float far=length(p),angle=atan(p.x,p.y);
+   if(far>4.4)continue;
+   // How far inside the edge of the pool, or of a drop, in metres. The slope of
+   // the edge turns the distance along the radius into the shortest one.
+   vec4 lobes=vec4(2.,3.,4.,5.),beat=lobes*angle-oilPhase[i];
+   float edge=oilLie[i].z*(1.+dot(oilWave[i],cos(beat)));
+   vec2 ray=p/max(far,.001),side=ray+vec2(ray.y,-ray.x)*oilLie[i].z*dot(oilWave[i]*lobes,sin(beat))/edge;
+   float steep=length(side),deep=(edge-far)/steep;
+   side/=steep;
+   for(int j=i*4;j<i*4+4;j++){
+    vec2 q=p-oilDrops[j].xy;
+    float rim=oilDrops[j].z-length(q);
+    if(rim>deep){deep=rim;side=q/max(length(q),.001);}
+   }
+   vec2 facing=vec2(dot(side,vec2(turn.y,turn.x)),dot(side,vec2(-turn.x,turn.y)));
+   float pixel=(abs(dot(facing,across.xz))+abs(dot(facing,down.xz)))/turn.z+.0001;
+   float cover=clamp(deep/pixel+.5,0.,1.)*turn.w;
+   if(cover<=0.)continue;
+   // Nearly black, with a rainbow film that thins out from the edge, a dull
+   // reflection of the sky and one crisp highlight.
+   vec3 view=normalize(eye-ground);
+   vec3 film=.5+.5*cos(6.2832*(deep*1.25+.10*sin(3.*angle+oilPhase[i].x)+vec3(.02,.36,.70)));
+   float sheen=smoothstep(.02,.12,deep)*(1.-smoothstep(.30,1.15,deep));
+   float shine=smoothstep(.13,.19,deep)*(1.-smoothstep(.29,.37,deep))*smoothstep(.62,.86,dot(facing,vec2(-.60,.80)));
+   vec3 oil=vec3(.026,.022,.044)+film*sheen*vec3(.36,.30,.42)+pow(1.-abs(view.y),4.)*vec3(.012,.018,.040);
+   oil=mix(oil,vec3(.93,.95,1.),shine*.85);
+   color=mix(color,oil,cover);
+  }
+  return color;
+ }
  float shadow(vec4 car,vec2 size){
-  vec2 d=ground-car.xy;
+  vec2 d=ground.xz-car.xy;
   vec2 q=abs(vec2(dot(d,vec2(car.w,-car.z)),dot(d,car.zw)));
   return smoothstep(-.25,.33,length(max(q-size,0.))-.24);
  }
@@ -6360,6 +6534,7 @@ function hardware(canvas,gl,world,models){
  out vec4 result;
  void main(){
   vec3 color=mix(tint.rgb,texture(atlas,tex).rgb,tint.a);
+  if(oils>0)color=oily(color,dFdx(ground),dFdy(ground));
   if(tint.a>.5&&tex.x<.5&&tex.y<.75){
    float lit=1.;
    for(int i=0;i<4;i++)lit=min(lit,mix(1.,shadow(cars[i],girth[i].xy),girth[i].z));
@@ -6389,14 +6564,26 @@ function hardware(canvas,gl,world,models){
  }
  const eye=gl.getUniformLocation(program,'eye'),direction=gl.getUniformLocation(program,'direction'),lens=gl.getUniformLocation(program,'lens')
  const shade=[0,1,2,3].map(i=>['cars','girth'].map(name=>gl.getUniformLocation(program,name+'['+i+']')))
+ const oil=[0,1,2].map(i=>['Place','Turn','Lie','Wave','Phase'].map(name=>gl.getUniformLocation(program,'oil'+name+'['+i+']')))
+ const oils=gl.getUniformLocation(program,'oils'),drops=[0,4,8].map(i=>gl.getUniformLocation(program,'oilDrops['+i+']'))
+ function pour(puddles){
+  gl.uniform1i(oils,puddles.length)
+  puddles.forEach((p,i)=>{
+   const [place,turn,lie,wave,phase]=oil[i]
+   gl.uniform3f(place,p.x,p.y,p.z);gl.uniform4f(turn,sin(p.turn),cos(p.turn),p.size,p.wet)
+   gl.uniform3f(lie,...p.slope,p.radius);gl.uniform4fv(wave,p.wave);gl.uniform4fv(phase,p.phase)
+   gl.uniform3fv(drops[i],p.drops.flat())
+  })
+ }
  const drawVehicle=carsGL(gl,models)
  function shadow(location,car){
   if(!car){gl.uniform4f(location,3000,3000,0,1);return}
   const t=road(car.s)
   gl.uniform4f(location,t.x+t.cos*car.x,t.z-t.sin*car.x,sin(car.heading),cos(car.heading))
  }
- const paint=(g,cam,cars,layers)=>{
+ const paint=(g,cam,cars,layers,puddles)=>{
   gl.useProgram(program)
+  pour(puddles)
   shade.forEach(([place,girth],i)=>{
    const car=cars[i]
    const half=car&&models[car.model].half
@@ -6565,13 +6752,13 @@ function raster(world,models){
   }
  }catch(e){console.warn('Switching to software rendering',e)}
  draw=draw||software(world)
- return {draw:(g,cam,cars,layers)=>draw(g,cam,cars,layers),portrait}
+ return {draw:(g,cam,cars,layers,puddles)=>draw(g,cam,cars,layers,puddles),portrait}
 }
 
 return {raster,opacity}
 })();
 modules.renderer=(()=>{
-const {clamp,road,lapLength,gap,onFire,ultimateDuration,swell,settle}=modules.race
+const {clamp,road,lapLength,gap,onFire,lie,spread,wetness,ultimateDuration,swell,settle}=modules.race
 const {makeCity,tunnelStart,tunnelEnd}=modules.city
 const {raster,opacity}=modules.raster
 const {poly,makeSky,random}=modules.scenery
@@ -6786,6 +6973,36 @@ function fire(g,cam,p,time,strength){
  g.restore()
 }
 
+// Oil for the software renderer, which paints it flat on the finished road before
+// any car. The WebGL road shader draws the same outlines with more shine.
+function puddle(g,cam,p){
+ const {surface}=cam,u=cos(p.turn)*p.size,v=sin(p.turn)*p.size
+ const [cx,cy,,far]=cam.project(p.x,p.y,p.z)
+ if(far>90)return
+ // Leave it out if a crest or a wall hides its middle.
+ const i=Math.floor(cx*surface.scale),j=Math.floor(cy*surface.scale)
+ if(i>=0&&i<surface.width&&j>=0&&j<surface.height&&far>1&&surface.depth[j*surface.width+i]*far>1.08+.08/far)return
+ g.save()
+ g.globalAlpha=p.wet
+ for(const outline of p.outlines){
+  const points=outline.map(([a,b])=>{
+   const x=a*u+b*v,z=b*u-a*v
+   return cam.project(p.x+x,p.y+x*p.slope[0]+z*p.slope[1],p.z+z)
+  }).filter(at=>at[3]>.5)
+  if(points.length<3)continue
+  g.beginPath()
+  for(const [x,y] of points)g.lineTo(x,y)
+  g.closePath()
+  g.fillStyle='#0b0912';g.fill()
+  // The film shows as rings of colour inside the edge.
+  const k=cam.f/Math.max(far,1)
+  g.save();g.clip()
+  for(const [tint,width] of [['#143138',.62],['#372048',.4],['#0b0912',.13]]){g.strokeStyle=tint;g.lineWidth=width*k;g.stroke()}
+  g.restore()
+ }
+ g.restore()
+}
+
 // The burst inherits forward motion briefly, then the car outruns it.
 // Race time drives the whole effect, including the smoke and falling sparks.
 const blastDuration=.7
@@ -6873,9 +7090,12 @@ function makeRenderer(canvas){
     if(c.respawnAt&&age<blastDuration&&delta<104&&visibleRoof(cam,p,c,delta))layers.push({at:Math.max(delta,.01),effect:()=>explosion(g,cam,c,age)})
    }
   }
-  if(world.draw(g,cam,[player,...rivals.map(q=>q.car)],layers)){
+  // Oil on the road, or under the car that has picked it up.
+  const puddles=r.puddles.filter(({holder})=>!holder?.recorded).slice(-3).map(p=>({...p,...lie(p,p.holder===r.player?player:p.holder),size:spread(r,p),wet:wetness(r,p)}))
+  if(world.draw(g,cam,[player,...rivals.map(q=>q.car)],layers,puddles)){
    for(const q of rivals)q.tag=cam.locate(q.car.s,q.car.x,garage[q.car.model].height+.04)
   }else{
+   for(const p of puddles)puddle(g,cam,p)
    for(const {at,car,q,effect} of layers.sort((a,b)=>b.at-a.at)){
     if(effect){effect();continue}
     g.globalAlpha=opacity(car)*(at<0?clamp((cam.distance-2.22+at)*.8,0,1):1)
@@ -6906,6 +7126,27 @@ function makeRenderer(canvas){
     g.globalAlpha=.82;g.fill()
    }
    g.globalAlpha=1
+  }
+  // Oil gushes from under the rear bumper with each leak. The puddle itself is
+  // soon behind the camera.
+  const gush=(r.time-p.leakedAt)/.6
+  if(gush<1&&!p.respawnAt&&!inspect){
+   const t=road(p.s),hs=sin(p.heading),hc=cos(p.heading),grade=t.grade*cos(p.heading-t.angle)
+   // Dark drops with an ink edge, then a glint on each.
+   for(const [tint,size,up] of [['#07050d',1.3,0],['#1d1730',1,0],['#a9a3cf',.22,.35]]){
+    g.fillStyle=tint;g.beginPath()
+    for(let i=0;i<34;i++){
+     const age=(gush*1.5-i/68)*.6
+     if(age<0)continue
+     const out=.75*sin(i*2.4)*(1+1.6*age),z=-2.15-age*(3.2+1.9*sin(i*4.1)),y=.3+age*(1.5+.9*sin(i*3.3))-6*age*age
+     if(y<.02)continue
+     const at=cam.project(t.x+t.cos*p.x+hs*z+hc*out,t.h+y+z*grade,t.z-t.sin*p.x+hc*z-hs*out)
+     if(at[3]<1)continue
+     const radius=at[2]*(.075+.045*sin(i*5.3)),q=radius*size
+     g.moveTo(at[0]-up*radius+q,at[1]-up*radius);g.arc(at[0]-up*radius,at[1]-up*radius,q,0,Math.PI*2)
+    }
+    g.fill()
+   }
   }
   // Fire from the exhausts while boosting: orange, yellow and a pale core.
   const pipes=garage[p.model].pipes
@@ -7057,7 +7298,7 @@ async function create(ctx){
 return {create}
 })();
 modules.game=(()=>{
-const {clamp,newRace,step,activateUltimate,onAutopilot,ultimateDuration,cooldown,cooldownLeft,topSpeed,lapLength,laps,road}=modules.race
+const {clamp,newRace,step,activateUltimate,onAutopilot,ultimateDuration,cooldown,cooldownLeft,steered,topSpeed,lapLength,laps,road}=modules.race
 const {makeRenderer,garage}=modules.renderer
 const el=id=>document.getElementById(id)
 const view=makeRenderer(el('world'))
@@ -7176,8 +7417,9 @@ function drawMap(p,rivals){
 }
 function showHUD(){
  const p=race.player,auto=onAutopilot(p)&&!race.done
- // Point the way off the barrier when the car is stuck on it.
- const pinned=p.v<22&&!paused&&!race.done&&!auto?p.blocked:0
+ // Point the way off the barrier when the car is stuck on it. With oil on the
+ // tyres, that is the other button.
+ const pinned=p.v<22&&!paused&&!race.done&&!auto?steered(p,p.blocked,race.time):0
  el('hintLeft').classList.toggle('recover',pinned>0)
  el('hintRight').classList.toggle('recover',pinned<0)
  el('fuel').style.transform='scaleX('+p.fuel.toFixed(3)+')'
@@ -7193,16 +7435,17 @@ function showHUD(){
  if(!ultimate.hidden){
   const left=active?p.ultimateEnd-race.time:cooldownLeft(race)
   ultimate.disabled=!!p.respawnAt||(active?!p.canTeleport:left>0)
-  const fire=p.ultimate==='fire',ghost=p.ultimate==='ghost'
+  const fire=p.ultimate==='fire',ghost=p.ultimate==='ghost',oil=p.ultimate==='oil'
   ultimate.classList.toggle('active',active)
   ultimate.classList.toggle('ghost',active&&ghost)
   const label=fire?(active?'Fire active':'Ignite the car and gain 10% speed for 15 seconds. Rivals explode on contact.')
    :ghost?(active?'Ghost active':'Turn into a ghost and gain 10% speed for 15 seconds. Other cars pass straight through, but any you are inside at the end explode.')
    :p.ultimate==='autopilot'?(active?'Autopilot active':'Hand the car to a perfect autopilot for 15 seconds. It gains 10% speed, or 15% while it boosts, and avoids every car and barrier.')
+   :oil?(active?'Leaking oil':'Gain 10% speed for 15 seconds and leak a puddle of oil behind you, then another every 5 seconds. Rivals that drive on one steer the wrong way round for 5 seconds.')
    :p.canTeleport?'Teleport forward':active?'Ultimate active':'Ultimate ability. Gain 10% speed for 15 seconds'
   ultimate.setAttribute('aria-label',label)
   ultimate.title=label+(ultimate.disabled?'':' (E)')
-  setText(el('ultLabel'),p.canTeleport?'WARP':active&&fire?'FIRE':active&&ghost?'GHOST':auto?'AUTO':'ULT')
+  setText(el('ultLabel'),p.canTeleport?'WARP':active&&fire?'FIRE':active&&ghost?'GHOST':active&&oil?'OIL':auto?'AUTO':'ULT')
   setText(el('cooldown'),left?String(Math.ceil(left-1e-9)):'')
   el('charge').style.strokeDashoffset=(active?1-left/ultimateDuration:left/cooldown).toFixed(4)
  }
