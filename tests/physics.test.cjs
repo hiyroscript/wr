@@ -2177,8 +2177,9 @@ test('the autopilot outruns a burning coupe on its tail',()=>{
  }
 })
 
-test('the autopilot dodges the missile, which flies on to the car in front',()=>{
+test('the autopilot dodges the missile, which drops back, comes again and catches up in the end',()=>{
  // It comes from behind, at different distances, on bends and straights, whoever drives.
+ const dodges=[]
  for(const [player,s] of [[true,400],[true,1500],[false,2100],[false,3000]])for(const away of [9,30,70]){
   const r=newRace(),p=r.player,[q,front,spare]=r.rivals,[violet,blue]=player?[p,q]:[q,p],what=`${player} ${s} ${away}`
   r.time=60
@@ -2191,39 +2192,35 @@ test('the autopilot dodges the missile, which flies on to the car in front',()=>
   activateUltimate(r,violet);activateUltimate(r,blue)
   const [m]=r.missiles
   assert.equal(m.target,violet)
-  let line,dodged=false
-  for(let i=0;i<12*120&&!front.respawnAt;i++){
+  let last={misses:0,line:null},back=0
+  while(onAutopilot(violet)&&!violet.respawnAt){
+   const was=gap(violet,m)
    step(r,0,1/120)
-   assert.ok(!violet.respawnAt&&!violet.blocked,what)
-   if(m.line!==null&&line===undefined){
-    // Now it cannot turn any more.
-    line=m.line
-    assert.ok(Math.abs(m.due-r.time-sidestep)<1/60,what)
-   }
-   if(line!==undefined&&m.target!==violet&&!dodged){
-    dodged=true
-    assert.ok(m.target===front&&!m.burst&&clearOf(violet,line)>-.1,what)
-   }
+   if(violet.respawnAt)break
+   assert.ok(m.target===violet&&!m.burst,what)
+   // It never jumps, and it holds its line for less time after every miss.
+   assert.ok(Math.abs(gap(violet,m)-was)<2.1,what)
+   if(m.line!==null&&last.line===null)assert.ok(Math.abs(m.due-r.time-sidestep[Math.min(m.misses,2)])<1/60,what)
+   if(m.misses>last.misses){assert.ok(clearOf(violet,last.line)>-.1,what);back=0}
+   if(m.misses)back=Math.max(back,gap(violet,m))
+   last={misses:m.misses,line:m.line}
   }
-  assert.ok(dodged&&front.respawnAt&&!violet.respawnAt&&!r.missiles.length,what)
+  assert.ok(last.misses>0&&back>6&&violet.respawnAt&&!front.respawnAt,what)
+  dodges.push(last.misses)
  }
+ assert.ok(dodges.filter(n=>n>1).length>=9,String(dodges))
 })
 
-test('a missile hits a car as soon as its autopilot is off, and burns out past one if nobody is left',()=>{
+test('a missile that has missed hits the car as soon as its autopilot is off',()=>{
  const r=hunt([40,-900,-950],raider),[q]=r.rivals
- q.ultimateAt=0;activateUltimate(r,q)
- q.ultimateEnd=r.time+1
+ Object.assign(q,{ultimateAt:0,phase:1,command:0,think:0});activateUltimate(r,q)
  activateUltimate(r)
- chase(r,6,()=>r.missiles.length>0)
- assert.ok(q.respawnAt>0)
- // Only the two of them.
- const duo=hunt([40,0,0],raider),[only]=duo.rivals
- duo.cars.length=2;duo.rivals.length=1
- Object.assign(only,{ultimateAt:0,phase:1,command:0,think:0});activateUltimate(duo,only)
- activateUltimate(duo)
- const [m]=duo.missiles
- drive(duo,6)
- assert.ok(m.burst&&!duo.missiles.length&&!only.respawnAt&&!duo.player.respawnAt)
+ const [m]=r.missiles
+ until(r,()=>m.misses>0,10)
+ assert.ok(onAutopilot(q)&&!q.respawnAt)
+ q.ultimateEnd=r.time+.01
+ until(r,()=>q.respawnAt>0,4)
+ assert.ok(m.misses===1&&m.line===null)
 })
 
 test('the autopilot sees neither a teleport coming nor a ghost, and both can destroy it',()=>{
