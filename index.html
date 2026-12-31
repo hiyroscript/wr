@@ -6674,15 +6674,18 @@ function space(r,a,b){
 const intelligence=[['Easy',1000],['Medium',1100],['Hard',1210],['Brutal',1331]].map(([name,units])=>({name,units}))
 // Every real decision draws one of 100,000 equally likely numbers. Below this limit
 // the driver finds the best plan that it can see and carries it out. From the limit on
-// it makes a mistake. That is 72% sound decisions on Easy, and 1.1 times as many with
-// every step.
-const soundBelow=units=>72*units
-const isSound=(units,draw)=>draw<soundBelow(units)
+// it makes a mistake. In the city that is 72% sound decisions on Easy, and 1.1 times as
+// many with every step. The tighter bends of Kumo cost a beginner about four seconds that
+// the rivals would not lose. So there they start from 65%, with the same steps, and each
+// level is about as hard to beat as in the city.
+const sound={city:72,kumo:65}
+const soundBelow=(units,circuit='city')=>sound[circuit]*units
+const isSound=(units,draw,circuit)=>draw<soundBelow(units,circuit)
 // All other traits follow from the same number: how many seconds of traffic a driver
 // plays through in its head, how many pass before it takes in what it sees, how hard a
 // bend it trusts its tyres to take flat out (in m/s², and the tyres can always do more),
 // for how many seconds it brakes before one at most and how much it doubts itself, which
-// is its share of mistakes.
+// is its share of mistakes. On Kumo they go down along with the limit.
 const wit=units=>({far:1.2*units/1000,lag:.24/(units/1000),nerve:14.6*units/1000,dab:.6/(units/1000)**2,doubt:1-.72*units/1000})
 // Luck comes from the driver's own seed and the name of the decision. It never depends
 // on the other drivers, the draw, the oil or how often anybody asks, and the same
@@ -6696,9 +6699,10 @@ function luck(seed,key){
 // What one driver has on its mind: what it has seen, what it has decided and what it is
 // doing about it. Nobody else ever reads it, and it runs on race time alone. TASTE only
 // settles close calls. It makes nobody smarter.
-function mind(units,seed){
+function mind(units,seed,circuit='city'){
  const lean=name=>2*luck(seed,name)-1
- return {units,seed,...wit(units),taste:{attack:lean('attack'),defend:lean('defend'),save:lean('save'),side:lean('side')},
+ const limit=soundBelow(units,circuit)
+ return {units,seed,limit,...wit(limit/sound.city),taste:{attack:lean('attack'),defend:lean('defend'),save:lean('save'),side:lean('side')},
   look:0,next:.1*luck(seed,'beat'),sights:[],oil:[],sword:null,missiles:[],fog:false,seen:new Map(),calls:new Map(),counts:{},...blank()}
 }
 // The part of it that a wreck, a new car or the autopilot wipes out.
@@ -6712,7 +6716,7 @@ function refresh(c){
 // draw and everything else about the race stay as they are.
 function brief(r,level=r.level,seed=r.seed){
  r.level=clamp(Math.round(level)||0,0,intelligence.length-1);r.seed=seed
- r.rivals.forEach((c,i)=>c.mind=mind(intelligence[r.level].units,seed+7919*i|0))
+ r.rivals.forEach((c,i)=>c.mind=mind(intelligence[r.level].units,seed+7919*i|0,r.circuit))
  return r
 }
 // One draw for each opportunity. The driver sticks to what came out for as long as the
@@ -6723,7 +6727,7 @@ function judge(m,key,now){
  let call=m.calls.get(key)
  if(!call||now-call.seen>lapse){
   const n=m.counts[key]=(m.counts[key]||0)+1,draw=Math.floor(luck(m.seed,key+'#'+n)*1e5)
-  call={key,draw,sound:isSound(m.units,draw),pick:luck(m.seed,key+'!'+n),at:now}
+  call={key,draw,sound:draw<m.limit,pick:luck(m.seed,key+'!'+n),at:now}
   m.calls.set(key,call)
  }
  call.seen=now

@@ -72,6 +72,27 @@ test('every level is exactly a tenth smarter than the one before',()=>{
  }
 })
 
+test('on Kumo every level starts lower by the same share, and the steps between them stay the same',()=>{
+ const limits=intelligence.map(l=>soundBelow(l.units,'kumo'))
+ assert.deepEqual(limits,[65000,71500,78650,86515])
+ limits.slice(1).forEach((limit,i)=>assert.equal(10*limit,11*limits[i]))
+ for(const level of levels){
+  const {units}=intelligence[level],S=65/72*units/1000
+  const [city,kumo]=['city','kumo'].map(circuit=>newRace({circuit,level,seed:3}).rivals.map(c=>c.mind))
+  assert.ok(isSound(units,limits[level]-1,'kumo')&&!isSound(units,limits[level],'kumo'))
+  for(const m of city)assert.ok(m.limit===soundBelow(units)&&m.far===mind(units,1).far)
+  for(const m of kumo){
+   assert.ok(m.units===units&&m.limit===limits[level])
+   assert.ok(Math.abs(m.far-1.2*S)<1e-12&&Math.abs(m.lag-.24/S)<1e-12&&Math.abs(m.doubt-(1-.72*S))<1e-12)
+  }
+  // It is the limit of the track that decides.
+  let sound=0
+  for(let i=0;i<4000;i++)sound+=judge(kumo[0],'chance '+i,0).sound
+  assert.ok(Math.abs(sound/4000-limits[level]/1e5)<.02,String(sound))
+ }
+ newRace()
+})
+
 test('the same opportunities get the same draws on every level, and the right share is sound',()=>{
  const n=4000,seen=levels.map(level=>{
   const m=mind(intelligence[level].units,77)
