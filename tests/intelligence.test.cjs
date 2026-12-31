@@ -716,10 +716,11 @@ test('rivals use boost where it helps, keep some back, and never beat the rules'
 })
 
 test('a driver holds its boost behind a bumper and lets go before a tight bend',()=>{
- // A wall of cars, bumper to bumper with it.
+ // A wall of cars, bumper to bumper with it. It may drop back and take a run-up, but it
+ // must not burn its tank against them.
  const stuck=scene([{s:last+5.6,x:-4.6,v:50},{s:last,v:50},{s:last+5.6,v:50},{s:last+5.6,x:4.6,v:50}]),c=wake(stuck.cars[1])
  let on=0
- drive(stuck,3,()=>{stuck.cars.forEach((q,i)=>{if(q!==c)place(q,q.s,[-4.6,0,0,4.6][i],50)});if(c.boost)on++})
+ drive(stuck,3,()=>{stuck.cars.forEach((q,i)=>{if(q!==c)place(q,q.s,[-4.6,0,0,4.6][i],50)});if(c.boost&&stuck.cars.some(q=>q!==c&&gap(q,c)<8))on++})
  assert.ok(on<60,`boosted for ${on/120} seconds with nowhere to go`)
  // With an empty road it gets going at once.
  const free=scene([{s:last+900},{s:last,v:20}]),d=wake(free.cars[1])

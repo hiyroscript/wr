@@ -6467,7 +6467,10 @@ const foresee=q=>{
 // or nothing as soon as it can no longer beat the best score so far.
 function rehearse(r,c,near,plan,best){
  const me={...c,mind:null},drill={...plan},others=near.map(foresee),world={time:r.time,cars:[me,...others],puddles:r.puddles.map(p=>({...p,own:false})),sword:null,missiles:[],berth:1.15,done:false}
- if(r.sword)world.sword={...r.sword,holder:r.sword.holder===c?me:others[near.indexOf(r.sword.holder)]??r.sword.holder}
+ // The sword may be in the roof of a car that is far from here. It must not pierce the
+ // real one a dozen times over, so that car gets a copy as well.
+ const {holder}=r.sword||{}
+ if(r.sword)world.sword={...r.sword,holder:holder&&(holder===c?me:others[near.indexOf(holder)]??{...holder})}
  const free=!r.sword?.holder
  const darts=r.missiles.filter(m=>m.target===c&&m.line!==null&&!m.burst)
  let risk=0,cost=0,input={turn:c.lock,brake:false,boost:c.boost}
@@ -6554,8 +6557,9 @@ const soundBelow=units=>72*units
 const isSound=(units,draw)=>draw<soundBelow(units)
 // All other traits follow from the same number: how many seconds of traffic a driver
 // plays through in its head, how many pass before it takes in what it sees, how hard a
-// bend it trusts its tyres to take flat out (in m/s², and the tyres can always do more)
-// and how much it doubts itself, which is its share of mistakes.
+// bend it trusts its tyres to take flat out (in m/s², and the tyres can always do more),
+// for how many seconds it brakes before one at most and how much it doubts itself, which
+// is its share of mistakes.
 const wit=units=>({far:1.2*units/1000,lag:.24/(units/1000),nerve:14.6*units/1000,dab:.6/(units/1000)**2,doubt:1-.72*units/1000})
 // Luck comes from the driver's own seed and the name of the decision. It never depends
 // on the other drivers, the draw, the oil or how often anybody asks, and the same
@@ -6789,7 +6793,7 @@ function project(w,plan){
  const {c,m,others}=w,steps=Math.ceil(m.far/pace-1e-9),near=[]
  for(const q of others){
   if(q.done||q.out||q.conf<.12||Math.abs(q.ds)>60)continue
-  near.push({q,ds:q.ds,x:q.x,v:q.v,drift:q.drift,lost:0,met:false,was:0})
+  near.push({q,ds:q.ds,x:q.x,v:q.v,drift:q.drift,lost:0,met:false})
  }
  const most=plan.tau<.5?.32:.22
  let x=c.x,drift=w.drift,{lean,nose,lock}=w,was=plan.live?plan.live(c.s+.3*c.v-.15*c.v):0,v=c.v,run=0,risk=0,worst=0,why=null,whom=null,blockedBy=null
@@ -6994,19 +6998,24 @@ const calm=new Set(['line','hold','recover'])
 const errors={pass:['misjudges the gap','hesitates'],switch:['hesitates','misjudges the gap'],cover:['defends the wrong side','covers too late'],hunt:['hesitates','misjudges the gap'],dodge:['reacts late','goes round the wrong side'],escape:['reacts late','goes round the wrong side'],leave:['reacts late','reacts late'],wait:['reacts late','reacts late']}
 function plot(w){
  const {c,m,now}=w,old=m.plan,ready=!c.spent&&c.fuel>.25&&!(c.slick>now)
+ // A dummy that has been sold turns into an ordinary pass on the same side.
+ const same=p=>old&&(p.kind===old.kind||p.kind==='pass'&&old.kind==='switch'&&now>=old.until)&&p.target?.car===old.target?.car&&p.side===old.side
  const list=choices(w).map(p=>{
-  const plan={...p,boost:ready},run=project(w,plan)
+  const plan={...p,boost:ready}
+  if(p.then!==undefined){plan.until=same(p)&&old.until||now+p.when;plan.when=Math.max(0,plan.until-now)}
+  const run=project(w,plan)
   const lean=p.kind==='cover'?m.taste.defend:p.kind==='pass'||p.kind==='hunt'?m.taste.attack:0
   return Object.assign(plan,run,{score:run.score+(p.hope||0)+(.35*lean+.12*m.taste.side*p.side)*w.metre})
  }).sort((a,b)=>b.score-a.score||Math.abs(a.lane-c.x)-Math.abs(b.lane-c.x)||a.lane-b.lane)
- const same=p=>old&&p.kind===old.kind&&p.target?.car===old.target?.car&&p.side===old.side
  const easy=list.filter(p=>calm.has(p.kind)),rest=easy.find(same)&&easy.find(same).score>easy[0].score-.6*w.metre?easy.find(same):easy[0]
  let pick=list[0],mistake=null,call=null
- // Two plans that are nearly as good as each other are no reason to change.
- const kept=list.find(same)
- if(kept&&kept!==pick&&kept.score>pick.score-1.1*w.metre)pick=kept
+ // Two plans that are nearly as good as each other are no reason to change, and least of
+ // all right after a move has begun. A gap that closes or a danger costs far more than
+ // that, so nobody sticks to a plan that has gone wrong.
+ const kept=list.find(same),moving=kept&&!calm.has(kept.kind),firm=1.1+(moving?2*Math.exp(-(now-old.at)/.7):0)
+ if(kept&&kept!==pick&&kept.score>pick.score-firm*w.metre)pick=kept
  if(!calm.has(pick.kind)){
-  if(pick.score-rest.score<.9*w.metre)pick=rest
+  if(pick!==kept&&pick.score-rest.score<.9*w.metre)pick=rest
   else{
    const of=pick.hazard||pick.target?.look,key=`${pick.kind==='switch'?'pass':pick.kind}:${of}:${pick.hazard?'':w.corner.id}`
    call=judge(m,key,now)
@@ -7035,7 +7044,7 @@ function plot(w){
   note(w,{action:'plan',plan:pick.kind,side:pick.side,target:pick.target?.car||null,score:pick.score,risk:pick.risk,alternative:next&&{plan:next.kind,side:next.side,target:next.target?.car||null,score:next.score},mistake,abort:over,draw:call?.draw})
  }
  if(pick.brake)m.brakeUntil=Math.max(m.brakeUntil,now+Math.min(pick.brake,beat*1.05))
- m.plan={...pick,at:same(pick)&&pick.then===undefined?old.at:pick.then!==undefined&&same(pick)?old.at:now}
+ m.plan={...pick,at:same(pick)?old.at:now}
  w.options=list
  return m.plan
 }
@@ -7281,7 +7290,7 @@ function think(r,c,m){
 // a driver like for any other, and it takes a moment to realise and to steer the other way.
 function act(r,c,m){
  const p=m.plan,now=r.time,look=.3*c.v,input=m.input
- let lane=p.then!==undefined&&now-p.at>=p.when?p.then:p.lane,slope=0
+ let lane=now>=p.until?p.then:p.lane,slope=0
  if(p.live){
   slope=clamp((p.live(c.s+look+6)-p.live(c.s+look-6))/12,-.12,.12)
   lane=p.live(c.s+look)-slope*look
@@ -7619,7 +7628,7 @@ function progress(r,previous,dt){
  if(p.recorded){r.won=r.place===1;r.done=true;r.time=p.finishTime;r.sword=null;for(const c of cars){c.ghost=false;c.blinkEnd=0}}
 }
 
-return {intelligence,soundBelow,isSound,brief,mind,judge,ponder,rank,odds,line,cornerAhead,road,clamp,lapLength,smoking,gap,finish,newRace,step,activateUltimate,tapAgain,onFire,fireHeat,fireWarning,shielded,shieldRadius,shieldHeight,circleOwner,inCircle,ringRadius,inBloom,inDrain,onAutopilot,steered,lie,spread,wetness,onOil,aim,pierced,landing,pull,plunge,vanishing,reward,ultimateDuration,cooldown,cooldownLeft,blinkTime,topSpeed,boosted,burn,refill,swell,settle,raising,wilting,fading,laps,teleportDistance,sidestep,clearOf,missileNose}
+return {intelligence,soundBelow,isSound,luck,brief,mind,judge,ponder,rank,odds,line,cornerAhead,road,clamp,lapLength,smoking,gap,finish,newRace,step,activateUltimate,tapAgain,onFire,fireHeat,fireWarning,shielded,shieldRadius,shieldHeight,circleOwner,inCircle,ringRadius,inBloom,inDrain,onAutopilot,steered,lie,spread,wetness,onOil,aim,pierced,landing,pull,plunge,vanishing,reward,ultimateDuration,cooldown,cooldownLeft,blinkTime,topSpeed,boosted,burn,refill,swell,settle,raising,wilting,fading,laps,teleportDistance,sidestep,clearOf,missileNose}
 })();
 modules.motor=(()=>{
 const {road,clamp}=modules.race
