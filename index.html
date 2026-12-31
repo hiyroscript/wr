@@ -5751,6 +5751,11 @@ function road(s){
  const angle=mix(a.angle,b.angle,t)+n*2*pi
  return {x:mix(a.x,b.x,t),z:mix(a.z,b.z,t),h:mix(a.h,b.h,t),angle,sin:sin(angle),cos:cos(angle),k:mix(a.k,b.k,t),grade:mix(a.grade,b.grade,t)}
 }
+// How sharply the road bends at S, without the rest.
+function curve(s){
+ const u=s-Math.floor(s/lapLength)*lapLength,i=Math.floor(u)
+ return mix(track[i].k,(track[i+1]||track[1]).k,u-i)
+}
 // Distance between cars on the physical circuit, including lapped traffic.
 function gap(a,b){
  const ds=a.s-b.s
@@ -5761,11 +5766,12 @@ function car(s,x){
  return {s,x,model:0,hitbox:null,travel:0,v:0,heading,course:heading,view:heading,yaw:0,lock:0,steer:0,slide:0,slip:0,shove:0,roll:0,sway:0,pitch:0,dive:0,rumble:0,bump:0,blocked:0,fuel:1,spent:false,oiled:false,boost:false,boostHeld:false,flame:0,surge:0,blaze:0,petals:0,pallor:0,shell:0,veil:0,finishTime:null,ultimateAt:cooldown,ultimateStart:0,ultimateEnd:0,drainAt:0,canTeleport:false,canPlant:false,ghost:false,leaks:0,leakedAt:-9,slick:0,plan:null,warpedAt:-9,wreckedAt:-9,respawnAt:0,blinkEnd:0}
 }
 // Four racers line up in staggered boxes. The player starts from the back.
-// Rivals pick different lines but use the same controls as the player.
-function newRace(){
+// Rivals use the same controls as the player, and each has a mind of its own. LEVEL is
+// how well they think and SEED makes a race of theirs come out the same again.
+function newRace({level=0,seed=Math.floor(Math.random()*2**31)}={}){
  const player=car(-24,-1.65)
- const rivals=[[-18.5,1.65],[-12.5,-1.65],[-6.5,1.65]].map(([s,x])=>Object.assign(car(s,x),{phase:Math.random()*2*pi}))
- return {time:-3,player,rivals,cars:[player,...rivals],puddles:[],sword:null,missiles:[],splits:[],clock:0,place:4,won:false,done:false,contacts:{},shake:0}
+ const rivals=[[-18.5,1.65],[-12.5,-1.65],[-6.5,1.65]].map(([s,x])=>car(s,x))
+ return brief({time:-3,player,rivals,cars:[player,...rivals],puddles:[],sword:null,missiles:[],splits:[],clock:0,place:4,won:false,done:false,contacts:{},shake:0},level,seed)
 }
 
 // Race time starts at GO and stops while paused.
@@ -5872,6 +5878,9 @@ function splash(){
  const outlines=[ring(128,a=>[rim(a)*sin(a),rim(a)*cos(a)]),...drops.map(([x,z,size])=>ring(24,a=>[x+size*sin(a),z+size*cos(a)]))]
  return {wave,phase,radius,drops,outlines,reach:Math.max(...outlines.flat().map(p=>Math.hypot(...p)))}
 }
+// The puddle that the autopilot expects from a leak that has not happened yet. Nobody
+// can know its shape, so it is a plain circle with a little to spare.
+const blot={drops:[],outlines:[Array.from({length:24},(_,i)=>[2.5*sin(i*pi/12),2.5*cos(i*pi/12)])],reach:2.5}
 // Leak a puddle right behind the rear bumper, whichever way the car points.
 function leak(r){
  for(const c of r.cars){
@@ -5881,7 +5890,7 @@ function leak(r){
   // With a sword in its roof it is driving on its own oil already.
   if(pierced(r,c))continue
   c.leakedAt=r.time
-  const shape=splash(),t=road(c.s),delta=c.heading-t.angle
+  const shape=r.berth?blot:splash(),t=road(c.s),delta=c.heading-t.angle
   const back=Math.max(...c.hitbox.pieces.flat().map(p=>-p[1]))+Math.max(...shape.outlines.flat().map(p=>p[1]))
   r.puddles.push({...shape,s:c.s-back*cos(delta)/(1-t.k*c.x),x:clamp(c.x-back*sin(delta),-5.5,5.5),turn:c.heading,born:r.time,end:r.time+oilLife,holder:null,across:0,along:0})
  }
@@ -6299,45 +6308,6 @@ function expire(r,c,at=c.ultimateEnd,boost=false){
  // The driver is back in control. A boost carries on if its button is held.
  if(c.plan){c.plan=null;c.boostHeld=c===r.player&&boost}
 }
-// A missile reaches anyone, but a shield or a fire would stop it.
-function inSights(r,c){
- const q=quarry(r,c)
- return !!q&&!shielded(r,q)&&!onFire(r,q)&&Math.abs(gap(q,c))<120
-}
-// CPU drivers save a charged ultimate for a good moment, but each runs out of
-// patience within ten seconds.
-function tempted(r,c){
- const near=(from,to,test)=>r.cars.some(q=>{
-  const ahead=gap(q,c)
-  return q!==c&&solid(q)&&ahead>from&&ahead<to&&(!test||test(q))
- })
- const danger=near(-35,20,q=>onFire(r,q))
- if(c.ultimateEnd){
-  // Warp past the next car or away from a fire, but not right into one or into a
-  // shield unless time is running out, and never waste it.
-  const left=c.ultimateEnd-r.time
-  if(c.canPlant){
-   // Show the circle for a moment, then wait for a racer whom the sword can catch.
-   const {car}=aim(r,c)
-   return left<ultimateDuration-1.2&&(left<7||!car.respawnAt&&!car.blinkEnd&&!car.ghost&&!shielded(r,car)&&!onAutopilot(car))
-  }
-  // Wait until the missile can get through, but launch it before time runs out.
-  if(c.armed)return left<ultimateDuration-1&&(left<3||inSights(r,c))
-  return c.canTeleport&&left<ultimateDuration-1&&(left<3||(danger||near(5,27))&&!near(teleportDistance-5,teleportDistance+5,q=>onFire(r,q)||shielded(r,q)))
- }
- if(danger||r.time-c.ultimateAt>c.phase*1.5)return true
- // Raise the shield before reaching oil or when a ghost or either circle closes in.
- if(c.ultimate==='shield')return inBloom(r,c)||inDrain(r,c)||r.cars.some(q=>q.ghost&&Math.abs(gap(q,c))<12)||
-  r.puddles.some(p=>!p.holder&&p.end>r.time&&gap(p,c)>-3&&gap(p,c)<20&&Math.abs(p.x-c.x)<5)
- // Either circle can catch a driver behind the car as well as ahead.
- if(c.ultimate==='bloom'||c.ultimate==='drain')return r.cars.some(q=>inCircle(r,q,c)&&!(c.ultimate==='bloom'&&onAutopilot(q)))
- if(c.ultimate==='missile')return inSights(r,c)
- // The coupe wants prey ahead, the ghost traffic to drive through, and the gray
- // car somebody behind who could reach the oil in time.
- const [from,to]={fire:[4,35],ghost:[-6,14],teleport:[5,40],autopilot:[5,40],oil:[-60,-5],sword:[5,60]}[c.ultimate]
- return near(from,to)
-}
-
 // Cars pass straight through a ghost, a wreck, a car that blinks after respawning
 // or one that has finished. This comes before any contact, so not even the burning
 // coupe can hurt them.
@@ -6360,6 +6330,7 @@ function solidify(r,back){
 // that it had picked up burns away.
 function wreck(r,c,by){
  c.blastSpeed=(by.v+c.v)*.5
+ if(c.mind)refresh(c)
  r.puddles=r.puddles.filter(p=>p.holder!==c)
  if(r.sword?.holder===c)vanish(r)
  Object.assign(c,{wreckedAt:r.time,respawnAt:r.time+respawnDelay,v:0,boost:false,flame:0,slide:0,bump:0,rumble:0,blocked:0,slick:0})
@@ -6374,7 +6345,7 @@ function respawn(r,c){
  // level with it. If the others fill the whole road, look further back.
  // Its ultimate and its tank carry on as they were.
  const {model,hitbox,ultimate,ultimateAt,ultimateStart,ultimateEnd,canTeleport,canPlant,leaks,armed,fuel,spent,boostHeld}=c
- const kept={model,hitbox,ultimate,ultimateAt,ultimateStart,ultimateEnd,canTeleport,canPlant,leaks,armed,fuel,spent,boostHeld,think:0,command:0,blinkEnd:c.respawnAt+blinkTime}
+ const kept={model,hitbox,ultimate,ultimateAt,ultimateStart,ultimateEnd,canTeleport,canPlant,leaks,armed,fuel,spent,boostHeld,think:0,blinkEnd:c.respawnAt+blinkTime}
  const others=r.cars.filter(q=>q!==c&&!q.respawnAt&&!q.recorded)
  for(let back=0;;back++){
   const spot=Object.assign(car(c.s-back,0),kept)
@@ -6385,51 +6356,6 @@ function respawn(r,c){
    if(Math.abs(spot.x)<=edge&&!others.some(q=>contact(spot,q,.02)))return Object.assign(c,spot)
   }
  }
-}
-
-// Half the width that others have to leave a car.
-const girth=(r,c)=>shielded(r,c)?shieldRadius:c.hitbox.wide
-function pilot(r,c,dt){
- c.think=(c.think||0)-dt
- if(c.think>0&&!c.blocked)return c.command
- c.think=.08
- const t=road(c.s)
- let lane=1.25*cos(c.s*.012+c.phase)+1.15*sin(c.s*.023+c.phase)
- // Steer around slow cars, and stay in the room left by those alongside.
- // A ghost drives straight through them, and a burning car heads for the next
- // one in reach.
- let left=-5.35,right=5.35,close=0,reach=35,prey
- const hunting=onFire(r,c),obscured=inBloom(r,c)
- for(const q of r.cars){
-  if(q===c||q.respawnAt||c.ghost)continue
-  const ahead=gap(q,c)
-  if(obscured&&Math.abs(ahead)>6)continue
-  if(hunting&&!shielded(r,q)){
-   if(solid(q)&&ahead>0&&ahead<reach){prey=q;reach=ahead}
-   continue
-  }
-  const near=Math.abs(ahead),room=girth(r,c)+girth(r,q)+.9
-  if(ahead>0&&ahead<55&&q.v<.72*c.v){
-   lane=q.x<0?2.6:-2.6
-  }else if(near<10&&Math.abs(q.x-c.x)<room+.5){
-   if((q.x-c.x||ahead)>0)right=Math.min(right,q.x-room)
-   else left=Math.max(left,q.x+room)
-   close=Math.max(close,clamp((10-near)*.28,0,1))
-  }
- }
- lane=mix(lane,left>right?(left+right)/2:clamp(lane,left,right),close)
- if(prey)lane=clamp(prey.x,-5.35,5.35)
- // Only CPU drivers read the road ahead. Aim for a point in their lane,
- // accounting for the rotation already under way, with part lock for a
- // small correction.
- // Flowers leave only a glimpse of the road immediately ahead.
- const look=Math.max(8,c.v*(obscured?.25:.65))
- const target=road(c.s+look)
- const dx=target.x+target.cos*lane-(t.x+t.cos*c.x)
- const dz=target.z-target.sin*lane-(t.z-t.sin*c.x)
- const diff=Math.atan2(dx,dz)-c.heading-.04*c.yaw
- c.command=c.blocked?-c.blocked:clamp(turned(diff)*3.6,-1,1)
- return c.command
 }
 
 // The autopilot tries out the next two seconds before it drives them. Copies of
@@ -6452,19 +6378,19 @@ function autopilot(r,c,dt){
 // again once it has refilled.
 function follow(c,plan,dt){
  const brake=plan.brake>0
- c.command=plan.swerve>0?plan.side:helm(c,plan.lane,plan.sharp)
+ const turn=plan.swerve>0?plan.side:helm(c,plan.lane,plan.sharp?.35:.9)
  plan.brake-=dt;plan.swerve-=dt
  // The player may still have been holding the button. Let go before pressing it.
- return {turn:c.command,brake,boost:!brake&&!c.spent&&(c.boost||!c.boostHeld)}
+ return {turn,brake,boost:!brake&&!c.spent&&(c.boost||!c.boostHeld)}
 }
 // Hold a lane to within half a metre at full speed. Lock for the bend just
-// ahead comes first, then a correction toward the lane. In an emergency the car
-// changes lanes as SHARPly as it can.
-function helm(c,lane,sharp){
+// ahead comes first, then a correction toward the lane, which takes about TAU seconds.
+// SLOPE is how fast the lane itself moves across the road, per metre.
+function helm(c,lane,tau=.9,slope=0){
  if(c.blocked)return -c.blocked
  const v=Math.max(c.v,5),t=road(c.s),k=road(c.s+.25*v).k
  const bend=k*v/(1-k*c.x)/agility(v)
- const course=t.angle+(sharp?clamp((lane-c.x)/(.35*v),-.32,.32):clamp((lane-c.x)/(.9*v),-.22,.22))
+ const most=tau<.5?.32:.22,course=t.angle+slope+clamp((lane-c.x)/(tau*v),-most,most)
  return clamp(bend+5.5*turned(course-c.course)-.2*(c.yaw-t.k*v),-1,1)
 }
 function choose(r,c){
@@ -6494,10 +6420,18 @@ function nearby(r,c){
   return ahead>0?ahead<reach(topSpeed*1.15,q.leaks?0:q.v):-ahead<reach(q.v&&topSpeed*ultimateSpeed,c.v)
  })
 }
+// Nobody can tell what another driver is about to do, whoever that is. So everybody is
+// taken to straighten up on the way that they are drifting, and gets more room the more
+// they move about. A car that slides on oil could go anywhere, and one whose nose dips
+// is braking and will not let go at once.
+const foresee=q=>{
+ const drift=q.v*sin(turned(q.course-road(q.s).angle))
+ return {...q,mind:null,plan:null,lane:clamp(q.x+.4*drift,-6.2,6.2),dips:q.pitch<-.02,berth:Math.min(2.2,1.35+.25*Math.abs(drift)+(q.slick?.6:0))}
+}
 // Drive copies of C and the cars around it along one plan. Returns how it went,
 // or nothing as soon as it can no longer beat the best score so far.
 function rehearse(r,c,near,plan,best){
- const me={...c},drill={...plan},others=near.map(q=>({...q})),world={time:r.time,cars:[me,...others],puddles:r.puddles.map(p=>({...p,own:false})),sword:null,missiles:[],berth:1.15,done:false}
+ const me={...c,mind:null},drill={...plan},others=near.map(foresee),world={time:r.time,cars:[me,...others],puddles:r.puddles.map(p=>({...p,own:false})),sword:null,missiles:[],berth:1.15,done:false}
  if(r.sword)world.sword={...r.sword,holder:r.sword.holder===c?me:others[near.indexOf(r.sword.holder)]??r.sword.holder}
  const free=!r.sword?.holder
  const darts=r.missiles.filter(m=>m.target===c&&m.line!==null&&!m.burst)
@@ -6519,12 +6453,7 @@ function rehearse(r,c,near,plan,best){
     q.blinkEnd=q.respawnAt+blinkTime
     q.respawnAt=0;q.heading=q.course=road(q.s).angle
    }
-   // Rivals may use their own ultimates on the way, just as in step(). It does not
-   // see a teleport coming.
-   if(q.phase!==undefined&&!q.canTeleport&&q.ultimate&&!cooldownLeft(world,q)&&tempted(world,q))activateUltimate(world,q)
-   // Nobody can tell what the player is about to do.
-   const turn=q.phase===undefined?helm(q,q.x):steered(q,pilot(world,q,tick),world.time-tick)
-   drive(q,turn,tick,false,q.boost,q.ultimateEnd>world.time?ultimateSpeed:1)
+   drive(q,helm(q,q.lane),tick,q.dips&&t<.25,q.boost,q.ultimateEnd>world.time?ultimateSpeed:1)
   }
   drive(me,turn,tick,brake,boost,ultimateSpeed)
   const weight=25*tick*Math.exp(-t),{slick}=me
@@ -6550,8 +6479,8 @@ function rehearse(r,c,near,plan,best){
    if(q.ghost)continue
    // A blinking car is harmless until just before it is solid again.
    if(Math.max(q.blinkEnd,me.blinkEnd)-.3>world.time){if(room<0)cost+=.2*weight;continue}
-   // Give a car that burns, or could, a much wider berth, and the player too.
-   const fiery=q.ultimate==='fire'&&(q.ultimateEnd>0||!cooldownLeft(world,q)),margin=fiery?2.4:q.phase===undefined?2:1
+   // Give a car that burns, or could, a much wider berth.
+   const fiery=q.ultimate==='fire'&&(q.ultimateEnd>0||!cooldownLeft(world,q)),margin=fiery?2.4:q.berth
    const hit=room<.3&&contact(me,shielded(world,q)?guarded(q,1):q,.12)
    if(hit)risk+=weight*(fiery?3:1)*(hit.depth>0?40+40*hit.depth:10)
    else if(room<margin)cost+=weight*6*(1-Math.max(0,room)/margin)**2
@@ -6576,6 +6505,806 @@ function space(r,a,b){
  const [w,l]=box(a),[wide,long]=box(b)
  const across=Math.abs(a.x-b.x)-w-wide,along=Math.abs(gap(a,b))-l-long
  return across>0&&along>0?Math.hypot(across,along):Math.max(across,along)
+}
+
+// CPU Intelligence. These whole numbers are the only measure of how well the rivals
+// think, and each is exactly a tenth more than the one before. They never touch a car:
+// all four always have the same engine, grip, tank and ultimates.
+const intelligence=[['Easy',1000],['Medium',1100],['Hard',1210],['Brutal',1331]].map(([name,units])=>({name,units}))
+// Every real decision draws one of 100,000 equally likely numbers. Below this limit
+// the driver finds the best plan that it can see and carries it out. From the limit on
+// it makes a mistake. That is 72% sound decisions on Easy, and 1.1 times as many with
+// every step.
+const soundBelow=units=>72*units
+const isSound=(units,draw)=>draw<soundBelow(units)
+// All other traits follow from the same number: how many seconds of traffic a driver
+// plays through in its head, how many pass before it takes in what it sees, how hard a
+// bend it trusts its tyres to take flat out (in m/s², and the tyres can always do more)
+// and how much it doubts itself, which is its share of mistakes.
+const wit=units=>({far:1.2*units/1000,lag:.24/(units/1000),nerve:14.6*units/1000,dab:.6/(units/1000)**2,doubt:1-.72*units/1000})
+// Luck comes from the driver's own seed and the name of the decision. It never depends
+// on the other drivers, the draw, the oil or how often anybody asks, and the same
+// opportunity gets the same number on every level.
+function luck(seed,key){
+ let h=2166136261^seed
+ for(let i=0;i<key.length;i++)h=Math.imul(h^key.charCodeAt(i),16777619)
+ h=Math.imul(h^h>>>16,0x85ebca6b);h=Math.imul(h^h>>>13,0xc2b2ae35)
+ return ((h^h>>>16)>>>0)/2**32
+}
+// What one driver has on its mind: what it has seen, what it has decided and what it is
+// doing about it. Nobody else ever reads it, and it runs on race time alone. TASTE only
+// settles close calls. It makes nobody smarter.
+function mind(units,seed){
+ const lean=name=>2*luck(seed,name)-1
+ return {units,seed,...wit(units),taste:{attack:lean('attack'),defend:lean('defend'),save:lean('save'),side:lean('side')},
+  look:0,next:.1*luck(seed,'beat'),sights:[],oil:[],sword:null,missiles:[],fog:false,seen:new Map(),calls:new Map(),counts:{},...blank()}
+}
+// The part of it that a wreck, a new car or the autopilot wipes out.
+const blank=()=>({plan:null,slip:null,bend:null,burn:null,tap:null,brakeUntil:0,restUntil:0,readyAt:0,fullAt:0,slickAt:0,slowAt:0,refills:0,uses:0,waiting:null,holding:null,said:null,input:{turn:0,brake:false,boost:false}})
+function refresh(c){
+ const m=c.mind,{refills,uses}=m
+ m.calls.clear()
+ Object.assign(m,blank(),{refills:refills+1,uses,model:c.model,hitbox:c.hitbox})
+}
+// Give the three rivals in race R their level and an empty head each. The seats, the
+// draw and everything else about the race stay as they are.
+function brief(r,level=r.level,seed=r.seed){
+ r.level=clamp(Math.round(level)||0,0,intelligence.length-1);r.seed=seed
+ r.rivals.forEach((c,i)=>c.mind=mind(intelligence[r.level].units,seed+7919*i|0))
+ return r
+}
+// One draw for each opportunity. The driver sticks to what came out for as long as the
+// opportunity lasts, so an opening that it missed stays missed. Only once nobody has
+// thought of it for a while does the next one count as new.
+const lapse=2.5
+function judge(m,key,now){
+ let call=m.calls.get(key)
+ if(!call||now-call.seen>lapse){
+  const n=m.counts[key]=(m.counts[key]||0)+1,draw=Math.floor(luck(m.seed,key+'#'+n)*1e5)
+  call={key,draw,sound:isSound(m.units,draw),pick:luck(m.seed,key+'!'+n),at:now}
+  m.calls.set(key,call)
+ }
+ call.seen=now
+ return call
+}
+
+// The quickest way round: a band pulled tight between the two edges of the road. Every
+// driver knows the circuit. Both halves of the lap turn the same way, so half is enough.
+const stride=20,apex=4.7
+const band=(()=>{
+ const n=half/stride,x=new Float64Array(n),posts=Array.from({length:n+2},(_,i)=>road((i-1)*stride))
+ const at=(i,to)=>{const p=posts[i+1],u=x[(i+n)%n];return to?p.z-p.sin*u:p.x+p.cos*u}
+ for(let go=0;go<500;go++)for(let i=0;i<n;i++){
+  const p=posts[i+1],a=at(i-1),b=at(i-1,1),dx=at(i+1)-a,dz=at(i+1,1)-b
+  const cross=((a-p.x)*dz-(b-p.z)*dx)/(p.cos*dz+p.sin*dx)
+  x[i]=clamp(x[i]+1.6*(cross-x[i]),-apex,apex)
+ }
+ return x
+})()
+function line(s){
+ const n=band.length,u=s/stride,f=Math.floor(u),t=u-f,i=(f%n+n)%n,a=band[(i+n-1)%n],b=band[i],c=band[(i+1)%n],d=band[(i+2)%n]
+ return b+.5*t*(c-a+t*(2*a-5*b+4*c-d+t*(3*(b-c)+d-a)))
+}
+// The five real bends of each half, with the way they turn and how tight they get.
+const corners=[0,1].flatMap(n=>bends.slice(1).flatMap(([to,v],i)=>{
+ const [from,u]=bends[i],turn=v-u
+ return Math.abs(turn)<.3?[]:[{from:from+n*half,to:to+n*half,way:Math.sign(turn),k:Math.abs(turn)/(to-from)/.78}]
+}))
+// The bend that a car at S is in or comes to next, how far away it starts and its number
+// in the race.
+function cornerAhead(s){
+ const lap=Math.floor(s/lapLength),at=s-lap*lapLength,i=corners.findIndex(b=>b.to>at),b=corners[Math.max(i,0)],over=i<0
+ return {...b,away:b.from-at+(over?lapLength:0),end:b.to-at+(over?lapLength:0),id:(lap+over)*corners.length+Math.max(i,0)}
+}
+
+// Where a car is in the race, by the same rule as the result: who crossed the finish
+// first, and then who has come further.
+const rank=(r,c)=>1+r.cars.filter(q=>q!==c&&(c.recorded?q.recorded&&q.finishTime<c.finishTime:q.recorded||q.s>c.s)).length
+// How likely a driver LEAD metres ahead is to finish ahead with LEFT seconds to go. Ten
+// metres mean little on the first lap and nearly everything in the final sprint.
+const odds=(lead,left)=>1/(1+Math.exp(-lead/(3+.6*left**.9)))
+// A place is worth as much as PLACE metres of open road, and those count a bit for
+// themselves too. A wreck costs about WRECKED metres and a slide on oil SMEARED.
+const placeWorth=60,openRoad=.3,wrecked=220,smeared=45
+
+// The ends and the width of a car, from its own measured outline.
+const builds=new WeakMap()
+function build(hitbox){
+ let b=builds.get(hitbox)
+ if(!b){
+  const zs=hitbox.pieces.flat().map(p=>p[1])
+  builds.set(hitbox,b={front:Math.max(...zs),back:-Math.min(...zs),wide:hitbox.wide,tread:Math.max(...hitbox.tread.map(p=>p[0]))})
+ }
+ return b
+}
+// The strips across the road that a puddle covers, each drop on its own. A car passes
+// between them if its tread does.
+const strips=new WeakMap()
+function wetStrips(p){
+ let l=strips.get(p)
+ if(!l){
+  const t=road(p.s),a=p.turn-t.angle,u=cos(a),v=sin(a)
+  strips.set(p,l=p.outlines.map(o=>{const xs=o.map(([x,z])=>p.x+x*u+z*v);return [Math.min(...xs),Math.max(...xs)]}))
+ }
+ return l
+}
+
+// Twenty times a second a driver looks around. All of this is there for anybody on the
+// road to see: where the others are and how they move, flames, ultimates and what lies
+// on the road. It holds no input, tank, charge or plan.
+const glimpse=.05,beat=.1,sightInBloom=9,sightOfGhost=30
+function glance(r,c,m){
+ m.sights.push({at:r.time,fog:inBloom(r,c),x:c.x,
+  cars:r.cars.filter(q=>q!==c).map(q=>{
+   const t=road(q.s),off=turned(q.course-t.angle)
+   return {car:q,near:gap(q,c),s:q.s,x:q.x,v:q.v,drift:q.v*sin(off),tilt:turned(q.heading-t.angle),boost:q.boost,active:q.ultimateEnd>0,ghost:q.ghost,shield:shielded(r,q),fire:onFire(r,q),blink:q.blinkEnd>0,out:q.respawnAt>0,done:q.finishTime!==null,slick:q.slick>r.time,drained:inDrain(r,q),pierced:pierced(r,q)}
+  }),
+  oil:r.puddles.filter(p=>!p.holder&&p.end>r.time),
+  sword:r.sword&&!r.sword.holder&&!r.sword.goneAt?{s:r.sword.s,x:r.sword.x,by:r.sword.by}:null,swordBy:r.sword?.by,
+  missiles:r.missiles.filter(d=>!d.burst).map(d=>({to:d.target,by:d.owner,s:d.s,x:d.x,y:d.y}))})
+}
+// What it saw sinks in after its reaction time. From one glimpse to the next it works
+// out what the rules imply about the others: how much is left in a tank whose flame it
+// has watched, and when an ultimate that it has seen will end or be ready again.
+// Returns whether something happened that calls for a new plan at once.
+function recall(m,shot){
+ let alarm=false
+ for(const g of shot.cars){
+  let q=m.seen.get(g.car)
+  if(!q)m.seen.set(g.car,q={at:shot.at,s:g.s,x:0,v:g.v,drift:0,tilt:0,fuel:1,ready:cooldown,ends:0,since:0,held:false,guard:0,clear:-9})
+  const dt=shot.at-q.at,far=Math.abs(g.near)
+  // Through the flowers it only sees what is right beside it. The rest fades away.
+  if(shot.fog&&far>sightInBloom)continue
+  // The map shows everybody, but not what they are up to.
+  if(g.near>150||g.near<-90||g.ghost&&far>sightOfGhost){
+   if(dt>0)q.v=clamp((g.s-q.s)/dt,0,80)
+   Object.assign(q,{at:shot.at,s:g.s,drift:0,ghost:g.ghost,out:g.out,done:g.done,active:g.active})
+   continue
+  }
+  q.fuel=clamp(q.fuel+(g.slick?-dt/emptying:g.boost?-dt/burn:dt/refill),0,1)
+  // A jump down the road gives a teleport away, and a missile or a sword its owner.
+  if(q.held&&(g.s-q.s-g.v*dt>teleportDistance*.6||shot.missiles.some(d=>d.by===g.car)||shot.swordBy===g.car))q.held=false
+  if(g.active&&!q.active){
+   Object.assign(q,{since:shot.at,ends:shot.at+ultimateDuration,held:true})
+   if(far<60)alarm=true
+  }
+  if(!g.active&&q.active)q.ready=shot.at+cooldown
+  if(g.active&&q.ends<=shot.at)q.ends=shot.at+1
+  // The brown circle takes five seconds of either every second.
+  if(g.drained)g.active?q.ends-=drainAmount*dt:q.ready=Math.max(q.ready,shot.at)+drainAmount*dt
+  if(g.blink&&!q.blink)q.solidAt=shot.at+blinkTime
+  // Does it move over in front of whoever follows?
+  if(g.near>4&&g.near<32&&Math.abs(shot.x-g.x)>.8){
+   const over=clamp(g.drift*Math.sign(shot.x-g.x)/2.5,-.4,1)
+   q.guard=clamp(q.guard+(over-q.guard)*Math.min(1,.9*dt),0,1)
+  }else q.guard*=1-.05*dt
+  if(g.fire&&!q.fire&&far<60||g.out!==!!q.out&&far<25)alarm=true
+  const {car,near,...plain}=g
+  Object.assign(q,plain,{at:shot.at,clear:shot.at})
+ }
+ if(!shot.fog){
+  if(shot.oil.length>m.oil.length||shot.sword&&!m.sword)alarm=true
+  Object.assign(m,{oil:shot.oil,sword:shot.sword})
+ }
+ if(shot.missiles.length>m.missiles.length)alarm=true
+ Object.assign(m,{missiles:shot.missiles,fog:shot.fog})
+ return alarm
+}
+
+// The race as driver C believes it to be right now: its own car exactly, and the others
+// from what has sunk in, moved on to the present. The others carry the same fields as
+// real cars, so the rules of the game work on them too. They come sorted by distance,
+// never by who they are or who drives them.
+const grab=v=>4+60/v
+const speedOf=(active,boost)=>(boost?boosted:topSpeed)*(active?ultimateSpeed:1)
+const thrust=(v,boost,factor)=>(boost?4+15*(1-(v/factor/65)**1.6):15*(1-(v/factor/62)**1.6))*factor
+function survey(r,c,m){
+ const now=r.time,t=road(c.s),me=build(c.hitbox),away=finish-c.s,v=Math.max(c.v,5),lean=turned(c.course-t.angle)
+ const w={r,c,m,now,left:away/62+.03*Math.max(0,topSpeed-c.v),drift:c.v*sin(lean),lean,nose:lean+c.slip-t.k*v/grab(v),lock:c.lock-t.k*v/agility(v),active:c.ultimateEnd>0,
+  shield:shielded(r,c),fire:onFire(r,c),ghost:c.ghost,blink:c.blinkEnd,stuck:pierced(r,c),others:[]}
+ Object.assign(w,{wide:w.shield?shieldRadius:me.wide,front:w.shield?shieldRadius:me.front,back:w.shield?shieldRadius:me.back,tread:me.tread})
+ w.lap=clamp(Math.floor(c.s/lapLength)+1,1,laps);w.rank=rank(r,c);w.corner=cornerAhead(c.s)
+ // How far over it dares to go, and how much room it leaves beside another car.
+ w.edge=wall-me.wide-.75;w.leave=.42+1.5*m.doubt;w.trust=1-2.1*m.doubt
+ for(const [car,q] of m.seen){
+  const age=now-q.at,s=q.s+q.v*age,x=clamp(q.x+q.drift*Math.min(age,.6),-7,7),b=build(car.hitbox),e=q.shield?{wide:shieldRadius,front:shieldRadius,back:shieldRadius}:b
+  const ends=q.active?Math.max(q.ends,now+.1):0
+  const o={car,mem:q,look:car.ultimate,s,x,v:q.v,drift:q.drift,tilt:q.tilt||0,ds:gap({s},c),lead:c.s-s,wide:e.wide,front:e.front,back:e.back,
+   conf:Math.exp(-Math.max(0,now-q.clear-.5)/1.2),boost:!!q.boost,fuel:q.fuel,active:!!q.active,ends,left:ends?ends-now:0,ready:q.active?ends+cooldown:q.ready,held:q.held,guard:q.guard,
+   fire:!!q.fire,shield:!!q.shield,ghost:!!q.ghost,blink:!!q.blink,out:!!q.out,done:!!q.done,slick:!!q.slick,pierced:!!q.pierced,solidAt:q.blink?q.solidAt:q.ghost?ends:0,
+   ultimate:car.ultimate,ultimateEnd:ends,ultimateAt:q.ready,hitbox:car.hitbox,model:car.model,heading:road(s).angle+(q.tilt||0),course:road(s).angle+Math.asin(clamp(q.drift/Math.max(q.v,1),-1,1)),
+   finishTime:q.done?car.finishTime:null,respawnAt:q.out?now+1:0,blinkEnd:q.blink?q.solidAt:0}
+  o.auto=o.look==='autopilot'&&o.active
+  w.others.push(o)
+ }
+ w.others.sort((a,b)=>Math.abs(a.ds)-Math.abs(b.ds)||a.x-b.x)
+ // The cars whose finish it could still change, and what a metre and a place are worth
+ // against them at this point of the race.
+ for(const q of w.others)q.odds=q.done?0:odds(q.lead,w.left)
+ w.metre=openRoad+w.others.reduce((sum,q)=>q.done?sum:sum+placeWorth*q.odds*(1-q.odds)/(3+.6*w.left**.9),0)
+ // Losing or winning METRES itself, and somebody else losing them.
+ w.self=metres=>openRoad*metres+w.others.reduce((sum,q)=>q.done?sum:sum+placeWorth*(odds(q.lead+metres,w.left)-q.odds),0)
+ w.stake=(q,metres)=>q.done?0:placeWorth*(odds(q.lead+metres,w.left)-q.odds)
+ // What is coming for it.
+ w.incoming=m.missiles.filter(d=>d.to===c).map(d=>({...d,eta:Math.abs(gap(d,c))/38+.25})).sort((a,b)=>a.eta-b.eta)[0]||null
+ const reach=m.fog?14:110
+ w.oil=c.ultimate==='oil'?[]:m.oil.filter(p=>!p.holder).map(p=>({kind:'oil',ds:gap(p,c),spans:wetStrips(p),gone:p.end,cost:smeared})).filter(p=>p.ds>-3&&p.ds<reach)
+ w.blade=null
+ if(m.sword&&m.sword.by!==c){const ds=gap(m.sword,c);if(ds>-3&&ds<reach)w.blade={kind:'sword',ds,spans:[[m.sword.x-swordReach,m.sword.x+swordReach]],gone:Infinity,cost:bladeCost(w)}}
+ w.hazards=w.blade?[...w.oil,w.blade]:w.oil
+ w.safe=until=>w.shield&&c.ultimateEnd>=until||w.fire&&c.ultimateEnd>=until||w.ghost&&c.ultimateEnd>=until
+ return w
+}
+// A sword in the roof spoils the ultimate for as long as it is there: more for a car
+// that would blow itself up, and hardly anything for one that is far from ready.
+const reversal={fire:wrecked,missile:wrecked,autopilot:70,teleport:55,oil:50,drain:45,bloom:25,shield:0,ghost:0,sword:10}
+const bladeCost=({c,active,now})=>reversal[c.ultimate]*(active?1:c.ultimateAt-now<8?.4:.08)+4
+// Whether another car can be touched at a certain time, and whether that would hurt it.
+const there=(q,at)=>!q.done&&!q.out&&(!q.solidAt||q.solidAt<=at)
+const hittable=(q,at)=>there(q,at)&&!(q.shield&&q.ends>at)
+
+// Play one plan forward in small steps and count what it brings in metres: how far the
+// car gets, what it costs the others and what may go wrong. The wheel, the nose and the
+// path of the car follow each other like the real ones, so it takes half a second to
+// change lanes and as long to stop doing so. A bumper in the way holds it up.
+// The model is rough on purpose. It is quick, it only knows the driver's own view, and
+// it changes nothing.
+const pace=.15
+function project(w,plan){
+ const {c,m,others}=w,steps=Math.ceil(m.far/pace-1e-9),near=[]
+ for(const q of others){
+  if(q.done||q.out||q.conf<.12||Math.abs(q.ds)>60)continue
+  near.push({q,ds:q.ds,x:q.x,v:q.v,drift:q.drift,lost:0,met:false,was:0})
+ }
+ const most=plan.tau<.5?.32:.22
+ let x=c.x,drift=w.drift,{lean,nose,lock}=w,was=plan.live?plan.live(c.s+.3*c.v-.15*c.v):0,v=c.v,run=0,risk=0,worst=0,why=null,whom=null,blockedBy=null
+ const pay=(much,name,q)=>{risk+=much;if(much>worst){worst=much;why=name;whom=q}}
+ const burning=plan.boost&&!c.spent,rail=wall-build(c.hitbox).wide-.2
+ for(let i=0;i<steps;i++){
+  const t=i*pace,at=w.now+t+pace,s=c.s+run,factor=w.active&&c.ultimateEnd>at?ultimateSpeed:1,brake=plan.brake>t
+  let to=plan.then!==undefined&&t>=plan.when?plan.then:plan.lane,slope=0
+  const u=Math.max(v,5),from=x,swing=agility(u),bite=1-Math.exp(-grab(u)*pace/2)
+  if(plan.live){const next=plan.live(s+.3*v);slope=(next-was)/(u*pace);to=next-slope*.3*v;was=next}
+  for(let half=0;half<2;half++){
+   const want=slope+clamp((to-x)/(plan.tau*u),-most,most),turn=clamp(5.5*(want-lean)-.2*lock*swing,-1,1),before=lean
+   const reach=(turn*lock>=0&&Math.abs(turn)>Math.abs(lock)?5.2:16)*pace/2
+   nose+=lock*swing*pace/2;lock+=clamp(turn-lock,-reach,reach);lean+=(nose-lean)*bite
+   x+=(before+lean)/2*u*pace/2
+  }
+  drift=lean*u
+  if(Math.abs(x)>rail){pay(5+.8*Math.abs(drift),'rail');x=Math.sign(x)*rail;lean=nose=lock=drift=0}
+  else if(Math.abs(x)>5.9)pay((Math.abs(x)-5.9)*4*pace,'rough edge')
+  const boost=burning&&!brake&&t<c.fuel*burn
+  v=Math.min(Math.max(0,v+(brake?-18:thrust(v,boost,factor))*pace),Math.max(speedOf(factor>1,boost),v-6*pace))
+  const step=v*pace/(1-curve(s)*x),before=run
+  run+=step
+  const safe=w.safe(at),phantom=w.ghost&&c.ultimateEnd>at||w.blink>at
+  for(const n of near){
+   const {q}=n
+   // A car on fire goes after whoever is in front of it, a moment late. One that has
+   // shut the door before will do so again.
+   if(q.fire&&n.ds<0&&n.ds>-40&&!safe)n.drift+=.4*(clamp((x-.3*drift-n.x)*1.6,-7,7)-n.drift)
+   else if(q.guard>.25&&n.ds>3&&n.ds<30&&t>.2)n.drift+=.4*(clamp((x-n.x)*1.2,-3.5,3.5)*q.guard-n.drift)
+   else n.drift*=.85
+   n.x=clamp(n.x+n.drift*pace,-6.6,6.6)
+   n.v=Math.min(n.v+(n.v<topSpeed?thrust(n.v,false,1)*pace:0),Math.max(n.v,topSpeed))
+   const ds=n.ds+(n.v-v)*pace,along=ds>0?ds-w.front-q.back:-ds-w.back-q.front,side=Math.abs(n.x-x)-w.wide-q.wide-Math.abs(q.tilt)*1.6
+   const alongWas=n.ds>0?n.ds-w.front-q.back:-n.ds-w.back-q.front
+   n.ds=ds
+   if(phantom||!there(q,at)){
+    // It cannot be touched yet, but it may come back right on top of someone.
+    if(q.ghost&&!phantom&&!safe&&q.ends-at<pace&&q.ends>at-pace&&along<.5&&side<.6)pay(.3*wrecked*q.conf,'ghost',q)
+    continue
+   }
+   if(q.fire&&!safe){
+    if(along<.25&&side<.25){if(!n.met)pay(wrecked*q.conf*(1-.4*t/m.far),'fire',q);n.met=true}
+    else if(along<4&&side<2.2)pay((9*(1-Math.max(0,side)/2.2)+2)*pace*q.conf,'fire',q)
+    continue
+   }
+   if(w.fire&&!q.shield){if(along<.1&&side<.05&&!n.met){n.met=true;n.lost+=wrecked}continue}
+   // Somebody who can jump thirty metres ahead may land right here.
+   if(q.look==='teleport'&&q.active&&q.held&&!safe&&ds<-25&&ds>-35&&side<.2)pay(9*pace*q.conf,'teleport',q)
+   if(along<0&&side<0){
+    if(alongWas>=-.05){
+     // Bumper to bumper: whoever is behind is held up.
+     const closing=ds>0?v-n.v:n.v-v
+     if(closing>0){
+      pay(n.met?1.5*pace:.6+.4*closing+.06*closing*closing,'bumper',q)
+      if(ds>0){v=n.v+.25*closing;n.ds=w.front+q.back;blockedBy=q}
+      else{n.lost+=closing*pace;n.v=v;n.ds=-(w.back+q.front)}
+     }
+     n.met=true
+    }else{
+     pay((n.met?.5:2.5)+.7*Math.abs(drift-n.drift)+(Math.abs(x)>4.6?3:0),'contact',q);n.met=true
+     x=n.x+(x>n.x||x===n.x&&n.x<0?1:-1)*(w.wide+q.wide);drift=n.drift;lean=nose=drift/u;lock=0
+    }
+   }else if(along<.4&&side<w.leave)pay((w.leave-side)/w.leave*3*pace*q.conf,'close',q)
+  }
+  for(const h of w.hazards){
+   if(h.ds>run||h.ds<=before||h.gone<at||safe&&!(h.kind==='sword'&&w.fire))continue
+   const half=h.kind==='oil'?w.tread:build(c.hitbox).wide
+   const there=from+(x-from)*(h.ds-before)/(run-before)
+   if(h.spans.some(([a,b])=>there+half+.2>a&&there-half-.2<b))pay(h.cost,h.kind)
+  }
+  for(const n of near){
+   // Both circles, whoever is in the middle.
+   const d=n.ds*n.ds+(n.x-x)**2
+   if(d>ringRadius*ringRadius)continue
+   const {q}=n
+   if(q.active&&!q.pierced&&!w.shield&&!phantom){
+    if(q.look==='drain')pay(9*pace*q.conf,'drain',q)
+    if(q.look==='bloom')pay(4*pace*q.conf,'bloom',q)
+   }
+   if(w.active&&!w.stuck&&hittable(q,at)){
+    // A full second in the brown circle is worth five to its owner.
+    if(c.ultimate==='drain'&&charged(q,at)){n.lost+=18*pace;run+=14*pace}
+    if(c.ultimate==='bloom'&&!q.auto)n.lost+=5*pace
+   }
+  }
+ }
+ // A cheaper look at what comes after that: who is still in the way on this lane, and
+ // how far it is off the good line.
+ const free=speedOf(w.active&&c.ultimateEnd>w.now+m.far+1,burning&&c.fuel*burn>m.far),later=2.4
+ for(const n of near){
+  const ahead=n.ds-w.front-n.q.back
+  if(ahead<-.5||ahead>30||Math.abs(n.x-x)>w.wide+n.q.wide+.05||w.fire||w.ghost||!there(n.q,w.now+m.far+.5))continue
+  const gain=free-Math.max(n.v,55),after=later-ahead/Math.max(gain,.1)
+  if(gain>0&&after>0){run-=gain*after;blockedBy||=n.q}
+ }
+ run-=.22*Math.abs(x-w.trust*line(c.s+run))+Math.max(0,free-v)*.8
+ const gain=run-c.v*m.far
+ let score=w.metre*(gain-Math.min(risk,30))-(risk>30?-w.self(-(risk-30)):0),taken=0,victim=null
+ for(const n of near)if(n.lost){const won=w.stake(n.q,n.lost);score+=won;if(won>taken){taken=won;victim=n.q}}
+ return {gain,risk,score,why,whom,blockedBy,taken,victim,x}
+}
+// Whether a car has more than the five seconds that the brown circle takes at a time.
+const charged=(q,at)=>q.active?q.ends-at>drainAmount+1:cooldown-Math.max(0,q.ready-at)>drainAmount+1
+
+// The few things a driver could do next, all within reach: keep to its line or its
+// lane, go past somebody on either side, sell a dummy, wait behind, shut the door on
+// somebody, steer round trouble or make for a target.
+function choices(w){
+ const {c,m,others,edge}=w,list=[],slip=m.bend?.slip
+ const off=slip==='wide'?-1.9*m.bend.way:0,late=slip==='late'?26:0
+ w.own=s=>clamp(w.trust*line(s-late)+.55*m.taste.side+off,-edge,edge)
+ const add=(kind,lane,more={})=>list.push({kind,lane:clamp(lane,-edge,edge),tau:.7,brake:0,target:null,side:0,...more})
+ list.push({kind:'line',lane:w.own(c.s+.3*c.v),live:w.own,tau:.9,brake:0,target:null,side:0})
+ // Where it ends up if it just straightens the wheel.
+ add('hold',c.x+.35*w.drift)
+ for(const q of others){
+  if(q.done||q.conf<.15)continue
+  const beside=w.wide+q.wide+w.leave,closing=c.v-q.v
+  const soon=q.ds>0&&(q.solidAt?Math.max(0,q.solidAt-w.now)*60<q.ds+30:true)&&!q.out&&!w.ghost&&!w.fire
+  if(soon&&q.ds<Math.max(17,8+3*closing)&&q.ds<70){
+   for(const side of [-1,1]){
+    const lane=q.x+side*beside
+    // There has to be road there, all the way past.
+    if(Math.abs(lane)>edge+.3){if(Math.abs(q.x+side*(beside-w.leave+.15))>edge)continue}
+    add('pass',lane,{target:q,side})
+    if(q.guard>.25&&q.ds>5&&q.ds<16)add('switch',q.x-side*1.3,{target:q,side,then:lane,when:.45})
+   }
+   if(q.v>8&&(closing>2.5||q.ds<9))add('wait',c.x+.35*w.drift,{target:q,brake:clamp(closing/18,.1,.3)})
+  }
+  // Shut the door early, but never on somebody who is already alongside.
+  const behind=-q.ds
+  if(behind>w.back+q.front+.8&&behind<26&&!q.out&&!q.solidAt&&!q.fire&&(q.v>c.v+.4||q.boost)&&Math.abs(q.x-c.x)>.3){
+   add('cover',clamp(q.x,c.x-2.6,c.x+2.6),{target:q,side:Math.sign(q.x-c.x)})
+   if(w.corner.away<110&&w.corner.way*(w.corner.way*3.2-c.x)>0)add('cover',w.corner.way*3.2,{target:q,side:w.corner.way})
+  }
+  // Out of the way of a fire, or slow down and let it overshoot.
+  if(q.fire&&Math.abs(q.ds)<32&&!w.shield&&!w.ghost){
+   for(const side of [-1,1])add('escape',q.x+side*(beside+2.6),{target:q,side,tau:.55})
+   if(q.ds<0&&q.ds>-9)add('escape',c.x+(c.x>q.x?2:-2),{target:q,side:Math.sign(c.x-q.x),tau:.55,brake:.3})
+  }
+  if(q.active&&(q.look==='drain'||q.look==='bloom')&&Math.abs(q.ds)<14&&!w.shield&&!w.ghost)add('leave',c.x+(c.x>q.x?2.5:-2.5),{target:q,side:Math.sign(c.x-q.x),brake:q.ds>3?.25:0})
+  if(w.active&&hittable(q,w.now+1)){
+   const mine=c.ultimate
+   if(mine==='fire'&&q.ds>-4&&q.ds<70)add('hunt',q.x+q.drift*.3,{target:q,tau:.6,hope:hunt(w,q)})
+   if(mine==='teleport'&&c.canTeleport&&q.ds>teleportDistance-3&&q.ds<teleportDistance+32)add('hunt',q.x,{target:q,hope:.25*w.stake(q,wrecked)*clamp(1-(q.ds-teleportDistance)/32,0,1)})
+   if((mine==='drain'&&charged(q,w.now+1)||mine==='bloom')&&Math.abs(q.ds)<30)add('hunt',clamp(q.x+(c.x>q.x?1:-1)*(beside+.2),-edge,edge),{target:q,brake:q.ds<-9?.12:0})
+  }
+  if(w.ghost&&c.ultimateEnd-w.now<1.4&&hittable(q,c.ultimateEnd)&&Math.abs(q.ds)<7)add('hunt',q.x,{target:q,hope:.3*w.stake(q,wrecked)})
+ }
+ // Round oil and the sword on either side.
+ for(const h of w.hazards){
+  if(h.ds<0||w.safe(w.now+h.ds/60))continue
+  const half=h.kind==='oil'?w.tread:w.wide,lo=Math.min(...h.spans.map(s=>s[0])),hi=Math.max(...h.spans.map(s=>s[1]))
+  // With little time left it has to swing out further to get clear in time.
+  const extra=h.ds<c.v?1.6:.35
+  for(const side of [-1,1]){
+   const by=side<0?lo-half:hi+half
+   if(Math.abs(by)>edge+.1)continue
+   add('dodge',by+side*extra,{side,tau:.5,hazard:h.kind})
+   if(h.ds<c.v)add('dodge',by+side*extra,{side,tau:.5,hazard:h.kind,brake:.3})
+  }
+ }
+ // Back to the middle after a scrape. If it hardly gets anywhere, whatever holds it up,
+ // it backs off for a moment and goes where there is most room.
+ if(w.stalled){
+  const wall=others.filter(q=>q.ds>0&&q.ds<14&&there(q,w.now)),room=x=>Math.min(9,...wall.map(q=>Math.abs(q.x-x)-w.wide-q.wide))
+  const lane=[c.x,-edge+1,0,edge-1].sort((a,b)=>room(b)-room(a)||Math.abs(a-c.x)-Math.abs(b-c.x))[0]
+  return [{kind:'recover',lane,tau:.4,brake:c.v>6&&wall.some(q=>q.ds<w.front+q.back+.6&&Math.abs(q.x-c.x)<w.wide+q.wide)?.2:0,target:null,side:Math.sign(lane-c.x),stalled:true}]
+ }
+ if(Math.abs(c.x)>edge-.4||c.blocked)add('recover',Math.sign(c.x)*Math.min(3,edge-2),{tau:.6})
+ return list
+}
+// The chance to catch somebody while the fire burns, in points.
+function hunt(w,q){
+ const time=Math.max(0,q.ds-w.front-q.back)/Math.max(1.5,speedOf(true,!w.c.spent&&w.c.fuel>.3)-q.v),left=w.c.ultimateEnd-w.now
+ return q.auto||time>left?0:.35*w.stake(q,wrecked)*(1-time/Math.max(left,1))*Math.exp(-time/6)
+}
+
+// The next bend is one decision: how to take it. A driver slows down before a bend that
+// it does not trust itself to take flat out, and getting it wrong means turning in late,
+// running wide or braking far too soon.
+function approach(w){
+ const {c,m,now,corner}=w
+ if(m.bend&&(m.bend.id!==corner.id||corner.end<=0))m.bend=null
+ if(!m.bend&&corner.away<1.5*c.v&&corner.end>30&&c.v>25){
+  const call=judge(m,'bend:'+corner.id,now)
+  m.bend={id:corner.id,way:corner.way,slip:call.sound||m.slip?null:['late','wide','early'][Math.floor(call.pick*3)],braked:false,call}
+  if(m.bend.slip)note(w,{action:'bend',mistake:{late:'turns in too late',wide:'runs wide of the apex',early:'brakes too early'}[m.bend.slip]})
+ }
+ const b=m.bend
+ if(!b||b.braked||Math.abs(c.lock)>.3)return
+ const early=b.slip==='early',safe=Math.sqrt(m.nerve/corner.k),need=Math.min(m.dab,(c.v-safe)/18)+(early?.16:0),room=corner.away+.12*(corner.end-corner.away)
+ if(need<.05||w.others.some(q=>q.fire&&q.ds<0&&q.ds>-30))return
+ if(room<c.v*need+(early?34:8)&&room>-12){b.braked=true;m.brakeUntil=now+need;note(w,{action:'brake',why:'for the bend'})}
+}
+
+// Pick a plan. Anything other than driving on is an opportunity, and that takes one
+// decision. A driver that gets it wrong hesitates, goes for the worse side or leaves far
+// too much room, for a second or two. Then it drives on until the situation changes.
+const calm=new Set(['line','hold','recover'])
+const errors={pass:['misjudges the gap','hesitates'],switch:['hesitates','misjudges the gap'],cover:['defends the wrong side','covers too late'],hunt:['hesitates','misjudges the gap'],dodge:['reacts late','goes round the wrong side'],escape:['reacts late','goes round the wrong side'],leave:['reacts late','reacts late'],wait:['reacts late','reacts late']}
+function plot(w){
+ const {c,m,now}=w,old=m.plan,ready=!c.spent&&c.fuel>.25&&!(c.slick>now)
+ const list=choices(w).map(p=>{
+  const plan={...p,boost:ready},run=project(w,plan)
+  const lean=p.kind==='cover'?m.taste.defend:p.kind==='pass'||p.kind==='hunt'?m.taste.attack:0
+  return Object.assign(plan,run,{score:run.score+(p.hope||0)+(.35*lean+.12*m.taste.side*p.side)*w.metre})
+ }).sort((a,b)=>b.score-a.score||Math.abs(a.lane-c.x)-Math.abs(b.lane-c.x)||a.lane-b.lane)
+ const same=p=>old&&p.kind===old.kind&&p.target?.car===old.target?.car&&p.side===old.side
+ const easy=list.filter(p=>calm.has(p.kind)),rest=easy.find(same)&&easy.find(same).score>easy[0].score-.6*w.metre?easy.find(same):easy[0]
+ let pick=list[0],mistake=null,call=null
+ // Two plans that are nearly as good as each other are no reason to change.
+ const kept=list.find(same)
+ if(kept&&kept!==pick&&kept.score>pick.score-1.1*w.metre)pick=kept
+ if(!calm.has(pick.kind)){
+  if(pick.score-rest.score<.9*w.metre)pick=rest
+  else{
+   const of=pick.hazard||pick.target?.look,key=`${pick.kind==='switch'?'pass':pick.kind}:${of}:${pick.hazard?'':w.corner.id}`
+   call=judge(m,key,now)
+   if(!call.sound){
+    // Under pressure from both sides it picks badly, and with time it dithers.
+    const rushed=w.others.filter(q=>!q.done&&Math.abs(q.ds)<14).length>1,urgent=pick.kind==='dodge'||pick.kind==='escape'
+    if(m.slip?.key!==key){
+     const kind=errors[pick.kind][call.pick<(rushed?.65:.4)?0:1]
+     m.slip={key,kind,until:now+(urgent?.3+.4*call.pick:1.1+.9*call.pick)}
+    }
+    mistake=m.slip.kind
+    const other=list.find(p=>p.kind===pick.kind&&p.target?.car===pick.target?.car&&p.side===-pick.side)
+    if(now<m.slip.until){
+     if(/wrong side/.test(mistake)&&other&&other.risk<pick.risk+15)pick=other
+     else if(/misjudges/.test(mistake)&&pick.risk<12)pick={...pick,lane:clamp(pick.lane+(pick.side||Math.sign(pick.lane-c.x))*1.3,-w.edge,w.edge)}
+     else pick=rest
+    }else if(!urgent&&rest.risk<18)pick=rest
+   }
+  }
+ }
+ if(!mistake)m.slip=m.slip&&m.slip.until>now?m.slip:null
+ const over=old&&!calm.has(old.kind)&&!same(pick)?!old.target?'clear of it':old.target.car&&!w.others.find(q=>q.car===old.target.car&&q.ds>-4)&&old.kind==='pass'?'passed':kept?kept.risk>old.risk+6?'the gap closed':'a better plan':'the chance is gone':null
+ if(!old||!same(pick)||mistake&&m.said!==call.key){
+  m.said=mistake?call.key:null
+  const next=list.find(p=>p!==pick&&!(p.kind===pick.kind&&p.side===pick.side))
+  note(w,{action:'plan',plan:pick.kind,side:pick.side,target:pick.target?.car||null,score:pick.score,risk:pick.risk,alternative:next&&{plan:next.kind,side:next.side,target:next.target?.car||null,score:next.score},mistake,abort:over,draw:call?.draw})
+ }
+ if(pick.brake)m.brakeUntil=Math.max(m.brakeUntil,now+Math.min(pick.brake,beat*1.05))
+ m.plan={...pick,at:same(pick)&&pick.then===undefined?old.at:pick.then!==undefined&&same(pick)?old.at:now}
+ w.options=list
+ return m.plan
+}
+
+// What to do with the tank. A burn at top speed is worth nine metres and one from rest
+// four times that, but only on a road with room to use it. Each full tank is one decision:
+// a driver that gets it wrong burns it at once, wherever it is, or forgets about it.
+function tank(w){
+ const {c,m,now,corner}=w,plan=m.plan,factor=w.active?ultimateSpeed:1,fast=boosted*factor
+ const stop=why=>{if(m.burn){note(w,{action:'boost off',why,fuel:c.fuel});m.burn=null;m.refills++}}
+ if(c.slick>now)return stop('oil')
+ if(c.spent)return stop('empty')
+ let room=99,front=null
+ for(const q of w.others){
+  if(q.done||q.ds<=0||q.conf<.2||w.ghost||w.fire&&!q.shield||!there(q,now+q.ds/60)||Math.abs(q.x-plan.x)>w.wide+q.wide)continue
+  const time=Math.max(0,q.ds-w.front-q.back-.3)/Math.max(.5,fast-Math.max(q.v,50))
+  if(time<room){room=time;front=q}
+ }
+ let sharp=0
+ for(const at of [.15,.5,.9])sharp=Math.max(sharp,Math.abs(curve(c.s+at*c.v)))
+ const tight=sharp*Math.max(c.v,fast-3)**2>m.nerve*1.3,time=c.fuel*burn,left=w.left
+ const chaser=w.others.find(q=>q.ds<0&&q.ds>-22&&!q.done&&!q.out&&(q.v>c.v-.5||q.fire)),rival=w.others.find(q=>q.ds>0&&q.ds<18&&!q.done&&!q.out)
+ const hot=!!chaser?.fire&&!w.shield&&!w.ghost,sprint=left<time+.3,slow=c.v<48*factor
+ if(m.burn){
+  const b=m.burn
+  if(!b.wild&&room<.12)return stop('a bumper in the way')
+  if(!b.wild&&!hot&&!sprint&&tight&&now-b.at>.35)return stop('lifts for the bend')
+  // Letting go just before the tank is empty keeps the button alive.
+  if(!b.dry&&!sprint&&!hot&&!slow&&c.fuel<.03+(b.calm?.9*m.doubt:0))return stop('keeps a reserve')
+  return
+ }
+ if(c.finishTime!==null||now<m.restUntil||plan.brake||m.brakeUntil>now)return
+ const useful=Math.min(time,room,left),gain=slow?2.2*useful*useful+2.5*useful:3*useful-.5
+ const why=hot?'escapes the fire':sprint?'sprints for the line':slow?'gets back up to speed':plan.kind==='pass'||plan.kind==='switch'?'goes for the pass':chaser?'defends its place':'uses the open road'
+ const pushed=chaser&&chaser.ds>-13&&chaser.v>c.v+.8,urgent=hot||sprint||slow||pushed||plan.kind==='pass'||plan.kind==='hunt'
+ // In a fight a full tank is worth most on the way out of a bend. Just before the end it
+ // is better to arrive with one than to be caught refilling it.
+ const exit=corner.away<0&&corner.end>25&&corner.end<1.4*c.v&&(chaser||rival)&&!hot&&!slow&&!sprint
+ const last=!sprint&&left<burn+refill&&!hot
+ if(c.fuel<(hot||sprint||slow?.3:urgent?.5:.94))return
+ if(c.fuel>.94)m.fullAt||=now
+ const idle=m.fullAt?now-m.fullAt:0,need=(urgent?1.2:4+34*m.doubt+1.2*m.taste.save)*Math.exp(-idle/(1.5+22*m.doubt))
+ const open=!tight&&!exit&&!last&&gain>need&&room>.5
+ if(!open&&c.fuel<.99)return
+ const call=judge(m,'burn:'+m.refills,now)
+ if(!call.sound){
+  if(call.pick<.45&&room>.3){m.burn={at:now,wild:true,dry:true};m.fullAt=0;note(w,{action:'boost',why,fuel:c.fuel,mistake:'spends boost before the exit'});return}
+  m.restUntil=now+2.5+3.5*call.pick;m.refills++;m.fullAt=0
+  note(w,{action:'hold boost',fuel:c.fuel,mistake:'sits on a full tank'})
+  return
+ }
+ if(!open){
+  const reason=exit?'saves it for the exit':last?'saves it for the line':tight?'waits for the bend to open':room<=.5?'no room to use it':'keeps a reserve'
+  if(m.holding!==reason){m.holding=reason;note(w,{action:'hold boost',why:reason,fuel:c.fuel})}
+  return
+ }
+ m.burn={at:now,dry:sprint,calm:!urgent};m.fullAt=0;m.holding=null
+ note(w,{action:'boost',why,fuel:c.fuel})
+}
+
+// The most urgent thing that somebody else is about to do to this driver.
+function threatTo(w){
+ if(w.incoming)return {kind:'missile',car:w.incoming.by,eta:w.incoming.eta}
+ for(const q of w.others)if(!q.done&&!q.out&&q.fire&&q.ds>-32&&q.ds<14)return {kind:'fire',car:q.car,ds:q.ds}
+ for(const q of w.others)if(q.look==='teleport'&&q.active&&q.held&&Math.abs(q.ds+teleportDistance)<8&&Math.abs(q.x-w.c.x)<2.6)return {kind:'teleport',car:q.car,ds:q.ds}
+ for(const h of w.hazards)if(h.ds>0&&h.spans.some(([a,b])=>w.c.x+w.tread>a&&w.c.x-w.tread<b))return {kind:h.kind,ds:h.ds}
+ for(const q of w.others)if(q.active&&!q.done&&(q.look==='drain'||q.look==='bloom')&&Math.abs(q.ds)<15)return {kind:q.look,car:q.car,ds:q.ds}
+ const chaser=w.others.filter(q=>!q.done&&!q.out&&!q.solidAt&&q.ds<0&&q.ds>-28&&(q.v>w.c.v+.4||q.boost||q.active)).sort((a,b)=>b.ds/Math.max(1,b.v-w.c.v)-a.ds/Math.max(1,a.v-w.c.v)||a.x-b.x)[0]
+ return chaser?{kind:'challenger',car:chaser.car,ds:chaser.ds}:null
+}
+// What starting the ultimate now would do beyond its speed, in points: to whom, and how
+// likely that is. Every other car goes through the same sums.
+function effects(w){
+ const {c,m,now,others}=w,list=[],mine=c.ultimate,end=now+ultimateDuration
+ const hurt=(why,q,chance,metres)=>{const worth=chance*q.conf*w.stake(q,metres);if(worth>.05)list.push({why,target:q.car,worth:worth*(1+.08*m.taste.attack),chance})}
+ const save=(why,chance,metres,car=null)=>{const worth=-chance*w.self(-metres);if(worth>.05)list.push({why,target:car,worth:worth*(1+.08*m.taste.defend),chance,counter:true})}
+ const open=others.filter(q=>!q.done&&!q.out&&q.conf>.15),threat=w.threat
+ const wet=w.oil.find(p=>p.ds>0&&p.ds<40&&p.spans.some(([a,b])=>c.x+w.tread>a&&c.x-w.tread<b)),burnt=threat?.kind==='fire'&&threat.ds<0?clamp((threat.ds+26)/26,0,1):0
+ if(['shield','fire','ghost','autopilot'].includes(mine)){
+  if(w.incoming&&w.incoming.eta<3)save('stops the missile',mine==='autopilot'?.6:.92,wrecked,w.incoming.by)
+  if(burnt&&mine!=='fire')save('gets away from the fire',.45*burnt,wrecked,threat.car)
+  if(wet)save('drives over the oil',.8,smeared)
+ }
+ if(['shield','ghost'].includes(mine)){
+  const near=look=>others.find(q=>q.look===look&&q.active)?.car||null
+  if(inDrain(w.r,c))save('leaves the drain',.8,30,near('drain'))
+  if(inBloom(w.r,c))save('sees through the flowers',.8,14,near('bloom'))
+  if(threat?.kind==='sword')save('is not caught by the sword',.8,w.blade?.cost||0)
+ }
+ if(mine==='shield'){
+  for(const q of open)if(q.ghost&&q.ends-now<8&&Math.abs(q.ds)<14)hurt('a ghost is about to turn solid',q,.12,wrecked)
+  if(threat?.kind==='teleport')save('a jump would backfire',.25,wrecked,threat.car)
+ }
+ for(const q of open){
+  const away=Math.abs(q.ds),lane=Math.abs(q.x-c.x),reach=q.ds>0?q.ds-w.front-q.back:-q.ds-w.back-q.front
+  // An effect has to outlast whatever protects the other car.
+  const shut=q.shield||q.ghost?q.left:q.blink?Math.max(0,q.solidAt-now):0
+  if(mine==='fire'&&!q.shield&&!q.ghost&&!q.auto){
+   if(q.ds>0){const time=Math.max(shut,reach/7);if(time<11)hurt('catches the car ahead',q,.5*(1-time/11)*Math.exp(-time/7)*(lane<3?1:.75),wrecked)}
+   else if(reach<9)hurt('burns whoever comes close',q,reach<1&&lane<2.6?.6:.22*(1-reach/9),wrecked)
+  }
+  if(mine==='teleport'&&away>teleportDistance-6&&q.ds<teleportDistance+14&&q.ds>0&&shut<1.5&&!q.fire)hurt('lines up a landing',q,.3*(lane<1.5?1:.5),wrecked)
+  if(mine==='bloom'&&!q.auto&&shut<2){const d=Math.hypot(q.ds,lane);if(d<ringRadius+5)hurt('blinds whoever is near',q,.85*clamp((ringRadius+5-d)/8,0,1),w.corner.away<130?20:12)}
+  if(mine==='drain'&&shut<2){const d=Math.hypot(q.ds,lane);if(d<ringRadius+4&&charged(q,now+1)){const chance=.8*clamp((ringRadius+4-d)/7,0,1);hurt('drains whoever is near',q,chance,45);list.push({why:'gains time from it',target:q.car,worth:chance*w.self(50),chance})}}
+  if(mine==='ghost'&&reach<9&&q.ds>0&&q.v<c.v+1)save('drives through the traffic',.7,10,q.car)
+  if(mine==='autopilot'&&away<38)save('finds the way through traffic',.6,9,q.car)
+  if(mine==='oil'&&q.ds<-w.back-1&&q.ds>-75){
+   // The first puddle lands right behind the bumper. Who will drive over it, and will
+   // anything still protect that car by then?
+   const arrive=Math.max(.05,(-q.ds-w.back-q.front-2)/Math.max(q.v,20)),cross=q.x+q.drift*Math.min(arrive,.5)
+   if(arrive<oilLife&&!((q.shield||q.fire||q.ghost)&&q.left>arrive)&&!(q.blink&&q.solidAt-now>arrive))
+    hurt('oil in the path of the car behind',q,clamp(1.25-Math.abs(cross-c.x)/3.4,0,.85)*Math.exp(-Math.max(0,arrive-.3)/1.6),smeared)
+  }
+ }
+ if(mine==='missile'){const shot=aimed(w);if(shot)hurt('has a clear shot',shot.q,shot.chance*.95,wrecked)}
+ if(mine==='sword'){const spot=marked(w);if(spot.own)list.push({why:'leads, so its own roof',target:c,worth:w.self(6*reward)*.95,chance:1});else if(spot.chance)hurt('a sword in the way of the car ahead',spot.q,spot.chance,spot.metres)}
+ return list
+}
+// The real rules pick the target of the missile and the place for the sword. The driver
+// applies them to the race as it sees it.
+const believed=w=>({cars:[w.c,...w.others]})
+function aimed(w){
+ const q=quarry(believed(w),w.c)
+ if(!q)return null
+ const flight=.9+Math.abs(gap(q,w.c))/75,counter=['fire','shield','ghost'].includes(q.look)&&!q.active&&w.now+flight>q.ready
+ return {q,chance:(q.shield||q.fire)&&q.left>flight?0:q.ghost?0:q.auto?.3:counter?.6:.93,wait:(q.shield||q.fire)&&q.left<9}
+}
+function marked(w){
+ const {car:q,s,x}=aim(believed(w),w.c)
+ if(q===w.c)return {own:true,s,x}
+ if(q.shield||q.ghost||q.out||q.blink||q.auto)return {q,s,x,chance:0,metres:0}
+ const sword=w.active?w.c.ultimateEnd-w.now:ultimateDuration
+ return {q,s,x,chance:.6,metres:reversal[q.look]*(q.active?1:q.ready-w.now<sword-3?.45:.05)+2}
+}
+// What the jump would land on.
+function touchdown(w){
+ const {c,now}=w,best={worth:w.self(teleportDistance),why:'thirty metres for free',target:null,harm:0,danger:null}
+ for(const q of w.others){
+  const ds=q.ds-teleportDistance,along=Math.abs(ds)-(ds>0?w.front+q.back:w.back+q.front),side=Math.abs(q.x-c.x)-w.wide-q.wide
+  if(q.done||q.out||q.ghost||q.solidAt>now)continue
+  const chance=clamp(.5-Math.max(along,side)/.9,0,1)*q.conf
+  if(!chance)continue
+  if(q.shield||q.fire){best.harm-=chance*w.self(-wrecked);best.danger=q.shield?'a shield':'a fire'}
+  else{const won=chance*w.stake(q,wrecked);if(won>1){best.worth+=won;best.why='lands on a car';best.target=q.car}}
+ }
+ for(const h of w.hazards)if(Math.abs(h.ds-teleportDistance)<3.4&&h.spans.some(([a,b])=>c.x+w.wide>a&&c.x-w.wide<b)){best.harm-=w.self(-h.cost);best.danger=h.kind}
+ for(const d of w.m.missiles)if(d.y<3&&Math.abs(gap(d,c)-teleportDistance)<4.5&&Math.abs(d.x-c.x)<w.wide+.6){best.harm-=w.self(-wrecked);best.danger='a missile'}
+ return best
+}
+// How long it can still wait without losing any of the speed that is left to use before
+// the finish. Two uses fit into most races, and they share what there is to spare.
+function slack(w){
+ if(w.left<=ultimateDuration)return 0
+ const over=w.left-ultimateDuration,again=cooldown+ultimateDuration,uses=1+Math.floor(over/again)
+ return over%again/uses
+}
+// Start the ultimate, use its second tap, or wait? The speed is the same whenever it is
+// used, as long as there is time, so what counts is what else it does right now. The
+// longer a driver can wait, the more it asks for.
+const hopes={fire:15,teleport:6,bloom:5,shield:13,ghost:9,autopilot:8,oil:8,drain:13,missile:19,sword:16}
+function power(w){
+ const {c,m,now}=w,mine=c.ultimate
+ if(!mine||c.finishTime!==null||c.respawnAt)return
+ const tap=(act,why,target,worth,mistake)=>{m.tap=act;note(w,{action:act==='start'?'ultimate':'second tap',why,target,worth,ask:w.ask,mistake,threat:w.threat})}
+ const hold=(why,worth,mistake)=>{if(m.waiting!==why){m.waiting=why;note(w,{action:'hold ultimate',why,worth,ask:w.ask,mistake,threat:w.threat})}}
+ if(c.ultimateEnd){
+  const left=c.ultimateEnd-now
+  // Never both taps in one go. The second needs a decision of its own.
+  if(now-c.ultimateStart<.45+m.lag||left<.02)return
+  const last=left<m.lag+.45
+  let worth=0,harm=0,why='',target=null
+  if(c.canTeleport){
+   const spot=touchdown(w),over=finish-c.s<=teleportDistance
+   ;({worth,harm,why,target}=spot)
+   const soon=w.others.find(q=>hittable(q,now+2)&&!q.fire&&q.ds>teleportDistance+1&&q.ds<teleportDistance+38&&Math.abs(q.x-c.x)<3.4)
+   w.ask=over||last?0:worth>w.self(teleportDistance)+1?0:soon?w.self(teleportDistance)+.3*w.stake(soon,wrecked)*clamp(left/6,0,1):left>5?w.self(teleportDistance)+1.5:0
+   if(w.threat?.kind==='fire'||w.others.some(q=>q.ds>3&&q.ds<teleportDistance-5&&Math.abs(q.x-c.x)<2.2))w.ask=Math.min(w.ask,worth)
+   if(over)why='jumps over the line'
+   if(harm>1)return hold('would land in '+spot.danger,worth-harm)
+  }else if(c.armed){
+   const shot=aimed(w)
+   if(!shot)return hold('nobody to aim at',0)
+   worth=shot.chance*w.stake(shot.q,wrecked);why='clear shot';target=shot.q.car
+   w.ask=last?0:shot.wait&&left>1?worth+1:Math.min(12,.55*w.stake(shot.q,wrecked))*clamp((left-1)/13,0,1)
+   if(!shot.chance)return hold('the target is protected',0)
+   if(worth<.3&&!last)return hold('nothing to gain from it',worth)
+  }else if(c.canPlant){
+   const spot=marked(w)
+   target=spot.own?c:spot.q.car
+   if(spot.own){worth=w.self(6*reward);why='fifteen more seconds';w.ask=0}
+   else{worth=spot.chance*w.stake(spot.q,spot.metres);why='in the way of the car ahead';w.ask=last?0:.5*w.stake(spot.q,70)*clamp((left-2)/11,0,1)}
+   if(!worth)return hold('it would not catch anybody',0)
+  }else return
+  if(worth<w.ask)return hold('waits for a better moment',worth)
+  const call=judge(m,`tap:${why}:${target?.ultimate||''}`,now)
+  if(!call.sound&&!last)return hold('misses the moment',worth,'hesitates over the second tap')
+  m.waiting=null
+  return tap('use',why,target,worth-harm)
+ }
+ if(cooldownLeft(w.r,c)>0){m.readyAt=0;return}
+ if(!m.readyAt){m.readyAt=now;m.uses++}
+ const list=effects(w).sort((a,b)=>b.worth-a.worth||a.chance-b.chance),spare=slack(w),best=list[0]
+ const worth=list.reduce((sum,e)=>sum+e.worth,0),speed=w.self(6*Math.min(ultimateDuration,w.left)*(w.stuckBehind?.7:1))
+ w.effects=list;w.speed=speed
+ w.ask=hopes[mine]*clamp(spare/16,0,1)**.7*(1+.15*m.taste.save)
+ // A sword in the roof turns it against its owner.
+ if(w.stuck&&!['shield','ghost'].includes(mine)){
+  const harm=-w.self(-reversal[mine])
+  if(spare>0||harm>speed)return hold('there is a sword in the roof',-harm)
+ }
+ if(w.left<1.2)return
+ const due=spare<=.05
+ if(worth>=w.ask&&worth>.8||due){
+  const why=worth>=w.ask&&worth>.8?best.why:w.left<ultimateDuration+2?'the last chance to use it':'no more time to wait',target=worth>.8?best?.target||null:null
+  const call=judge(m,due&&!(worth>.8)?'due:'+m.uses:`start:${best.why}:${best.target?.ultimate||''}`,now)
+  if(call.sound){m.waiting=null;return tap('start',why,target,worth)}
+  return hold('misses the moment',worth,best?.counter?'misses the counter':'hesitates over the ultimate')
+ }
+ // Some cannot wait and waste a good one as soon as it is ready.
+ const nerves=judge(m,'ready:'+m.uses,now)
+ if(!nerves.sound&&nerves.pick<.5&&now-m.readyAt>.4+3*nerves.pick){m.waiting=null;return tap('start','cannot wait',null,worth,'uses the ultimate too early')}
+ hold('waits for a better moment',worth)
+}
+
+// Look at the race as it stands and settle on the next moves.
+function think(r,c,m){
+ const w=survey(r,c,m)
+ if(c.finishTime!==null){m.bend=m.burn=null;w.own=s=>w.trust*line(s);m.plan={kind:'line',lane:0,live:w.own,tau:.9,brake:0,x:c.x,side:0,at:w.now,risk:0};return w}
+ w.threat=threatTo(w)
+ // A car takes under two seconds from rest to this speed, so something is in its way.
+ if(c.v>15)m.slowAt=0
+ else m.slowAt||=w.now
+ w.stalled=!!m.slowAt&&w.now-m.slowAt>2.2
+ approach(w)
+ plot(w)
+ w.stuckBehind=m.plan.blockedBy
+ tank(w)
+ power(w)
+ return w
+}
+// Hands and feet, on every step: hold the lane of the plan and the button of the burn.
+// This is the same for everybody and never fails. Oil on the tyres swaps the steering for
+// a driver like for any other, and it takes a moment to realise and to steer the other way.
+function act(r,c,m){
+ const p=m.plan,now=r.time,look=.3*c.v,input=m.input
+ let lane=p.then!==undefined&&now-p.at>=p.when?p.then:p.lane,slope=0
+ if(p.live){
+  slope=clamp((p.live(c.s+look+6)-p.live(c.s+look-6))/12,-.12,.12)
+  lane=p.live(c.s+look)-slope*look
+ }
+ input.turn=helm(c,lane,p.tau,slope)
+ input.brake=m.brakeUntil>now&&!c.blocked
+ // If full lock is not enough to stay off the rail, a dab of the brake swings the tail
+ // round. Let go before the slide eats up the speed.
+ const out=Math.sign(c.x),wide=turned(c.course-road(c.s).angle)*out
+ if(!input.brake&&!c.blocked&&Math.abs(c.lock)>.95&&c.lock*out<0&&c.x*out>5.6&&wide>.05&&Math.abs(c.slip)<.3&&c.v>30)input.brake=true
+ if(c.slick>now){
+  m.slickAt||=now
+  const call=judge(m,'slick:'+Math.round(m.slickAt*20),now)
+  if(now-m.slickAt>(call.sound?2.4:6.5)*m.lag)input.turn=-input.turn
+ }else m.slickAt=0
+ input.boost=!!m.burn&&!input.brake&&!c.spent&&(c.boost||!c.boostHeld)
+ return input
+}
+// One step of one rival's life behind the wheel. The race asks all of them before
+// anything moves, and carries out their taps and controls itself, by the usual rules.
+function decide(r,c){
+ const m=c.mind
+ if(m.model!==c.model||m.hitbox!==c.hitbox)refresh(c)
+ let alarm=!m.plan
+ if(r.time>=m.look-1e-9){m.look=Math.max(m.look+glimpse,r.time+.5*glimpse);glance(r,c,m)}
+ while(m.sights.length&&m.sights[0].at<=r.time-m.lag+1e-9)alarm=recall(m,m.sights.shift())||alarm
+ m.tap=null
+ if(c.respawnAt||onAutopilot(c)){m.plan=m.burn=m.bend=null;m.brakeUntil=0;return null}
+ if(alarm||r.time>=m.next-1e-9){
+  if(r.time>=m.next-1e-9)m.next=Math.max(m.next+beat,r.time+.5*beat)
+  think(r,c,m)
+ }
+ act(r,c,m)
+ return m
+}
+// The tap that a driver asked for, if the rules still allow it by the time it is its turn.
+const tapped=(r,c,tap)=>(tap==='start'?!c.ultimateEnd:tap==='use'&&!!c.ultimateEnd&&tapAgain(r,c))&&activateUltimate(r,c)
+// A test can hang a list on the race to follow what its drivers think. It changes nothing.
+function note(w,entry){
+ const {r,c,m}=w
+ if(!r.log)return
+ const ahead=w.others.filter(q=>q.lead<0&&!q.done).sort((a,b)=>b.lead-a.lead)[0],behind=w.others.filter(q=>q.lead>=0&&!q.done).sort((a,b)=>a.lead-b.lead)[0]
+ r.log.push({time:w.now,car:c,level:intelligence[r.level].name,units:m.units,rank:w.rank,lap:w.lap,left:w.left,ahead:ahead?-ahead.lead:null,behind:behind?behind.lead:null,threat:w.threat||null,...entry})
+}
+// What a driver would do at this moment if it had been watching for a while, without it
+// ever knowing that somebody asked.
+function ponder(r,c){
+ const {mind:kept}=c,{log}=r
+ const m=c.mind={...kept,sights:[...kept.sights],seen:new Map(Array.from(kept.seen,([k,v])=>[k,{...v}])),calls:new Map(Array.from(kept.calls,([k,v])=>[k,{...v}])),counts:{...kept.counts},input:{...kept.input},slip:kept.slip&&{...kept.slip},bend:kept.bend&&{...kept.bend},burn:kept.burn&&{...kept.burn}}
+ r.log=[]
+ try{
+  if(m.model!==c.model||m.hitbox!==c.hitbox)refresh(c)
+  glance(r,c,m)
+  for(const shot of m.sights)recall(m,shot)
+  m.tap=null
+  const w=think(r,c,m)
+  return {time:w.now,rank:w.rank,lap:w.lap,left:w.left,threat:w.threat,others:w.others,plan:m.plan,options:w.options||[],effects:w.effects||[],speed:w.speed,ask:w.ask,tap:m.tap,burn:m.burn,slack:slack(w),notes:r.log,view:w}
+ }finally{c.mind=kept;r.log=log}
 }
 
 // Kart handling. The nose swings as soon as the wheel turns, and the car's
@@ -6792,13 +7521,23 @@ function step(r,turn,dt,brake=false,boost=false){
  r.time+=dt
  if(r.time<=0){p.boostHeld=boost;return}
  if(prev<=0)dt=r.time
- for(const c of r.rivals)if(c.ultimate&&!cooldownLeft(r,c)&&tempted(r,c))activateUltimate(r,c)
+ // The rivals all make up their minds about the same moment before any of them acts, so
+ // nobody profits from a place in the list. Then their taps go through the same rules as
+ // the player's.
+ const minds=cars.filter(c=>c!==p&&c.mind).map(c=>[c,decide(r,c)])
+ for(const [c,m] of minds)if(m?.tap)tapped(r,c,m.tap)
  const previous=p.s,pairs=[],before=cars.map(c=>({...c}))
  cars.forEach((a,i)=>cars.slice(i+1).forEach((b,j)=>pairs.push([i*cars.length+i+1+j,a,b,[before[i],before[i+1+j]]])))
  // Oil takes the boost away for exactly as long as it swaps the steering.
  for(const c of cars)c.oiled=!onAutopilot(c)&&steered(c,1,prev)<0
- // The autopilot takes every control away from the player.
- const inputs=cars.map(c=>c.respawnAt?null:onAutopilot(c)?autopilot(r,c,dt):c===p?{turn:steered(c,turn,prev),brake,boost}:{turn:steered(c,pilot(r,c,dt),prev)})
+ // The autopilot takes every control away from its driver. A car with neither a mind nor
+ // a player just keeps the controls that it has been given.
+ const inputs=cars.map(c=>{
+  if(c.respawnAt)return null
+  if(onAutopilot(c))return autopilot(r,c,dt)
+  const input=c===p?{turn,brake,boost}:c.mind?c.mind.input:{turn:0,...c.input}
+  return {...input,turn:steered(c,input.turn,prev)}
+ })
  cars.forEach((c,i)=>{
   const input=inputs[i]
   if(input)return drive(c,input.turn,dt,input.brake,input.boost,c.ultimateEnd?ultimateSpeed:1)
@@ -6831,7 +7570,7 @@ function step(r,turn,dt,brake=false,boost=false){
  progress(r,previous,dt)
 }
 function progress(r,previous,dt){
- const {player:p,rivals,cars}=r
+ const {player:p,cars}=r
  for(const a of cars)if(a.finishTime!==null&&!a.recorded){a.finishTime=r.time-dt+dt*a.finishTime;a.recorded=true}
  // The clock and each split use interpolated stripe crossings, independent
  // of frame rate. The launch from the grid feeds into the first timed lap.
@@ -6841,12 +7580,11 @@ function progress(r,previous,dt){
  }
  r.clock=r.splits.length?(p.finishTime??r.time)-r.splits[0]:0
  r.shake=p.bump*.95+p.rumble*.22
- // A rival is ahead if it is further along, or if it crossed the line first.
- r.place=1+rivals.filter(c=>p.recorded?c.recorded&&c.finishTime<p.finishTime:c.recorded||c.s>p.s).length
+ r.place=rank(r,p)
  if(p.recorded){r.won=r.place===1;r.done=true;r.time=p.finishTime;r.sword=null;for(const c of cars){c.ghost=false;c.blinkEnd=0}}
 }
 
-return {road,clamp,lapLength,smoking,gap,finish,newRace,step,activateUltimate,tapAgain,onFire,fireHeat,fireWarning,shielded,shieldRadius,shieldHeight,circleOwner,inCircle,ringRadius,inBloom,inDrain,onAutopilot,steered,lie,spread,wetness,onOil,aim,pierced,landing,pull,plunge,vanishing,reward,ultimateDuration,cooldown,cooldownLeft,blinkTime,topSpeed,boosted,burn,refill,swell,settle,raising,wilting,fading,laps,teleportDistance,sidestep,clearOf,missileNose}
+return {intelligence,soundBelow,isSound,brief,mind,judge,ponder,rank,odds,line,cornerAhead,road,clamp,lapLength,smoking,gap,finish,newRace,step,activateUltimate,tapAgain,onFire,fireHeat,fireWarning,shielded,shieldRadius,shieldHeight,circleOwner,inCircle,ringRadius,inBloom,inDrain,onAutopilot,steered,lie,spread,wetness,onOil,aim,pierced,landing,pull,plunge,vanishing,reward,ultimateDuration,cooldown,cooldownLeft,blinkTime,topSpeed,boosted,burn,refill,swell,settle,raising,wilting,fading,laps,teleportDistance,sidestep,clearOf,missileNose}
 })();
 modules.motor=(()=>{
 const {road,clamp}=modules.race
