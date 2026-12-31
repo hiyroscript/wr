@@ -1201,6 +1201,36 @@ test('a ghost leaves oil and the sword where they are, but a sword that it alrea
  }
 })
 
+test('oil that a car already has comes off as it turns into a ghost or raises a shield, sword or not',()=>{
+ for(const model of [cloud,turtle])for(const player of [true,false])for(const sword of [false,true]){
+  const r=traffic(),q=r.rivals[0],[c,leaky]=player?[r.player,q]:[q,r.player]
+  r.cars.length=2;r.rivals.length=1
+  seat(c,model);seat(leaky,gray)
+  // CPU drivers wait for the word.
+  c.ultimateAt=1e9;leaky.ultimateAt=60
+  place(leaky,300,0,40)
+  activateUltimate(r,leaky)
+  const [p]=r.puddles
+  drive(r,.3)
+  place(leaky,900,0,40);place(c,p.s,p.x,40)
+  step(r,0,1/120)
+  assert.ok(p.holder===c&&steered(c,1,r.time)===-1)
+  if(sword){
+   const by=solo(700).player
+   seat(by,clock);Object.assign(by,{ultimateEnd:90,phase:1,command:0,think:1e9})
+   r.cars.push(by);r.rivals.push(by)
+   r.sword={by,s:c.s,x:c.x,turn:0,born:r.time-2,holder:c,takenAt:r.time-1,stuck:true,spent:false,goneAt:0,across:0,along:0}
+   assert.ok(pierced(r,c))
+  }
+  c.ultimateAt=0
+  activateUltimate(r,c)
+  assert.ok(steered(c,1,r.time)===1&&p.end===r.time)
+  // It dries up under the car and never takes hold again.
+  for(let i=0;i<96;i++){step(r,0,1/120);assert.equal(steered(c,1,r.time),1)}
+  assert.ok(!r.puddles.includes(p)&&!r.sword&&!c.respawnAt&&(c.ghost||shielded(r,c)))
+ }
+})
+
 test('a burning coupe cannot blow up a ghost, on ignition or afterwards',()=>{
  for(const late of [false,true]){
   const r=traffic(),[ghost,other]=r.rivals,p=r.player

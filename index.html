@@ -5900,8 +5900,8 @@ function onOil(r,c,p){
  return false
 }
 // A burning car or one with a shield takes oil along like any other, but it comes off
-// at once and does nothing.
-const spotless=(r,c)=>onFire(r,c)||shielded(r,c)
+// at once and does nothing. Oil cannot stick to a ghost either.
+const spotless=(r,c)=>onFire(r,c)||shielded(r,c)||c.ghost
 function soak(r,dt){
  for(const p of r.puddles){
   if(p.holder){
@@ -6113,15 +6113,15 @@ function activateUltimate(r,c=r.player){
   c.leaks=c.ultimate==='oil'?ultimateDuration/leakGap:0
   c.armed=c.ultimate==='missile'
   c.v*=ultimateSpeed
-  // A sword in the roof turns it round before anyone else can feel it.
-  if(pierced(r,c)){backfire(r,c,c.boostHeld);return 'backfire'}
-  leak(r)
-  launch(r,c)
   if(spotless(r,c)){
    // Any oil that it already has on its tyres comes off.
    for(const p of r.puddles)if(p.holder===c)p.end=Math.min(p.end,r.time)
    c.slick=0
   }
+  // A sword in the roof turns it round before anyone else can feel it.
+  if(pierced(r,c)){backfire(r,c,c.boostHeld);return 'backfire'}
+  leak(r)
+  launch(r,c)
   if(onFire(r,c))for(const q of r.cars)if(q!==c)burnOnContact(r,c,q)
   return 'boost'
  }
