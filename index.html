@@ -373,7 +373,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 </style>
 </head>
 <body>
-<main id="game" aria-label="City Grand Prix. Three laps. Four racers. A box draws your car at random before the countdown, and no two racers share a car. You drive the car nearest the camera. Your opponents are marked CPU 1, CPU 2 and CPU 3. Hold the left or right half of the screen, the arrow keys, or A and D to steer. Press either brake pedal, the down arrow or S to brake, and brake in a turn to powerslide. Hold the flame button, the up arrow or W to boost. Emptying the boost bar locks it until it refills. Every car except the blue hot rod charges its ultimate in 60 seconds. Tap ULT or press E for 10% extra speed for 15 seconds. The red coupe catches fire immediately. The cloud car turns half transparent, and no car can hit it or be hit by it. Cars explode if they touch the burning coupe, or if the cloud car is inside them when it turns solid again. They respawn two seconds later. In the black car, tap again while active to teleport forward once. The flower monster truck carries a large pink circle. Pink flowers block the view of other drivers while they are inside. The cardboard box car carries a brown circle. Rivals inside see in grayscale. Every second, each rival with more than 5 seconds of active ultimate time or stored charge loses 5 seconds. The box car adds that time to its active ultimate. The turtle car raises a green shield that blocks fire, flowers, drain and oil pickup. A cloud car that turns solid inside the shield explodes instead. The violet car drives itself until its ultimate ends. It avoids every car and barrier and boosts whenever it can, for 15% extra speed, but ignores your controls. The gray car leaks a puddle of oil behind it right away, with 10 seconds left and with 5 seconds left. Whoever drives on one drags it along, and left and right are swapped for them for 5 seconds. CPU cars use their ultimates too, and can blow you up. Only acceleration is automatic. Steer through every bend and away from barriers.">
+<main id="game" aria-label="City Grand Prix. Three laps. Four racers. A box draws your car at random before the countdown, and no two racers share a car. You drive the car nearest the camera. Your opponents are marked CPU 1, CPU 2 and CPU 3. Hold the left or right half of the screen, the arrow keys, or A and D to steer. Press either brake pedal, the down arrow or S to brake, and brake in a turn to powerslide. Hold the flame button, the up arrow or W to boost. Emptying the boost bar locks it until it refills. Every car except the blue hot rod charges its ultimate in 60 seconds. Tap ULT or press E for 10% extra speed for 15 seconds. The red coupe catches fire immediately. The cloud car turns half transparent, and no car can hit it or be hit by it. Cars explode if they touch the burning coupe, or if the cloud car is inside them when it turns solid again. They respawn two seconds later. In the black car, tap again while active to teleport forward once. The flower monster truck carries a large pink circle. Pink flowers block the view of other drivers while they are inside. The cardboard box car carries a brown circle. Rivals inside see in grayscale. Every second, each rival with more than 5 seconds of active ultimate time or stored charge loses 5 seconds. The box car adds that time to its active ultimate. The turtle car raises a green shield that blocks fire, flowers, drain and oil pickup. A cloud car that turns solid inside the shield explodes instead. The violet car drives itself until its ultimate ends. It avoids every car and barrier and boosts whenever it can, for 15% extra speed, but ignores your controls. The gray car leaks a puddle of oil behind it right away, with 10 seconds left and with 5 seconds left. Whoever drives on one drags it along, and left and right are swapped for them for 5 seconds. In the flying clock car, a yellow circle appears on the road just ahead of the next racer. Tap again to plant a sword in it. The first rival to drive through picks it up, and it ends in the roof of their car until the clock car's ultimate is over. It turns their own ultimate around: the red coupe explodes, the black car jumps backwards, the truck and the box car are caught in their own circles, the gray car slides on its own oil and the violet autopilot shuts down. The blue hot rod explodes at once. A shield or a ghost makes the sword disappear. With nobody in front, it goes through the clock car's own roof and saves 15 seconds of charging. CPU cars use their ultimates too, and can blow you up. Only acceleration is automatic. Steer through every bend and away from barriers.">
   <canvas id="world" aria-hidden="true"></canvas>
   <div class="vignette"></div>
   <div id="position" class="display">
@@ -4832,7 +4832,7 @@ function createHotrod(){
   const [x,y,z]=place([k*130,hubs[q],axles[q]])
   wheels.push({x,y,z,front:!q,mesh:wheel(k,q,true),low:wheel(k,q,false),line:drum(k,q)})
  }
- return {name:'blue hot rod',shell:shell.finish(),nose:nose.finish(),tail:rump.finish(),hood:lid.finish(),belly:under.finish(),wheels,paints,ink:[.03,.004],pipes:[[0,.32,-2.2],[.173,.32,-2.2]],height:1.45,half:[1.08,2.2],streaks:['#1482ff','#ffd21e']}
+ return {name:'blue hot rod',shell:shell.finish(),nose:nose.finish(),tail:rump.finish(),hood:lid.finish(),belly:under.finish(),wheels,paints,ink:[.03,.004],pipes:[[0,.32,-2.2],[.173,.32,-2.2]],height:1.45,half:[1.08,2.2],saddle:-.75,streaks:['#1482ff','#ffd21e']}
 }
 
 return {createHotrod,Rod,look,tips}
@@ -5203,11 +5203,169 @@ function createClockwork(){
  flanks(shell);cabin(shell);bay(shell);mirrors(shell);belly(shell);hull(shell,under);bumper(shell,stern);reactor(shell,stern);ornament(shell);bonnet(lid,front);clock(front);lamps(front)
  // The air under the hull, as half its width at points from tail to nose.
  const hover=[[.45,-1.62],[.72,-1.3],[.8,-.5],[.8,1.1],[.7,1.5],[.4,1.78]]
- return {name:'flying clock car',shell:shell.finish(),nose:front.finish(),tail:stern.finish(),hood:lid.finish(),belly:under.finish(),wheels:[],hover,paints,ink:[.02,.004],pipes:[[0,1.104,-2.09,1.3]],jet:['#0a8fff','#3fe4ff','#f4ffff'],height:1.9,half:[.99,2.14],streaks:['#ffc502','#08def6']}
+ return {name:'flying clock car',shell:shell.finish(),nose:front.finish(),tail:stern.finish(),hood:lid.finish(),belly:under.finish(),wheels:[],hover,paints,ink:[.02,.004],pipes:[[0,1.104,-2.09,1.3]],jet:['#0a8fff','#3fe4ff','#f4ffff'],height:1.9,half:[.99,2.14],saddle:-.7,streaks:['#ffc502','#08def6'],ultimate:'sword'}
 }
 
-return {createClockwork}
+return {createClockwork,numeral,hours,cog,ellipse}
 })();
+modules.blade=(()=>{
+const {seq,unit,lerp,abs,min,max,sin,cos,tau,PI}=modules.mesh
+const {clamp,both,once}=modules.bloom
+const {path}=modules.cloud
+const {inset}=modules.raider
+const {Rod,tips}=modules.hotrod
+const {numeral,hours,cog,ellipse}=modules.clockwork
+
+// The sword of the flying clock car. It is traced from one drawing and made
+// straight: X across it, Y from the middle of the clock towards the tip and S
+// out of the page, in pixels. The back is the same as the front.
+// Every tone is the drawing's own and flat.
+const ink=0,pale=1,lemon=2,yellow=3,honey=4,amber=5,rust=6,gilt=7,bronze=8,copper=9,coal=10,slate=11,iron=12,ash=13,abyss=14,teal=15,cyan=16,white=17,lamp=18,flame=19,ember=20,burnt=21,cream=22,sand=23
+const paints=[
+ [6,4,2],[255,238,112],[255,219,28],[254,199,6],[252,177,4],[238,146,4],[193,94,2],[255,226,138],[196,118,14],[150,84,10],[36,36,39],[50,50,54],
+ [62,62,66],[88,87,91],[4,52,64],[2,120,146],[10,214,250],[255,255,255],[255,250,212],[255,186,40],[244,120,8],[150,66,8],[253,233,196],[222,196,152]
+].map(c=>[...c,8])
+// The ground meets it halfway between the pommel and the tip.
+const size=.0024,middle=264,place=([x,y,s])=>[x*size,(middle-y)*size,s*size]
+const table=(...rows)=>y=>{let i=1;while(i<rows.length-1&&y<rows[i][0])i++;const [a,b]=[rows[i-1],rows[i]],t=clamp((y-a[0])/(b[0]-a[0]),0,1);return a.length>2?a.slice(1).map((v,k)=>lerp(v,b[k+1],t)):lerp(a[1],b[1],t)}
+// From the middle to its edge, and to the edge of the dark groove.
+const edge=table([1108,.5],[1080,7],[1050,14.8],[1020,22],[1000,26.8],[980,30.8],[950,36.5],[900,44.5],[850,51],[800,56.2],[700,63.5],[600,68.8],[500,72.8],[400,77],[350,80],[310,82.8],[270,86.8],[230,92],[191,98.5],[183,91.5],[173,84.5],[158,78.5],[140,75.5],[120,75.5],[102,79],[86,86])
+const groove=table([1108,0],[1018,0],[980,4.5],[950,7.3],[900,11.5],[850,14.3],[800,16.5],[700,19.8],[600,21.8],[500,24.3],[400,26.8],[350,28.3],[328,30.5],[310,34.8],[290,40.8],[270,47.5],[250,53.8],[230,60],[208,64.5],[196,58],[182,52],[164,46.5],[146,43],[126,41],[86,41])
+const thick=table([1108,1],[1060,5],[1000,10],[900,14],[700,17],[300,20],[80,20])
+// A cut through the blade: the edge, a ridge beside the groove, and its floor.
+const cut=y=>{
+ const b=edge(y),d=groove(y),a=-b,c=-d,h=thick(y),g=min(7,d*.8),lip=(o,i)=>lerp(i,o,min(1,5/max(5,abs(o-i))))
+ return [[a,0],[a,min(3,h)],[lip(a,c),h],[c,h-1],[c+g*.85,h-min(9,g*2)],[(c+d)/2,h-min(9,g*2)],[d-g*.85,h-min(9,g*2)],[d,h-1],[lip(b,d),h],[b,min(3,h)],[b,0]]
+}
+const depth=(x,y)=>{const l=cut(y);let i=1;while(i<l.length-1&&(x>l[i][0]||l[i][0]-l[i-1][0]<1e-6))i++;const [p,q]=[l[i-1],l[i]];return lerp(p[1],q[1],clamp((x-p[0])/max(1e-6,q[0]-p[0]),0,1))}
+
+class Steel extends Rod{
+ constructor(){super(place)}
+ // The two sides are the front and the back.
+ add(p,n,m,s=1){
+  this.points.push(...this.place([p[0],p[1],p[2]*s]),n[0],-n[1],n[2]*s,m)
+  return this.points.length/7-1
+ }
+}
+
+function edges(m){
+ const rows=[1108,1094,1080,1050,1020,1000,980,950,900,850,800,700,600,500,400,350,328,310,290,270,250,230,222,214,208,200,191,183,173,164,158,150,140,130,120,110,102,86]
+ m.loft(rows.map(y=>cut(y).map(([x,s])=>[x,y,s])),(j,i)=>i<1?honey:i<2?yellow:i<3?amber:i<4||i===6?ink:i<6?coal:i<8?yellow:i<9?honey:amber,{out:[0,0,1]})
+ m.tube([[-.5,1094,0,2.4],[-.5,1104,0,1],[-.5,1112,0,.2]],yellow,{n:8,k:0,sides:once})
+ const on=m.panel((x,y)=>[x,y,depth(x,y)],[-50,600],[0,0,1]),fill=(l,mat,k=1.4)=>m.art(on,l,mat,k,{cell:30,step:40}),draw=(l,w,mat,k=2.2,o)=>m.line(on,l,w,mat,{n:1,lift:k,...o})
+ // Light runs along the left of the blade in slanting bands.
+ fill([[0,1106],[-6.5,1080],[-14.3,1050],[-21.4,1020],[-30.2,980],[-25.7,975],[-14.4,915],[-10.8,945],[-6,985],[-2.3,1018]],pale)
+ fill([[-25.7,975],[-35.4,945],[-43.4,900],[-49.8,850],[-49,795],[-23.4,718],[-19.4,810],[-14.4,915]],lemon);fill([[-49,795],[-55.6,800],[-62.4,700],[-53.6,738],[-26.4,640],[-23.4,718]],pale)
+ fill([[-53.6,738],[-26.4,640],[-30,560],[-34.4,455],[-61.4,560],[-65,640]],honey);fill([[-61.4,560],[-67.2,600],[-71.2,505],[-65.2,482],[-37,382],[-34.4,455]],pale)
+ fill([[-65.2,482],[-71.3,367],[-54.7,283],[-44.3,310],[-36.6,340],[-37,382]],lemon);fill([[-71.3,367],[-77.8,300],[-84,240],[-95,193],[-78,214],[-62,262],[-54.7,283]],honey)
+ fill([[-97,190],[-91,184],[-78,192],[-67,208],[-78,216]],pale);fill([[-91,184],[-78,192],[-68,204],[-60,186],[-53,164],[-49,142],[-48,106],[-77,104],[-74,122],[-74,142],[-77,160],[-83,174]],lemon)
+ draw([[-11.5,1046],[-18.5,1016],[-32.6,942],[-40.6,892],[-52.2,792],[-59,692],[-64.2,592],[-68,492],[-72.3,392],[-78.2,308],[-88,222],[-94,192]],5,pale)
+ draw([[-1.6,1016],[-8.5,965],[-15.6,898],[-20.6,800],[-24,690],[-26.4,600],[-29,500],[-31.8,400],[-34,342],[-40,312],[-53,273],[-65.5,232],[-70.5,208],[-63.5,193],[-57,178],[-51.6,160],[-48,142],[-46.4,122],[-46.4,104]],2.6,gilt,2.4)
+ // The right of it lies in shade below one bright band.
+ fill([[1.3,1104],[7.5,1080],[14.2,1050],[21.6,1020],[30,980],[35.6,950],[43.7,900],[50,850],[55.3,800],[53,765],[34.4,815],[19.2,862],[15,910],[9.4,965],[1.7,1016]],honey)
+ fill([[19.2,862],[34.4,815],[53,765],[59.8,640],[46.2,660],[26,738],[22.6,790]],lemon);fill([[26,738],[46.2,660],[56.6,600],[62.5,500],[68.3,380],[75.7,290],[86,216],[72.4,256],[58.9,292],[42,345],[36.3,400],[33.2,500],[30.3,620]],rust)
+ fill([[26,738],[35.2,700],[42.8,640],[52.6,560],[57.6,470],[47.8,520],[38.2,560],[30.7,620]],bronze)
+ draw([[1.7,1014],[8.5,966],[15,902],[20,800],[23.6,690],[26.2,600],[29,500],[31.8,400],[34,342],[40,312],[53,273],[65.5,232],[71,212]],2.6,gilt,2.4)
+ // The corner on the right, and the hollow that curls below it.
+ fill([[70.6,212],[78,216],[97,191],[84,193],[74,189],[64,173],[57,152],[54,130],[53.6,106],[46.4,106],[46.4,124],[48.6,144],[53,164],[59,182],[65,197]],lemon,1.6)
+ fill([[96,190],[90,182],[83,173],[77,158],[74,140],[74,120],[77.6,102],[60,100],[55.6,116],[55.6,136],[59,156],[66,173],[75,186],[84,191]],rust,1.6);fill([[75,186],[67,166],[62.6,146],[62,126],[66,108],[69,101],[60,100],[55.6,116],[55.6,136],[59,156],[66,173]],bronze,1.9)
+ draw([[70.6,210],[63.5,193],[57,176],[52,158],[49,138],[48.4,106]],2.8,pale,2.6)
+ // Light in the groove, over a dark floor.
+ const bar=(w,top,low)=>{const l=[...seq(12,i=>lerp(low,top-40,i/11)),top];return [...l.map(y=>[y===top?0:-w,y]),...l.slice(0,-1).reverse().map(y=>[w,y])]}
+ const ys=[900,800,700,600,500,400,350,330],strip=[...ys.map(y=>[groove(y)-7,y]),...ys.slice().reverse().map(y=>[groove(y)-10.4,y])]
+ for(const k of [-1,1])for(const l of [strip,[[27,314],[43,266],[56,218],[56,206],[50,204],[46,222],[36,262],[21,308]]])fill(l.map(([x,y])=>[x*k,y]),slate,1.2)
+ fill(bar(8.4,924,286),abyss,1.6);fill(bar(6.6,916,289),teal,2.3);fill(bar(4.9,908,292),cyan,3);fill(bar(2,872,297),white,3.7)
+}
+
+// The guard: a horn on each side of the clock.
+const horn=[[40,70],[60,100],[79,99],[86,85],[98,70.5],[112,58],[126,48],[139.5,41.5],[159.5,37.5],[179.5,40],[198.5,49.5],[211.5,63.5],[220.5,64.5],[251,61],[272.5,51.5],[295,34],[311,13],[318.5,-7],[320,-23.5],[315,-28],[305.5,-24],[278.5,-17],[250,-16.5],[213.5,-22],[182,-33],[153,-46.5],[127,-62.5],[103.5,-79],[85,-94],[65,-107.5],[46.5,-116],[30,-112],[30,-60]]
+function guard(m){
+ for(const k of [1,-1]){
+  const flat=m.panel((x,y)=>[x*k,y,0],[1,0],[0,0,1]),top=16,put=(l,mat,h)=>m.art(flat,l,mat,top+h,{cell:40}),wide=(l,w,mat,h,o)=>m.line(flat,l,w,mat,{n:3,lift:top+h,...o})
+  const wall=k>0?horn:horn.map(([x,y])=>[-x,y]).reverse()
+  const tone=wall.map(([x,y],i)=>{const [u,v]=wall[(i+1)%wall.length],way=(u-x)/Math.hypot(u-x,v-y);return way>.3?lemon:way<-.3?rust:amber})
+  m.loft([[wall,0],[wall,9],[inset(wall,5),top]].map(([r,s])=>r.map(([x,y])=>[x,y,s])),(j,i)=>tone[i],{loop:true});put(inset(horn,5),yellow,0)
+  // The lower half of a horn is in shade, and a ridge of light runs along it.
+  put(path([[106.5,-47.5],[133.5,-28.5],[164.5,-11.5],[198.5,-3.5],[234.5,3.5],[275,-1],[313,-17.5],[308.5,-21],[278,-12],[248.5,-11.5],[212.5,-16.5],[180.5,-27],[152,-41],[125.5,-56.5],[102.5,-73],[80,-91],[59,-103.5],[55,-95.5]],3),amber,.5)
+  put(path([[88.5,-64.5],[118,-44.5],[149,-27.5],[151,-40.5],[125.5,-56.5],[102.5,-73],[80,-91],[59,-103.5],[57.5,-94.5]],3),rust,.9);put(path([[132.5,45.5],[139,32.5],[158,27.5],[182.5,31],[211.5,49],[226.5,50.5],[215,60.5],[195.5,46],[176.5,38.5],[157,36],[139,39.5]],3),lemon,.5)
+  wide([[214.5,57.5],[232.5,55],[259.5,48],[282,33.5],[299,14.5],[310.5,-8.5],[313,-20]],2.6,pale,1.2,{taper:tips});wide([[200,46.5],[178.5,32.5],[157,30],[137,33.5]],2.4,pale,1.2,{taper:tips})
+  // A lamp in a dark bay, and a brass clip between it and the clock.
+  const bay=[[116.5,22],[146,19.5],[180,26.5],[208,36],[225.5,37.5],[252,32],[273,22],[292,4],[307,-13.5],[285,-6],[254.5,-4],[217.5,-9.5],[179.5,-19.5],[143.5,-33],[114,-41],[96,-41.5]],glow=[[165.5,-2.5],[181.5,2.5],[202,6.5],[218.5,9],[234.5,10.5],[251.5,10],[267,8]]
+  put(inset(bay,-2.6),ink,1.6);put(inset(bay,3),coal,2);put(inset(bay,9),slate,2.3)
+  for(const [l,w,mat] of [[[[131.5,-13],[150,-1.5]],7,bronze],[[[131.5,0.5],[144.5,-14.5]],8,honey]]){wide(l,w+3.4,ink,2.5,{n:1});wide(l,w,mat,2.8,{n:1})}
+  for(const [w,mat,h] of [[19,burnt,3.2],[15.4,ember,3.5],[12.4,flame,3.8],[8.6,lamp,4.2]])m.art(flat,pill(glow,w/2),mat,top+h,{cell:16})
+ }
+}
+// A stroke with round ends, as an outline.
+const pill=(l,w)=>{
+ const n=l.length-1,way=i=>{const [a,b]=[l[max(0,i-1)],l[min(n,i+1)]],d=Math.hypot(b[0]-a[0],b[1]-a[1]);return [(b[0]-a[0])/d,(b[1]-a[1])/d]}
+ const side=k=>l.map(([x,y],i)=>{const [u,v]=way(i);return [x-v*w*k,y+u*w*k]}),cap=(i,k)=>{const [u,v]=way(i),[x,y]=l[i];return seq(5,j=>{const a=PI*(j+1)/6,c=cos(a)*k,s=sin(a)*k;return [x+w*(-v*c+u*s),y+w*(u*c+v*s)]})}
+ return [...side(1),...cap(n,1),...side(-1).reverse(),...cap(0,-1)]
+}
+
+// Turned metal, with light from the upper left in flat facets.
+const shine=a=>{const h=cos(a-2.2);return h>.94?lemon:h>.6?yellow:h>.1?honey:h>-.4?amber:h>-.8?bronze:rust},dull=a=>{const h=cos(a-2.2);return h>.5?rust:h>-.2?bronze:h>-.75?honey:gilt}
+const face=22
+function clock(m){
+ m.turn((r,a,d)=>[r*cos(a),r*sin(a),d],[[8,119],[22,119],[23,117],[23.4,109],[25,111],[30,111],[34,107.6],[35,103],[33,98.6],[29,96.6],[28,94.6],[face,93],[face,89.6],[face,.1]],[ink,ink,ink,amber,shine,shine,gilt,shine,dull,dull,ink,sand,cream],{n:56,bare:j=>j>10})
+ // Each side has a dial of its own, so that both can be read.
+ for(const s of [1,-1]){
+  const on=m.panel((x,y)=>[x*s,y,face*s],[1,1],[0,0,s],once,.2),put=(l,mat,k)=>m.art(on,l,mat,k,{cell:60}),at=(q,d,a)=>[q*cos(a)-d*sin(a),q*sin(a)+d*cos(a)]
+  // The clock stands upright when the blade points down.
+  const noon=-PI/2
+  put(ellipse(0,0,51),ink,.8);put(ellipse(0,0,47.6),slate,1.2);put(cog(0,0,45.6,16,.16,.1),ink,1.5);put(cog(0,0,43.6,16,.16,.1),bronze,1.9);put(ellipse(0,0,31),coal,2.3)
+  for(let i=0;i<8;i++){const a=noon+PI*i/4;put([at(8,-3,a),at(33,-3.4,a),at(33,3.4,a),at(8,3,a)],i%2?copper:bronze,2.7)}
+  hours.forEach((text,i)=>{
+   const a=noon-tau*i/12,to=([x,y])=>{const r=73+y;return [r*cos(a)+x*sin(a),r*sin(a)-x*cos(a)]}
+   for(const [l,w] of numeral(text,25))m.line(on,l.map(to),w,ink,{n:1,lift:1.2})
+   m.line(on,[to([0,16.4]),to([0,20])],2.4,ink,{n:1,lift:1.2})
+  })
+  // Ten past ten.
+  for(const [x,y,w] of [[57.2,-33,5.6],[-76,-44,5.4]]){
+   const l=Math.hypot(x,y),a=Math.atan2(y,x),hand=k=>[at(-k,-w*.8-k,a),at(l*.42,-w-k,a),at(l+k*2.4,-.3,a),at(l+k*2.4,.3,a),at(l*.42,w+k,a),at(-k,w*.8+k,a)]
+   put(hand(2.4),ink,4);put(hand(0),honey,4.6);put([at(0,0,a),at(l*.42,0,a),at(l,0,a),at(l*.42,w,a)],gilt,5.1)
+  }
+  m.turn((r,a,d)=>[r*cos(a)*s,r*sin(a),(face+d)*s],[[2,17],[8,17],[9.6,14.6],[10,10.6],[12,9.6],[13.4,6.4],[13.8,.1]],[ink,honey,bronze,ink,gilt,yellow],{n:22,sides:once,bare:()=>true})
+ }
+}
+
+function grip(m){
+ const f=(r,a,y)=>[r*cos(a),y,r*sin(a)],metal=a=>{const h=cos(a-2.4);return h>.95?pale:h>.8?lemon:h>.45?yellow:h>.05?honey:h>-.4?amber:h>-.75?bronze:rust},deep=a=>{const h=cos(a-2.4);return h>.8?yellow:h>.4?honey:h>-.1?amber:h>-.6?bronze:rust},wrap=a=>{const h=cos(a-2.5);return h>.95?ash:h>.8?iron:h>.6?ash:h>.1?slate:h>-.5?iron:h>-.7?slate:coal},o={n:30,sides:once}
+ // Two brass rings under the clock, five turns of leather, two rings, a neck.
+ const band=(top,low,r)=>[[top,r-9],[top-1,r-1],[top-6,r-1],[top-7,r-1],[low+17,r],[low+14,r+2.6],[low+8,r+2.6],[low+5,r-1],[low,r-1],[low-1,r-13]]
+ for(const [top,low,r] of [[-111,-150,66],[-151,-182,57],[-304,-340,56],[-332,-370,52]])m.turn(f,band(top,low,r),[ink,ink,ink,metal,a=>gilt,deep,deep,ink,ink],o)
+ for(let i=0;i<5;i++){const y=-162-i*29.4,r=48-i*.6;m.turn(f,[[y+6,r-9],[y-1,r-1],[y-6,r+1],[y-20,r+1],[y-25,r-1],[y-30,r-9]],[ink,iron,wrap,iron,ink],o)}
+ m.turn(f,[[-160,34],[-320,34]],[ink],{n:16,sides:once})
+}
+// The pommel is an open hoop with a bead at each joint and a ball at the end.
+function pommel(m){
+ const metal2=a=>{const h=cos(a-2.4);return h>.6?honey:h>-.2?amber:bronze}
+ const hoop=(a,s=0)=>[84*cos(a),-461+95*sin(a),s]
+ m.trim(seq(40,i=>[...hoop(tau*i/40),8,7.6]),{bands:[[.5,amber],[-.15,honey],[-.6,bronze],[-1,rust]],n:12,k:1,loop:true,up:([x,y])=>unit([x/84**2,(y+461)/95**2,0]),sides:once})
+ const bead=(x,y,r,mat=amber,k=1)=>{m.ball([x,y,0],r+3.4,ink+.5,{sides:once,n:18,k:10});for(const s of [1,-1])m.ball([x,y,s*r*.35],r,mat,{sides:once,n:18,k:10});for(const s of [1,-1])m.ball([x-r*.22,y+r*.26,s*r*.72],r*.74,honey,{sides:once,n:14,k:8});for(const s of [1,-1])m.ball([x-r*.34,y+r*.4,s*r*1.16],r*.34,gilt,{sides:once,n:10,k:6})}
+ bead(0,-366,12);bead(-84,-461,12);bead(84,-461,12)
+ m.turn((r,a,y)=>[r*cos(a),y,r*sin(a)],[[-544,14],[-546,18],[-558,18],[-560,14]],[honey,metal2,amber],{n:20,sides:once});bead(0,-576,22)
+}
+
+function createSword(){
+ const m=new Steel();edges(m);guard(m);clock(m);grip(m);pommel(m)
+ return {name:'clock sword',shell:m.finish(),wheels:[],paints,ink:[.017,.004],tip:(1112-middle)*size,top:(middle+600)*size,wide:320*size}
+}
+// The top of a car's bodywork over the middle of its cabin, where a sword goes in.
+function crown({shell,nose,tail,hood,saddle=-.3}){
+ let top=0
+ for(const {data:d,indices:l} of [shell,nose,tail,hood])for(let i=0;i<l.length;i+=3){
+  const [a,b,c]=[l[i]*7,l[i+1]*7,l[i+2]*7],x=.03-d[c],z=saddle-d[c+2],p=d[a]-d[c],q=d[a+2]-d[c+2],u=d[b]-d[c],v=d[b+2]-d[c+2],k=p*v-u*q
+  if(abs(k)<1e-9)continue
+  const f=(x*v-u*z)/k,g=(p*z-x*q)/k
+  if(f>=0&&g>=0&&f+g<=1)top=max(top,f*d[a+1]+g*d[b+1]+(1-f-g)*d[c+1])
+ }
+ return [top,saddle]
+}
+
+return {createSword,crown}
+})();
+
 modules.hitbox=(()=>{
 const {abs,min,max,floor,ceil,hypot}=Math
 // Each car collides with its own outline seen from above, measured from the
@@ -5369,14 +5527,14 @@ function gap(a,b){
 }
 function car(s,x){
  const heading=road(s).angle
- return {s,x,model:0,hitbox:null,travel:0,v:0,heading,course:heading,view:heading,yaw:0,lock:0,steer:0,slide:0,slip:0,shove:0,roll:0,sway:0,pitch:0,dive:0,rumble:0,bump:0,blocked:0,fuel:1,spent:false,boost:false,boostHeld:false,flame:0,surge:0,finishTime:null,ultimateAt:cooldown,ultimateStart:0,ultimateEnd:0,drainAt:0,canTeleport:false,ghost:false,leaks:0,leakedAt:-9,slick:0,plan:null,warpedAt:-9,wreckedAt:-9,respawnAt:0}
+ return {s,x,model:0,hitbox:null,travel:0,v:0,heading,course:heading,view:heading,yaw:0,lock:0,steer:0,slide:0,slip:0,shove:0,roll:0,sway:0,pitch:0,dive:0,rumble:0,bump:0,blocked:0,fuel:1,spent:false,boost:false,boostHeld:false,flame:0,surge:0,finishTime:null,ultimateAt:cooldown,ultimateStart:0,ultimateEnd:0,drainAt:0,canTeleport:false,canPlant:false,charge:0,ghost:false,leaks:0,leakedAt:-9,slick:0,plan:null,warpedAt:-9,wreckedAt:-9,respawnAt:0}
 }
 // Four racers line up in staggered boxes. The player starts from the back.
 // Rivals pick different lines but use the same controls as the player.
 function newRace(){
  const player=car(-24,-1.65)
  const rivals=[[-18.5,1.65],[-12.5,-1.65],[-6.5,1.65]].map(([s,x])=>Object.assign(car(s,x),{phase:Math.random()*2*pi}))
- return {time:-3,player,rivals,cars:[player,...rivals],puddles:[],splits:[],clock:0,place:4,won:false,done:false,contacts:{},shake:0}
+ return {time:-3,player,rivals,cars:[player,...rivals],puddles:[],sword:null,splits:[],clock:0,place:4,won:false,done:false,contacts:{},shake:0}
 }
 
 // Race time starts at GO and stops while paused.
@@ -5404,14 +5562,18 @@ function inCircle(r,c,owner){
  const dx=a.x+a.cos*c.x-(b.x+b.cos*owner.x),dz=a.z-a.sin*c.x-(b.z-b.sin*owner.x)
  return dx*dx+dz*dz<=ringRadius*ringRadius
 }
+// With a sword in its roof, the owner feels its own circle and nobody else does.
 function inBloom(r,c){
- return inCircle(r,c,circleOwner(r,'bloom'))
+ const truck=circleOwner(r,'bloom')
+ return truck&&pierced(r,truck)?c===truck:inCircle(r,c,truck)
 }
 function inDrain(r,c){
- return inCircle(r,c,circleOwner(r,'drain'))
+ const box=circleOwner(r,'drain')
+ return box&&pierced(r,box)?c===box:inCircle(r,c,box)
 }
 // Each rival has its own one-second clock. Leaving the circle resets it.
-// Transfer whole five-second chunks and never empty another driver's meter.
+// Transfer whole five-second chunks and never empty another driver's meter. A
+// sword in the box car sends them the other way.
 const drainAmount=5
 function drain(r,dt){
  const box=circleOwner(r,'drain')
@@ -5421,6 +5583,13 @@ function drain(r,dt){
   const at=c.drainAt
   if(at-Math.min(r.time+dt,box.ultimateEnd)>1e-9)continue
   c.drainAt++
+  if(pierced(r,box)){
+   if(box.ultimateEnd-at<=drainAmount+1e-9)continue
+   box.ultimateEnd-=drainAmount
+   if(c.ultimateEnd)c.ultimateEnd+=drainAmount
+   else c.ultimateAt=Math.max(at,c.ultimateAt-drainAmount)
+   continue
+  }
   if(c.ultimateEnd){
    if(c.ultimateEnd-at<=drainAmount+1e-9)continue
    c.ultimateEnd-=drainAmount
@@ -5466,6 +5635,8 @@ function leak(r){
   // A wreck has to wait until it respawns.
   if(!c.leaks||c.respawnAt||c.finishTime!==null||c.ultimateEnd-r.time>leakGap*c.leaks+1e-9)continue
   c.leaks--
+  // With a sword in its roof it is driving on its own oil already.
+  if(pierced(r,c))continue
   c.leakedAt=r.time
   const shape=splash(),t=road(c.s),delta=c.heading-t.angle
   const back=Math.max(...c.hitbox.pieces.flat().map(p=>-p[1]))+Math.max(...shape.outlines.flat().map(p=>p[1]))
@@ -5535,6 +5706,96 @@ function soak(r,dt){
   c.slick=p.end
  }
  r.puddles=r.puddles.filter(p=>wetness(r,p)>0)
+}
+// The flying clock car's sword. During its ultimate a circle marks the place, a
+// little ahead of the next racer, and a second tap plants the sword there, blade
+// down. LEAD is how far ahead, in metres and in seconds of the racer's own speed. An
+// autopilot gets more warning, so it can usually swerve in time.
+// The first rival to drive through it pulls it out, and PULL seconds later it goes
+// in through the roof of that car, where it turns the car's ultimate against it.
+// It is gone as soon as the ultimate of the clock car is over.
+const lead=[4,.25,.5],landing=.14,pull=.85,plunge=.45,swordReach=.45,vanishing=.5,reward=15
+// The next racer up the road, or one that is being lapped just ahead. With nobody
+// in front the circle is around the clock car itself.
+function aim(r,c){
+ let least=Infinity,car=c
+ for(const q of r.cars){
+  if(q===c||q.finishTime!==null)continue
+  const near=gap(q,c),ahead=near>0&&near<100?near:q.s-c.s
+  if(ahead>0&&ahead<least){least=ahead;car=q}
+ }
+ if(car===c)return {car,s:c.s,x:c.x}
+ // The circle lies on the way that the racer is going.
+ const ahead=lead[0]+lead[onAutopilot(car)?2:1]*car.v,t=road(car.s)
+ return {car,s:car.s+ahead,x:clamp(car.x+ahead*clamp(turned(car.course-t.angle),-.2,.2),-6,6)}
+}
+function plant(r,c){
+ const {car,s,x}=aim(r,c),own=car===c
+ c.canPlant=false
+ r.sword={by:c,s,x,turn:own?0:road(s).angle,born:r.time,holder:own?c:null,takenAt:r.time,stuck:false,spent:own,goneAt:0}
+ // Its own roof is the only one that it does good.
+ if(own)c.charge=reward
+ // The autopilot sees it at once.
+ for(const q of r.cars)if(q.plan)q.think=0
+}
+function pierced(r,c){
+ const b=r.sword
+ return !!b&&b.holder===c&&b.stuck&&!b.spent&&!b.goneAt
+}
+function vanish(r){
+ const b=r.sword
+ if(!b||b.goneAt)return
+ b.goneAt=r.time
+ // The oil that it turned on the gray car dries up with it.
+ for(const p of r.puddles)if(p.own){p.end=Math.min(p.end,r.time);p.holder.slick=Math.min(p.holder.slick,r.time)}
+}
+// How far the sword is from a car's hitbox.
+function distance(c,b){
+ const t=road(b.s),x=t.x+b.x*t.cos,z=t.z-b.x*t.sin
+ return Math.min(...footprint(c).map(piece=>Math.max(...piece.map(([a,d,u,v])=>(x-a)*u+(z-d)*v))))
+}
+// The reverse of each ultimate. The two circles need nothing here.
+function backfire(r,c,boost){
+ const b=r.sword,left=c.ultimateEnd-r.time
+ // The blue hot rod has no ultimate to turn round, so it goes up at once.
+ if(!c.ultimate)return wreck(r,c,c)
+ if(left<1e-9)return
+ if(c.ultimate==='fire'){expire(r,c,r.time);wreck(r,c,c)}
+ else if(c.ultimate==='autopilot'){b.spent=true;expire(r,c,r.time,boost)}
+ else if(c.ultimate==='teleport'){if(warp(r,c,-1))b.spent=true}
+ else if(c.ultimate==='oil'&&!(c.slick-r.time>1e-9)){
+  c.leakedAt=r.time
+  c.slick=Math.min(c.ultimateEnd,b.by.ultimateEnd)
+  r.puddles.push({...splash(),s:c.s,x:c.x,turn:0,born:r.time,end:c.slick,holder:c,own:true,across:0,along:-1.5})
+ }
+}
+function wield(r,boost){
+ const b=r.sword
+ if(!b)return
+ if(b.goneAt){if(r.time-b.goneAt>vanishing)r.sword=null;return}
+ if(b.by.ultimateEnd-r.time<1e-9)return vanish(r)
+ if(!b.holder){
+  if(r.time-b.born<landing)return
+  const near=q=>Math.abs(gap(q,b))<8&&!q.respawnAt&&q.finishTime===null
+  // A shield breaks it, and a ghost drives through it.
+  if(r.cars.some(q=>{
+   if(!near(q)||!shielded(r,q))return false
+   const t=road(q.s),o=road(b.s)
+   return Math.hypot(t.x+t.cos*q.x-o.x-o.cos*b.x,t.z-t.sin*q.x-o.z+o.sin*b.x)<shieldRadius+.2
+  }))return vanish(r)
+  const c=r.cars.find(q=>q!==b.by&&near(q)&&solid(q)&&distance(q,b)<swordReach+(r.berth?.25:0))
+  if(!c)return
+  const t=road(c.s),o=road(b.s),dx=o.x+b.x*o.cos-t.x-c.x*t.cos,dz=o.z-b.x*o.sin-t.z+c.x*t.sin,u=cos(c.heading),v=sin(c.heading)
+  Object.assign(b,{holder:c,takenAt:r.time,across:dx*u-dz*v,along:dx*v+dz*u,turn:b.turn-c.heading})
+ }
+ const c=b.holder
+ if(c.ghost||shielded(r,c))return vanish(r)
+ if(!b.stuck&&r.time-b.takenAt>=(c===b.by?plunge:pull)-1e-9){
+  b.stuck=true
+  // The blow presses the car down on its springs.
+  c.dive-=.55;c.sway+=.35
+ }
+ if(pierced(r,c))backfire(r,c,boost)
 }
 // The pieces of a car's hitbox where it stands on the circuit, turned with it.
 function footprint(c){
@@ -5610,33 +5871,41 @@ const touching=.01
 // rules. It ignites the coupe immediately, even if the bumpers already touch,
 // turns the cloud car into a ghost that no car can touch, hands the violet car to
 // its autopilot and springs the gray car's first leak.
-// Only the hoop-wing car gets a second action during the speed bonus.
+// Only the hoop-wing car and the clock car get a second action during the speed
+// bonus: one jumps ahead and the other plants its sword.
 function activateUltimate(r,c=r.player){
  if(r.done||!c.ultimate||c.respawnAt||c.finishTime!==null||cooldownLeft(r,c)>0)return
  if(!c.ultimateEnd){
   c.ultimateStart=r.time
   c.ultimateEnd=r.time+ultimateDuration
   c.canTeleport=c.ultimate==='teleport'
+  c.canPlant=c.ultimate==='sword'
   c.ghost=c.ultimate==='ghost'
   c.leaks=c.ultimate==='oil'?ultimateDuration/leakGap:0
   c.v*=ultimateSpeed
+  // A sword in the roof turns it round before anyone else can feel it.
+  if(pierced(r,c)){backfire(r,c,c.boostHeld);return 'backfire'}
   leak(r)
   if(onFire(r,c))for(const q of r.cars)if(q!==c)burnOnContact(r,c,q)
   return 'boost'
  }
- if(!c.canTeleport)return
+ if(c.canPlant){plant(r,c);return 'sword'}
+ if(c.canTeleport&&warp(r,c))return 'teleport'
+}
+// WAY is -1 for a jump back.
+function warp(r,c,way=1){
  const previous=c.s
  // Skip traffic on the way, but land short of an occupied spot, even
  // when the car in the way is on a different lap. Carry the same lane,
  // steering angle and momentum through a bend.
  let ahead=teleportDistance,turn
  for(;ahead>0;ahead--){
-  turn=road(previous+ahead).angle-road(previous).angle
-  const spot={...c,s:previous+ahead,heading:c.heading+turn}
+  turn=road(previous+way*ahead).angle-road(previous).angle
+  const spot={...c,s:previous+way*ahead,heading:c.heading+turn}
   if(!r.cars.some(q=>q!==c&&solid(q)&&contact(q,spot)))break
  }
- if(ahead<=0)return
- c.s+=ahead
+ if(ahead<=0)return false
+ c.s+=way*ahead
  c.heading+=turn;c.course+=turn;c.view+=turn
  c.canTeleport=false
  c.warpedAt=r.time
@@ -5644,7 +5913,14 @@ function activateUltimate(r,c=r.player){
  // The step under way records a rival's crossing.
  checkFinish(c,previous)
  if(c===r.player)progress(r,previous,0)
- return 'teleport'
+ return true
+}
+// The ultimate of car C ends at time AT, and it starts to charge again.
+function expire(r,c,at=c.ultimateEnd,boost=false){
+ c.v/=ultimateSpeed
+ Object.assign(c,{ultimateAt:at+cooldown-c.charge,ultimateStart:0,ultimateEnd:0,canTeleport:false,canPlant:false,charge:0,leaks:0})
+ // The driver is back in control. A boost carries on if its button is held.
+ if(c.plan){c.plan=null;c.boostHeld=c===r.player&&boost}
 }
 // CPU drivers save a charged ultimate for a good moment, but each runs out of
 // patience within ten seconds.
@@ -5657,6 +5933,11 @@ function tempted(r,c){
  if(c.ultimateEnd){
   // Warp past the next car or away from a fire, and never waste it.
   const left=c.ultimateEnd-r.time
+  if(c.canPlant){
+   // Show the circle for a moment, then wait for a racer whom the sword can catch.
+   const {car}=aim(r,c)
+   return left<ultimateDuration-1.2&&(left<7||!car.respawnAt&&!car.ghost&&!shielded(r,car)&&!onAutopilot(car))
+  }
   return c.canTeleport&&left<ultimateDuration-1&&(danger||near(5,27)||left<3)
  }
  if(danger||r.time-c.ultimateAt>c.phase*1.5)return true
@@ -5667,7 +5948,7 @@ function tempted(r,c){
  if(c.ultimate==='bloom'||c.ultimate==='drain')return r.cars.some(q=>inCircle(r,q,c))
  // The coupe wants prey ahead, the ghost traffic to drive through, and the gray
  // car somebody behind who could reach the oil in time.
- const [from,to]={fire:[4,35],ghost:[-6,14],teleport:[5,40],autopilot:[5,40],oil:[-60,-5]}[c.ultimate]
+ const [from,to]={fire:[4,35],ghost:[-6,14],teleport:[5,40],autopilot:[5,40],oil:[-60,-5],sword:[5,60]}[c.ultimate]
  return near(from,to)
 }
 
@@ -5681,6 +5962,7 @@ function solid(c){
 function wreck(r,c,by){
  c.blastSpeed=(by.v+c.v)*.5
  r.puddles=r.puddles.filter(p=>p.holder!==c)
+ if(r.sword?.holder===c)vanish(r)
  Object.assign(c,{wreckedAt:r.time,respawnAt:r.time+respawnDelay,v:0,boost:false,flame:0,slide:0,bump:0,rumble:0,blocked:0,slick:0})
 }
 function burnOnContact(r,c,q){
@@ -5692,8 +5974,8 @@ function respawn(r,c){
  // Take the free spot closest to where it was hit. It is nearly always
  // level with it. If the others fill the whole road, look further back.
  // Its ultimate and its tank carry on as they were.
- const {model,hitbox,ultimate,ultimateAt,ultimateStart,ultimateEnd,canTeleport,leaks,fuel,spent,boostHeld}=c
- const kept={model,hitbox,ultimate,ultimateAt,ultimateStart,ultimateEnd,canTeleport,leaks,fuel,spent,boostHeld,think:0,command:0}
+ const {model,hitbox,ultimate,ultimateAt,ultimateStart,ultimateEnd,canTeleport,canPlant,charge,leaks,fuel,spent,boostHeld}=c
+ const kept={model,hitbox,ultimate,ultimateAt,ultimateStart,ultimateEnd,canTeleport,canPlant,charge,leaks,fuel,spent,boostHeld,think:0,command:0}
  const others=r.cars.filter(q=>q!==c&&!q.respawnAt&&!q.recorded)
  for(let back=0;;back++){
   const spot=Object.assign(car(c.s-back,0),kept)
@@ -5811,7 +6093,9 @@ function nearby(r,c){
 // Drive copies of C and the cars around it along one plan. Returns how it went,
 // or nothing as soon as it can no longer beat the best score so far.
 function rehearse(r,c,near,plan,best){
- const me={...c},drill={...plan},others=near.map(q=>({...q})),world={time:r.time,cars:[me,...others],puddles:r.puddles.map(p=>({...p})),berth:1.15,done:false}
+ const me={...c},drill={...plan},others=near.map(q=>({...q})),world={time:r.time,cars:[me,...others],puddles:r.puddles.map(p=>({...p,own:false})),sword:null,berth:1.15,done:false}
+ if(r.sword)world.sword={...r.sword,holder:r.sword.holder===c?me:others[near.indexOf(r.sword.holder)]??r.sword.holder}
+ const free=!r.sword?.holder
  let risk=0,cost=0,input={turn:c.lock,brake:false,boost:c.boost}
  // The next half second needs small steps, and the rest can do with fewer.
  for(let t=0,tick=1/60;t<foresight-1e-9;){
@@ -5840,6 +6124,9 @@ function rehearse(r,c,near,plan,best){
   // takes over, so go round it and leave a little room.
   leak(world);soak(world,tick)
   if(me.slick!==slick)risk+=12*Math.exp(-t)
+  // The sword would put an end to the autopilot.
+  wield(world)
+  if(free&&world.sword?.holder===me){risk+=60*Math.exp(-t);world.sword=null}
   for(const q of others){
    if(q.respawnAt||Math.abs(gap(q,me))>12)continue
    const room=space(me,q)
@@ -6091,14 +6378,7 @@ function step(r,turn,dt,brake=false,boost=false){
  leak(r)
  soak(r,dt)
  for(const c of cars)if(c.ultimateEnd&&c.ultimateEnd-r.time<1e-9){
-  c.v/=ultimateSpeed
-  c.ultimateAt=c.ultimateEnd+cooldown
-  c.ultimateStart=0
-  c.ultimateEnd=0
-  c.canTeleport=false
-  c.leaks=0
-  // The driver is back in control. A boost carries on if its button is held.
-  if(c.plan){c.plan=null;c.boostHeld=c===p&&boost}
+  expire(r,c,c.ultimateEnd,boost)
   // A shield turns the blast back on the ghost as it becomes solid.
   if(c.ghost){
    const turtle=cars.find(q=>shielded(r,q)&&insideShield(c,q))
@@ -6107,6 +6387,7 @@ function step(r,turn,dt,brake=false,boost=false){
    else for(const q of cars)if(q!==c&&solid(q)&&contact(c,q))wreck(r,q,c)
   }
  }
+ wield(r,boost)
  progress(r,previous,dt)
 }
 function progress(r,previous,dt){
@@ -6122,10 +6403,10 @@ function progress(r,previous,dt){
  r.shake=p.bump*.95+p.rumble*.22
  // A rival is ahead if it is further along, or if it crossed the line first.
  r.place=1+rivals.filter(c=>p.recorded?c.recorded&&c.finishTime<p.finishTime:c.recorded||c.s>p.s).length
- if(p.recorded){r.won=r.place===1;r.done=true;r.time=p.finishTime;for(const c of cars)c.ghost=false}
+ if(p.recorded){r.won=r.place===1;r.done=true;r.time=p.finishTime;r.sword=null;for(const c of cars)c.ghost=false}
 }
 
-return {road,clamp,lapLength,gap,finish,newRace,step,activateUltimate,onFire,shielded,shieldRadius,shieldHeight,circleOwner,inCircle,ringRadius,inBloom,inDrain,onAutopilot,steered,lie,spread,wetness,onOil,ultimateDuration,cooldown,cooldownLeft,topSpeed,boosted,burn,refill,swell,settle,laps}
+return {road,clamp,lapLength,gap,finish,newRace,step,activateUltimate,onFire,shielded,shieldRadius,shieldHeight,circleOwner,inCircle,ringRadius,inBloom,inDrain,onAutopilot,steered,lie,spread,wetness,onOil,aim,pierced,landing,pull,plunge,vanishing,reward,ultimateDuration,cooldown,cooldownLeft,topSpeed,boosted,burn,refill,swell,settle,laps}
 })();
 modules.motor=(()=>{
 const {road,clamp}=modules.race
@@ -6212,6 +6493,10 @@ function raster(){
     const b=ny*sp+nz*cp
     ny=ny*cp-nz*sp;nz=b*ct-nx*st;nx=b*st+nx*ct
    }else{
+    if(frame.pose){
+     const m=frame.pose,a=x,b=y
+     x=m[0]*a+m[4]*b+m[8]*z+m[12];y=max(frame.base,m[1]*a+m[5]*b+m[9]*z+m[13]);z=m[2]*a+m[6]*b+m[10]*z+m[14]
+    }
     const turn=(y-.39)*roll
     y-=x*roll;x+=turn
     nx+=ny*roll;ny-=nx*roll
@@ -6368,7 +6653,7 @@ function shadow(g,P,[wide,long]){
 function createCars(){
  const renderer=raster()
  return function drawCar(g,c,cam,parts){
-  const {shell,nose,tail,hood,belly,wheels,paints,height,half}=parts
+  const {shell,nose,tail,hood,belly,wheels,paints,height,half,extent}=parts,{pose}=c
   const t=road(c.s),cs=cos(c.heading-cam.yaw),sn=sin(c.heading-cam.yaw)
   const x=t.x+c.x*t.cos,z=t.z-c.x*t.sin,y=t.h+(c.float||0)+c.rumble*.016*sin(1.6*c.s)
   const dx=(x-cam.x)*cos(cam.yaw)-(z-cam.z)*sin(cam.yaw)
@@ -6380,15 +6665,16 @@ function createCars(){
    return [cam.w*.5+(dx+a*cs+z*sn)*k,cam.horizon-(dy+b+z*grade)*k,k,d]
   }
   let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity
-  for(const a of [-half[0]-.13,half[0]+.13])for(const b of [-.06,height])for(const z of [-half[1]-.14,half[1]+.14]){
-   const [u,v]=P(a,b,z)
+  const [xs,ys,zs]=extent||[[-half[0]-.13,half[0]+.13],[-.06,height],[-half[1]-.14,half[1]+.14]]
+  for(const a of xs)for(const b of ys)for(const z of zs){
+   const [u,v]=pose?P(...[0,1,2].map(i=>pose[i]*a+pose[4+i]*b+pose[8+i]*z+pose[12+i])):P(a,b,z)
    left=min(left,u);right=max(right,u);top=min(top,v);bottom=max(bottom,v)
   }
   left=max(-24,floor(left)-2);top=max(-24,floor(top)-2)
   right=min(cam.w+24,ceil(right)+2);bottom=min(cam.h+24,ceil(bottom)+2)
   if(right<=left||bottom<=top)return null
   const surface=dz>cam.distance+3?cam.surface:null
-  if(!surface||dz<32)shadow(g,P,half)
+  if(!pose&&(!surface||dz<32))shadow(g,P,half)
   // Supersample small details without tying race performance to the
   // device's pixel density. Full inspection is rendered at higher quality.
   const limit=cam.inspect?440000:dz>10?84000:cam.w<cam.h?174000:195000
@@ -6396,7 +6682,7 @@ function createCars(){
   const w=ceil((right-left)*ratio),h=ceil((bottom-top)*ratio)
   renderer.begin(w,h)
   const frame={
-   paints,dx,dy,dz,cs,sn,roll:c.roll,pitch:c.pitch,grade,
+   paints,dx,dy,dz,cs,sn,roll:c.roll,pitch:c.pitch,grade,pose,base:c.cut,
    eyex:-dx*cs+dz*sn,eyey:-dy,eyez:-dz*cs-dx*sn,
    ox:(cam.w*.5-left)*ratio-.5,oy:(cam.horizon-top)*ratio-.5,f:cam.f*ratio,
    sunx:-sin(c.heading+.58)*.877,sunz:cos(c.heading+.58)*.877,
@@ -6406,12 +6692,12 @@ function createCars(){
   // vertices. The depth buffer resolves partial visibility at oblique angles.
   const along=frame.eyez,side=abs(frame.eyex)
   const rear=along< -2.45-side*.41,front=along>2.45+side*.41
-  if(!front)renderer.draw(tail,frame)
-  if(!rear)renderer.draw(nose,frame)
+  if(!front&&tail)renderer.draw(tail,frame)
+  if(!rear&&nose)renderer.draw(nose,frame)
   renderer.draw(shell,frame)
-  if(!rear||frame.eyey> -along*.8)renderer.draw(hood,frame)
+  if(hood)if(!rear||frame.eyey> -along*.8)renderer.draw(hood,frame)
   // The underside of the monster truck shows from every side.
-  if(!front&&!rear||frame.eyey<1.4||height>2)renderer.draw(belly,frame)
+  if(belly)if(!front&&!rear||frame.eyey<1.4||height>2)renderer.draw(belly,frame)
   for(const wheel of wheels){
    if((rear&&wheel.front||front&&!wheel.front)&&side<.65)continue
    wheel.steer=wheel.front?c.steer:0
@@ -6419,7 +6705,7 @@ function createCars(){
    renderer.draw(Math.sign(wheel.x)*frame.eyex>.7&&cam.f/dz>60?wheel.mesh:wheel.low,frame,wheel)
   }
   if(!renderer.finish(g,left,top,ratio,surface,c.flash))return null
-  return P(0,height+.04,0)
+  return pose?null:P(0,height+.04,0)
  }
 }
 
@@ -7153,7 +7439,9 @@ function carsGL(gl,models){
  uniform vec3 center,eye,lens,hub;
  uniform vec4 spin;
  uniform vec3 tilt;
- uniform bool isWheel;
+ uniform bool isWheel,loose;
+ uniform mat4 pose;
+ uniform float base;
  out vec3 color;
  out float facing;
  out vec2 cel;
@@ -7164,6 +7452,11 @@ function carsGL(gl,models){
  }
  void main(){
    vec3 p=position,n=normal;
+   // A loose part has a pose of its own on the car. Nothing shows below its BASE.
+   if(loose){
+    p=(pose*vec4(p,1.)).xyz;n=normalize(mat3(pose)*n);
+    if(p.y<base){p.y=base;n.y=0.;}
+   }
    if(isWheel){
     p=hub+rotateWheel(p-hub);
     n=rotateWheel(n);
@@ -7255,7 +7548,7 @@ function carsGL(gl,models){
  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
  gl.useProgram(program)
  const uniform={}
- for(let key of ['direction','axis','center','eye','lens','hub','spin','tilt','isWheel','ink','flash'])uniform[key]=gl.getUniformLocation(program,key)
+ for(let key of ['direction','axis','center','eye','lens','hub','spin','tilt','isWheel','loose','pose','base','ink','flash'])uniform[key]=gl.getUniformLocation(program,key)
  const palette=gl.getUniformLocation(program,'palette[0]')
  function upload({data,indices}){
   const vao=gl.createVertexArray()
@@ -7273,7 +7566,7 @@ function carsGL(gl,models){
  }
  const cars=models.map(parts=>({
   paints:new Float32Array(parts.paints.flat()),ink:parts.ink,
-  body:['shell','nose','tail','hood','belly'].map(name=>upload(parts[name])),
+  body:['shell','nose','tail','hood','belly'].filter(name=>parts[name]).map(name=>upload(parts[name])),
   wheels:parts.wheels.map(w=>({draw:upload(w.mesh),line:w.line&&upload(w.line),front:w.front,still:w.still,hub:[w.x,w.y,w.z]}))
  }))
  return (cam,car)=>{
@@ -7282,6 +7575,8 @@ function carsGL(gl,models){
   gl.useProgram(program)
   gl.uniform4fv(palette,paints)
   gl.uniform1f(uniform.flash,car.flash||0)
+  gl.uniform1i(uniform.loose,car.pose?1:0)
+  if(car.pose){gl.uniformMatrix4fv(uniform.pose,false,car.pose);gl.uniform1f(uniform.base,car.base)}
   gl.uniform2f(uniform.direction,Math.sin(cam.yaw),Math.cos(cam.yaw))
   gl.uniform2f(uniform.axis,Math.sin(a),Math.cos(a))
   gl.uniform3f(uniform.eye,cam.x,cam.y,cam.z)
@@ -7316,7 +7611,7 @@ const {road}=modules.race
 const {sin,cos,min,max,abs,ceil,floor,sqrt}=Math
 const near=.36,far=810
 // A ghost is half transparent and a wreck is gone, and so are their shadows.
-const opacity=car=>car.respawnAt?0:car.ghost?.5:1
+const opacity=car=>car.alpha??(car.respawnAt?0:car.ghost?.5:1)
 function visible(cam,b){
  const s=sin(cam.yaw),c=cos(cam.yaw),dx=b.x-cam.x,dz=b.z-cam.z
  const z=dx*s+dz*c,side=abs(dx*c-dz*s)
@@ -7635,7 +7930,7 @@ function raster(world,models){
 return {raster,opacity}
 })();
 modules.renderer=(()=>{
-const {clamp,road,lapLength,gap,onFire,shielded,shieldRadius,shieldHeight,circleOwner,inCircle,ringRadius,lie,spread,wetness,swell,settle}=modules.race
+const {clamp,road,lapLength,gap,onFire,shielded,shieldRadius,shieldHeight,circleOwner,ringRadius,lie,spread,wetness,inBloom,aim,landing,pull,plunge,vanishing,swell,settle}=modules.race
 const {makeCity,tunnelStart,tunnelEnd}=modules.city
 const {raster,opacity}=modules.raster
 const {poly,makeSky,random}=modules.scenery
@@ -7650,6 +7945,7 @@ const {createGraphite}=modules.graphite
 const {createCardboard}=modules.cardboard
 const {createHotrod}=modules.hotrod
 const {createClockwork}=modules.clockwork
+const {createSword,crown}=modules.blade
 const {measure}=modules.hitbox
 // Every car in the draw. A driver's MODEL is an index into this list. PIPES
 // are the exhausts on the right of the cars that have them, and JET the colours
@@ -7657,6 +7953,11 @@ const {measure}=modules.hitbox
 // the dominant colour of the car, then a glint. A car with a HOVER outline flies.
 const garage=[createCoupe(),createHalo(),createBloom(),createTurtle(),createCloud(),createRaider(),createGraphite(),createCardboard(),createHotrod(),createClockwork()],drawCar=createCars()
 for(const car of garage)car.hitbox=measure(car)
+// The sword is drawn like a car. It stands in the road at full size and shrinks
+// as a car takes it along.
+const sword=createSword(),carried=.62
+sword.extent=[[-sword.wide-.05,sword.wide+.05],[-sword.tip,sword.top],[-.2,.2]]
+for(const car of garage)car.crown=crown(car)
 const sin=Math.sin,cos=Math.cos
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 function camera(w,h,r,inspect,zoom){
@@ -7964,6 +8265,119 @@ function roadRing(g,cam,c,time){
  g.restore()
 }
 
+// The sword stands upright with its middle at the origin. GRIP is the point on the
+// blade, in metres below the middle, that goes to X, Y, Z.
+function pose([x,y,z],size,grip=0,spin=0,lean=0,tilt=0){
+ const a=cos(spin),b=sin(spin),c=cos(lean),d=sin(lean),e=cos(tilt),f=sin(tilt)
+ const turn=(u,v,w)=>{
+  const V=v*e-w*f,W=v*f+w*e,U=u*c-V*d
+  return [U*a+W*b,u*d+V*c,W*a-U*b].map(n=>n*size)
+ }
+ const [p,q,s]=turn(0,grip,0)
+ return new Float32Array([...turn(1,0,0),0,...turn(0,1,0),0,...turn(0,0,1),0,x+p,y+q,z+s,1])
+}
+const ease=k=>k*k*(3-2*k)
+// Where the sword is and how it moves, on the car C that has it or on the road.
+// Race time drives all of it.
+function placeSword(r,c){
+ const b=r.sword,gone=b.goneAt?clamp((r.time-b.goneAt)/vanishing,0,1):0,now=b.goneAt||r.time
+ const look={model:garage.length,flash:0,base:-.02,cut:-.02}
+ if(c){
+  const [roof,saddle]=garage[c.model].crown,deep=Math.min(1.25,roof-.3),grip=sword.tip-deep/carried,own=b.holder===b.by
+  const t=now-b.takenAt,time=own?plunge:pull,since=t-time,shake=since>0?Math.exp(-6*since)*sin(38*since):0
+  if(since>=0||own){
+   // It drops out of the sky, or it is in already.
+   const k=clamp(t/time,0,1),lift=own?8*(1-k*k):0
+   look.pose=pose([0,roof+lift,saddle],carried,grip,own?6*(1-k):0,.13+.07*shake,-.16+.05*shake)
+   look.base=.3;look.cut=roof-.03
+  }else{
+   // Out of the road, round and up over the roof, then straight down.
+   const up=ease(clamp(t/(.5*time),0,1)),down=clamp((t/time-.78)/.22,0,1)**2,lift=(deep+.45)*(1-down)+.08*sin(9*t)*(1-down)
+   const mix=(a,b)=>a+(b-a)*up
+   look.pose=pose([mix(b.across,0),mix(0,roof+lift),mix(b.along,saddle)],mix(1,carried),mix(0,grip),(b.turn||0)*(1-up)+4*Math.PI*ease(clamp(t/(.8*time),0,1)),.13*down,-.16*down)
+   look.flash=.75*clamp(1-t/.16,0,1);look.cut=down?roof-.03:-.02
+   if(down)look.base=.3
+  }
+  Object.assign(look,{s:c.s,x:c.x,heading:c.heading,roll:c.roll,pitch:c.pitch,float:c.float,rumble:c.rumble})
+ }else{
+  const t=now-b.born,fall=clamp(t/landing,0,1),since=t-landing
+  look.pose=pose([0,6*(1-fall*fall),0],1,0,0,since>0?.07*Math.exp(-5*since)*sin(34*since):0)
+  Object.assign(look,{s:b.s,x:b.x,heading:b.turn,roll:0,pitch:0,float:0,rumble:0})
+ }
+ if(gone){look.flash=Math.min(1,gone*3);look.alpha=1-gone;look.pose[13]+=1.6*gone}
+ return look
+}
+// A closed line on the road around a point, following the hill under it.
+function loop(cam,c,radius,n=60){
+ const t=road(c.s),x=t.x+t.cos*c.x,z=t.z-t.sin*c.x,p=new Path2D()
+ for(let i=0;i<n;i++){
+  const angle=i*2*Math.PI/n,along=radius*cos(angle),across=radius*sin(angle)
+  const [u,v]=cam.project(x+t.cos*across+t.sin*along,road(c.s+along).h,z-t.sin*across+t.cos*along)
+  p.lineTo(u,v)
+ }
+ p.closePath()
+ return p
+}
+// The yellow circle where the sword will land. It is a clock face: twelve marks and
+// a hand that goes round. Once the sword stands there, the circle closes on it.
+const markRadius=2.3
+function mark(g,cam,c,time,shrink=0){
+ const size=markRadius*(1-.55*ease(shrink)),scale=cam.f/Math.max(3,cam.locate(c.s,c.x)[3]),t=road(c.s)
+ const at=(radius,angle)=>{
+  const along=radius*cos(angle),across=radius*sin(angle)
+  return cam.project(t.x+t.cos*(c.x+across)+t.sin*along,road(c.s+along).h,t.z-t.sin*(c.x+across)+t.cos*along)
+ }
+ const ray=(from,to,angle,w)=>{
+  const a=at(from,angle-w/from),b=at(from,angle+w/from),c=at(to,angle+w/to),d=at(to,angle-w/to)
+  poly(g,g.fillStyle,a[0],a[1],b[0],b[1],c[0],c[1],d[0],d[1])
+ }
+ const beat=reduced.matches?.5:.5+.5*sin(time*9),rim=loop(cam,c,size)
+ g.save()
+ g.fillStyle='#ffd400'+(shrink?'2e':'4a');g.fill(rim)
+ g.lineJoin='round'
+ for(const [width,tint] of [[.42,'#ffc80040'],[.2,'#6b4300'],[.13,'#ffd90a'],[.045,'#fffbd0']]){g.lineWidth=Math.max(1,scale*width);g.strokeStyle=tint;g.stroke(rim)}
+ g.fillStyle='#ffe53a'
+ for(let i=0;i<12;i++)ray(size*(i%3?.8:.7),size*.92,i*Math.PI/6,i%3?.035:.07)
+ if(!shrink){
+  ray(.12,size*.62,reduced.matches?0:time*7,.06)
+  g.globalAlpha=1-beat;g.lineWidth=Math.max(1,scale*.06);g.strokeStyle='#fff3a0';g.stroke(loop(cam,c,size*(1+.3*beat)))
+ }
+ g.restore()
+}
+// Golden stars fly out from a point in the car's own frame, or from the road.
+function stars(g,cam,c,[x,y,z],age,life,{n=22,speed=3,up=2,fall=5,size=.13,seed=0,swirl=0}={}){
+ if(age<0||age>=life)return
+ const t=road(c.s),hs=sin(c.heading),hc=cos(c.heading),grade=t.grade*cos(c.heading-t.angle)
+ g.save()
+ for(let i=0;i<n;i++){
+  const late=swirl?i/n*.5*life:0,a=age-late
+  if(a<=0)continue
+  const f=a/(life-late),angle=i*2.4+seed+swirl*a,out=swirl?1.25+.2*sin(i*5):speed*a*(.55+.45*sin(i*3.7+seed)),rise=y+a*up*(1+.6*sin(i*4.3))-fall*a*a
+  if(rise<.02||f>=1)continue
+  const u=x+out*sin(angle),w=z+out*cos(angle)*(swirl?1.6:1)
+  const [px,py,k,depth]=cam.project(t.x+t.cos*c.x+hs*w+hc*u,t.h+rise+w*grade,t.z-t.sin*c.x+hc*w-hs*u)
+  if(depth<1)continue
+  const s=Math.min(k,cam.f*.4)*size*(.6+.5*sin(i*7.1)**2)*(1-f)**.6
+  g.fillStyle=['#fff8c8','#ffd80f','#ff9f05'][i%3]
+  g.beginPath()
+  for(let j=0;j<8;j++){const q=j*Math.PI/4+.4*i,m=j%2?s*.34:s;g.lineTo(px+m*sin(q),py-m*cos(q))}
+  g.closePath();g.fill()
+ }
+ g.restore()
+}
+// Everything that flies about as the sword lands, is taken, goes in and is gone.
+function swordEffects(g,cam,r,c){
+ if(reduced.matches)return
+ const b=r.sword,here=c||{s:b.s,x:b.x,heading:b.turn}
+ if(!c)stars(g,cam,here,[0,.1,0],r.time-b.born-landing,.55,{n:26,speed:7,up:4.5,fall:9,size:.17})
+ else{
+  const own=b.holder===b.by,age=r.time-b.takenAt,time=own?plunge:pull,[roof,saddle]=garage[c.model].crown
+  if(!own)stars(g,cam,c,[0,.2,0],age,time,{n:34,up:2.9,fall:0,size:.15,swirl:7})
+  stars(g,cam,c,[0,roof,saddle],age-time,.6,{n:28,speed:4.6,up:3.4,fall:8,size:.16,seed:1})
+ }
+ if(b.goneAt)stars(g,cam,here,[0,c?garage[c.model].crown[0]+.5:1,0],r.time-b.goneAt,vanishing,{n:36,speed:6,up:3,fall:3,size:.2,seed:2})
+}
+
 const flowers=[]
 function blossom(count){
  return flowers[count]??=flower(count)
@@ -8060,7 +8474,7 @@ function explosion(g,cam,c,age){
  g.restore()
 }
 function makeRenderer(canvas){
- const g=canvas.getContext('2d',{alpha:false}),world=raster(makeCity(),garage),sky=makeSky()
+ const g=canvas.getContext('2d',{alpha:false}),world=raster(makeCity(),[...garage,sword]),sky=makeSky()
  let w=0,h=0,dpr,slow=0,frames=0
  function resize(){
   const width=canvas.clientWidth,height=canvas.clientHeight
@@ -8102,6 +8516,22 @@ function makeRenderer(canvas){
    if(delta>-ringRadius&&delta<85&&visibleRoof(cam,p,owner,delta))
     layers.push({at:Infinity,effect:()=>roadRing(g,cam,owner,age)})
   }
+  // The circle rides along ahead of its target until the sword comes down.
+  const smith=!r.done&&!cam.inspect&&r.cars.find(c=>c.canPlant&&!c.respawnAt),steel=r.sword
+  if(smith){
+   const spot=aim(r,smith),delta=gap(spot,p)
+   if(delta>-5&&delta<104&&visibleRoof(cam,p,{...spot,model:spot.car.model},delta))layers.push({at:Infinity,effect:()=>mark(g,cam,spot,r.time)})
+  }
+  if(steel){
+   const holder=steel.holder,car=holder===p?player:holder,delta=holder===p?0:gap(holder||steel,p)
+   const spot=holder||{s:steel.s,x:steel.x,model:p.model}
+   if(!holder?.recorded&&delta>2.52-cam.distance&&delta<104){
+    const seen=visibleRoof(cam,p,spot,delta)
+    if(!holder&&!steel.goneAt&&!cam.inspect&&seen)layers.push({at:Infinity,effect:()=>mark(g,cam,steel,r.time,clamp((r.time-steel.born)/.3,.01,1))})
+    layers.push({at:delta-.01,car:placeSword(r,car)})
+    if(seen&&!cam.inspect)layers.push({at:delta-.02,effect:()=>swordEffects(g,cam,r,car)})
+   }
+  }
   if(!cam.inspect){
    for(const {car,delta} of rivals)if(shielded(r,car)&&visibleRoof(cam,p,car,delta)){
     layers.push({at:delta,effect:()=>shield(g,cam,car,r.time,.6+.4*power(car))})
@@ -8126,7 +8556,7 @@ function makeRenderer(canvas){
    for(const {at,car,q,effect} of layers.sort((a,b)=>b.at-a.at)){
     if(effect){effect();continue}
     g.globalAlpha=opacity(car)*(at<0?clamp((cam.distance-2.22+at)*.8,0,1):1)
-    const tag=drawCar(g,car,cam,garage[car.model])
+    const tag=drawCar(g,car,cam,garage[car.model]||sword)
     g.globalAlpha=1
     if(q)q.tag=tag
    }
@@ -8218,16 +8648,17 @@ function makeRenderer(canvas){
   g.restore()
   // Flowers cover the whole view, including speed lines and rival names.
   const tags=r.rivals.map(()=>null)
-  if(inCircle(r,p,truck)){
+  if(truck&&inBloom(r,p)){
    windscreen(g,w,h,r.time)
    return tags
   }
   // Mark each affected rival just below its name.
   for(const {car,i,delta,tag} of rivals){
    if(!tag||tag[3]>92||tag[3]<4.8||tag[0]<12*dpr||tag[0]>w-12*dpr||tag[1]>h*.84||!visibleRoof(cam,p,car,delta))continue
-   const lift=shielded(r,car)?(shieldHeight+shieldRadius-garage[car.model].height)*tag[2]:0
+   const {height,crown}=garage[car.model],armed=r.sword?.holder===car
+   const lift=shielded(r,car)?(shieldHeight+shieldRadius-height)*tag[2]:armed?(crown[0]+2.1-height)*tag[2]:0
    tags[i]=[tag[0]/dpr,(tag[1]-lift)/dpr-4,tag[3]]
-   if(inCircle(r,car,truck)){
+   if(truck&&inBloom(r,car)){
     const size=clamp(tag[2],24*dpr,48*dpr)
     g.drawImage(blossom(5),tag[0]-size/2,tag[1],size,size)
    }
@@ -8338,7 +8769,7 @@ async function create(ctx){
 return {create}
 })();
 modules.game=(()=>{
-const {clamp,newRace,step,activateUltimate,onAutopilot,inDrain,ultimateDuration,cooldown,cooldownLeft,steered,topSpeed,lapLength,laps,road}=modules.race
+const {clamp,newRace,step,activateUltimate,onAutopilot,inDrain,pierced,reward,ultimateDuration,cooldown,cooldownLeft,steered,topSpeed,lapLength,laps,road}=modules.race
 const {makeRenderer,garage}=modules.renderer
 const el=id=>document.getElementById(id)
 const view=makeRenderer(el('world'))
@@ -8475,25 +8906,26 @@ function showHUD(){
  el('meter').classList.toggle('stacked',auto&&p.boost)
  if(!ultimate.hidden){
   const left=active?p.ultimateEnd-race.time:cooldownLeft(race)
-  ultimate.disabled=!!p.respawnAt||(active?!p.canTeleport:left>0)
-  const fire=p.ultimate==='fire',ghost=p.ultimate==='ghost',oil=p.ultimate==='oil',bloom=p.ultimate==='bloom',shield=p.ultimate==='shield',drain=p.ultimate==='drain'
+  ultimate.disabled=!!p.respawnAt||(active?!p.canTeleport&&!p.canPlant:left>0)
+  const fire=p.ultimate==='fire',ghost=p.ultimate==='ghost',oil=p.ultimate==='oil',bloom=p.ultimate==='bloom',shield=p.ultimate==='shield',drain=p.ultimate==='drain',sword=p.ultimate==='sword',turned=pierced(race,p)
   ultimate.classList.toggle('active',active)
-  ultimate.classList.toggle('long',active&&(ghost||bloom||shield||drain))
+  ultimate.classList.toggle('long',active&&(ghost||bloom||shield||drain||sword))
   ultimate.classList.toggle('shield',active&&shield)
   ultimate.classList.toggle('drain',active&&drain)
   const gained=active&&drain?Math.round(p.ultimateEnd-p.ultimateStart-ultimateDuration):0
-  setText(el('stolen'),gained?'+'+gained+'s':'')
-  const label=fire?(active?'Fire active':'Ignite the car and gain 10% speed for 15 seconds. Unshielded rivals explode on contact.')
+  setText(el('stolen'),gained?(gained>0?'+':'−')+Math.abs(gained)+'s':p.charge?'+'+p.charge+'s':'')
+  const label=(turned?'A sword in your roof reverses your ultimate. ':'')+(fire?(active?'Fire active':'Ignite the car and gain 10% speed for 15 seconds. Unshielded rivals explode on contact.')
    :ghost?(active?'Ghost active':'Turn into a ghost and gain 10% speed for 15 seconds. Cars you overlap at the end explode. Inside a green shield you explode instead.')
    :shield?(active?'Shield active':'Raise a green shield and gain 10% speed for 15 seconds. Block fire, flowers, drain and oil pickup. A ghost that turns solid inside your shield explodes.')
    :p.ultimate==='autopilot'?(active?'Autopilot active':'Hand the car to a perfect autopilot for 15 seconds. It gains 10% speed, or 15% while it boosts, and avoids every car and barrier.')
    :bloom?(active?'Bloom active':'Gain 10% speed for 15 seconds. Pink flowers block the view of rivals inside the circle around you.')
-   :drain?(active?'Drain active. '+gained+' seconds added.':'Gain 10% speed for 15 seconds. Rivals in your brown circle see in grayscale. Every second, steal 5 seconds from each rival with more than 5 seconds of active time or stored charge to extend your ultimate.')
+   :drain?(active?'Drain active. '+(gained<0?-gained+' seconds lost.':gained+' seconds added.'):'Gain 10% speed for 15 seconds. Rivals in your brown circle see in grayscale. Every second, steal 5 seconds from each rival with more than 5 seconds of active time or stored charge to extend your ultimate.')
    :oil?(active?'Leaking oil':'Gain 10% speed for 15 seconds and leak a puddle of oil behind you, then another every 5 seconds. Rivals that drive on one steer the wrong way round for 5 seconds.')
-   :p.canTeleport?'Teleport forward':active?'Ultimate active':'Ultimate ability. Gain 10% speed for 15 seconds'
+   :sword?(p.canPlant?'Plant the sword in the yellow circle':active?'Sword active':'Gain 10% speed for 15 seconds. A yellow circle marks the road ahead of the next racer. Tap again to plant a sword there. It pierces the roof of the first rival that drives through it and turns that ultimate against its driver. With nobody in front, it pierces your own roof and adds '+reward+' seconds of charge.')
+   :p.canTeleport?'Teleport forward':active?'Ultimate active':'Ultimate ability. Gain 10% speed for 15 seconds')
   ultimate.setAttribute('aria-label',label)
   ultimate.title=label+(ultimate.disabled?'':' (E)')
-  setText(el('ultLabel'),p.canTeleport?'WARP':active&&fire?'FIRE':active&&ghost?'GHOST':active&&shield?'SHIELD':active&&bloom?'BLOOM':active&&drain?'DRAIN':active&&oil?'OIL':auto?'AUTO':'ULT')
+  setText(el('ultLabel'),p.canTeleport?'WARP':active&&sword?'SWORD':active&&fire?'FIRE':active&&ghost?'GHOST':active&&shield?'SHIELD':active&&bloom?'BLOOM':active&&drain?'DRAIN':active&&oil?'OIL':auto?'AUTO':'ULT')
   setText(el('cooldown'),left?String(Math.ceil(left-1e-9)):'')
   el('charge').style.strokeDashoffset=(active?1-left/(ultimateDuration+gained):left/cooldown).toFixed(4)
  }
@@ -8627,16 +9059,18 @@ function advance(now,activate=false){
  let dt=last?clamp((now-last)/1000,0,1):0
  last=now
  if(draw)dt=spin(dt)
+ const {warpedAt}=race.player
  while(dt>0&&!race.done){
   const slice=Math.min(dt,1/120)
   step(race,steer,slice,brake,boost);dt-=slice
  }
  if(activate){
   const action=activateUltimate(race)
-  if(action==='teleport')flashUntil=now+240
-  if(action)updateSound(action==='teleport')
+  if(action)updateSound()
   if(action&&!race.done)render()
  }
+ // A jump either way, by the driver or by a sword in the roof.
+ if(race.player.warpedAt!==warpedAt){flashUntil=now+240;updateSound(true);if(activate&&!race.done)render()}
  if(race.done){
   finishDelay=now;clear()
   updateSound();render()

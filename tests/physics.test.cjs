@@ -11,13 +11,14 @@ const draw=html.slice(html.indexOf('function seat('),html.indexOf('function grid
 const garage=Function(`const modules={}
 ${html.slice(html.indexOf('modules.mesh='),html.indexOf('modules.race='))}
 const cars=[${/const garage=\[(.*?)\]/.exec(html)[1].replace(/create(\w+)/g,(name,car)=>`modules.${car.toLowerCase()}.${name}`)}]
-for(const car of cars)car.hitbox=modules.hitbox.measure(car)
+for(const car of cars){car.hitbox=modules.hitbox.measure(car);car.crown=modules.blade.crown(car)}
+cars.sword=modules.blade.createSword()
 return cars`)()
 const named=name=>garage.findIndex(c=>c.name===name)
-const coupe=named('red coupe'),halo=named('black hoop-wing car'),truck=named('flower monster truck'),turtle=named('turtle car'),raider=named('armoured muscle car'),cloud=named('cloud car'),gray=named('graphite sports car'),box=named('cardboard box car')
+const coupe=named('red coupe'),halo=named('black hoop-wing car'),truck=named('flower monster truck'),turtle=named('turtle car'),raider=named('armoured muscle car'),cloud=named('cloud car'),gray=named('graphite sports car'),box=named('cardboard box car'),rod=named('blue hot rod'),clock=named('flying clock car')
 const game=Function('garage',
  'const modules={}\n'+physics+draw+'\nreturn {...modules.race,seat}')(garage)
-const {road,gap,step,seat,activateUltimate,onFire,shielded,shieldRadius,shieldHeight,circleOwner,inBloom,inDrain,ringRadius,onAutopilot,onOil,lie,spread,wetness,cooldownLeft,topSpeed,boosted,burn,refill,swell,settle,laps,lapLength,finish}=game
+const {road,gap,step,seat,activateUltimate,onFire,shielded,shieldRadius,shieldHeight,circleOwner,inBloom,inDrain,ringRadius,onAutopilot,onOil,aim,pierced,landing,pull,plunge,vanishing,reward,lie,spread,wetness,cooldownLeft,topSpeed,boosted,burn,refill,swell,settle,laps,lapLength,finish}=game
 // Every driver has a car by the time the countdown starts.
 function newRace(){
  const r=game.newRace()
@@ -389,8 +390,8 @@ test('rivals never boost',()=>{
  assert.ok(r.rivals.every(c=>!c.boost&&c.surge===0&&c.fuel===1&&c.v<=topSpeed))
 })
 
-test('every car but the blue hot rod and the flying clock car charges its ultimate in 60 seconds after GO',()=>{
- const without=[named('blue hot rod'),named('flying clock car')]
+test('every car but the blue hot rod charges its ultimate in 60 seconds after GO',()=>{
+ const without=[rod]
  assert.deepEqual(garage.flatMap((c,i)=>c.ultimate?[]:[i]),without)
  const r=newRace(),p=r.player
  seat(p,halo)
@@ -1480,6 +1481,228 @@ test('the autopilot goes round oil, and is not fooled by any that it already has
  for(let i=0;i<600;i++){step(r,1,1/120);assert.ok(!p.blocked&&Math.abs(p.x)<6.6)}
 })
 
+// The clock car in the player's hands, 25 metres behind another car.
+function duel(other,{s=20,ahead=25,v=40}={}){
+ const r=solo(s,0,v),me=r.player,q=solo(s+ahead,0,v).player
+ seat(me,clock);seat(q,other)
+ Object.assign(q,{phase:1,command:0,think:1e9,ultimateAt:1e9})
+ r.cars.push(q);r.rivals.push(q)
+ r.time=100
+ return {r,me,q}
+}
+// Plant the sword right in front of a rival's bumper.
+function plant({r,me,q}){
+ assert.equal(activateUltimate(r,me),'boost')
+ step(r,0,1/120)
+ assert.equal(activateUltimate(r,me),'sword')
+ r.sword.x=q.x;r.sword.s=q.s+nose(q.model)+.5+q.v*landing
+}
+function until(r,test,most=2){
+ for(let i=0;!test();i++){assert.ok(i<most*240,'still waiting');step(r,0,1/240)}
+}
+// The rival drives into it and has it in the roof.
+function stab(other,spot){
+ const it=duel(other,spot);plant(it)
+ until(it.r,()=>it.r.sword.stuck)
+ assert.equal(it.r.sword.holder,it.q)
+ return it
+}
+// The driver of the other car takes their ultimate now.
+function answer({r,q}){q.ultimateAt=0;return activateUltimate(r,q)}
+
+test('the sword is straight, the same on both sides, and fits every roof',()=>{
+ const {data}=garage.sword.shell,points=Array.from({length:data.length/7},(_,i)=>data.slice(i*7,i*7+3))
+ for(const axis of [0,2])assert.ok(Math.abs(Math.max(...points.map(p=>p[axis]))+Math.min(...points.map(p=>p[axis])))<.002)
+ for(const [height,x] of [[-2.01,.05],[-1.5,.2],[-.8,.2]]){
+  const cut=points.filter(p=>Math.abs(p[1]-height)<.13).map(p=>p[0])
+  assert.ok(Math.abs(Math.max(...cut)+Math.min(...cut))<.002&&Math.max(...cut)<x)
+ }
+ // Half of it is above the road.
+ const ys=points.map(p=>p[1])
+ assert.ok(Math.abs(Math.max(...ys)+Math.min(...ys))<.1&&Math.max(...ys)>2)
+ for(const car of garage)assert.ok(car.crown[0]>1.2&&car.crown[0]<=car.height+.03,car.name)
+})
+
+test('the yellow circle rides ahead of the next racer, and one more tap plants the sword in it',()=>{
+ const {r,me,q}=duel(gray),far=solo(120,2,40).player
+ seat(far,truck);Object.assign(far,{phase:1,command:0,think:1e9,ultimateAt:1e9});r.cars.push(far);r.rivals.push(far)
+ assert.equal(activateUltimate(r),'boost')
+ assert.ok(me.canPlant&&!r.sword)
+ drive(r,.5)
+ const spot=aim(r,me)
+ assert.equal(spot.car,q)
+ assert.ok(spot.s>q.s+nose(gray)+2&&spot.s<q.s+25&&Math.abs(spot.x-q.x)<.1)
+ // Whoever is next up the road counts, on any lap, but not a car that has finished.
+ q.s+=lapLength;assert.equal(aim(r,me).car,q);q.s-=lapLength
+ q.finishTime=1;assert.equal(aim(r,me).car,far);q.finishTime=null
+ assert.equal(activateUltimate(r),'sword')
+ assert.ok(Math.abs(r.sword.s-spot.s)<1e-6&&Math.abs(r.sword.x-spot.x)<1e-6&&!r.sword.holder&&!me.canPlant)
+ assert.ok(!activateUltimate(r))
+ // An unused circle is simply gone at the end.
+ const idle=duel(gray);activateUltimate(idle.r);drive(idle.r,15.1)
+ assert.ok(!idle.me.canPlant&&!idle.r.sword&&Math.abs(cooldownLeft(idle.r)-59.9)<.02)
+})
+
+test('with nobody in front the sword goes into its own roof and saves 15 seconds of charging',()=>{
+ const {r,me,q}=duel(gray,{ahead:-20})
+ activateUltimate(r)
+ assert.equal(aim(r,me).car,me)
+ activateUltimate(r)
+ assert.ok(r.sword.holder===me&&me.charge===reward&&reward===15)
+ drive(r,plunge+.1)
+ assert.ok(r.sword.stuck&&!pierced(r,me)&&!me.respawnAt&&me.ultimateEnd)
+ while(me.ultimateEnd)step(r,0,1/120)
+ assert.ok(Math.abs(cooldownLeft(r)-45)<.02&&me.charge===0)
+ assert.ok(r.sword.goneAt)
+ drive(r,vanishing+.1)
+ assert.ok(!r.sword)
+})
+
+test('a rival takes the sword along and it goes through the roof a moment later',()=>{
+ const it=duel(truck),{r,me,q}=it
+ plant(it)
+ step(r,0,landing/2)
+ assert.ok(!r.sword.holder,'still coming down')
+ until(r,()=>r.sword.holder)
+ assert.equal(r.sword.holder,q)
+ const at=r.time
+ until(r,()=>pierced(r,q))
+ assert.ok(Math.abs(r.time-at-pull)<.01&&!q.respawnAt&&!q.ultimateEnd)
+ // It stays there until the ultimate of the clock car is over.
+ while(me.ultimateEnd){assert.ok(!r.sword.goneAt);step(r,0,1/120)}
+ assert.ok(r.sword.goneAt&&!pierced(r,q))
+ answer(it)
+ assert.ok(!inBloom(r,q),'the ultimate works again')
+})
+
+test('the clock car and a ghost drive through the sword, and a shield breaks it',()=>{
+ const own=duel(gray);plant(own)
+ Object.assign(own.r.sword,{s:own.me.s+8,x:0})
+ drive(own.r,1)
+ assert.ok(own.me.s>own.r.sword.s+5&&!own.r.sword.holder&&!own.r.sword.goneAt)
+ const spook=duel(cloud);answer(spook);plant(spook)
+ drive(spook.r,1)
+ assert.ok(spook.q.s>spook.r.sword.s+5&&!spook.r.sword.holder&&!spook.r.sword.goneAt)
+ const shell=duel(turtle);answer(shell);plant(shell)
+ until(shell.r,()=>shell.r.sword.goneAt)
+ assert.ok(!shell.r.sword.holder&&shielded(shell.r,shell.q))
+ assert.ok(gap(shell.r.sword,shell.q)>1.5,'at the edge of the shield')
+})
+
+test('with the sword in its roof the red coupe blows itself up, and so does the hot rod at once',()=>{
+ const it=stab(coupe),{r,me,q}=it
+ me.s=q.s-nose(clock)-tail(coupe)-.005;me.v=q.v
+ assert.equal(answer(it),'backfire')
+ assert.ok(q.respawnAt&&!me.respawnAt&&!q.ultimateEnd&&Math.abs(cooldownLeft(r,q)-60)<1e-9)
+ assert.ok(r.sword.goneAt)
+ // The same goes for one that is burning as it takes the sword.
+ const hot=duel(coupe);answer(hot);plant(hot)
+ until(hot.r,()=>hot.r.sword.holder)
+ assert.ok(!hot.q.respawnAt)
+ until(hot.r,()=>hot.q.respawnAt)
+ assert.ok(!hot.q.ultimateEnd&&!onFire(hot.r,hot.q))
+ const blue=duel(rod);plant(blue)
+ until(blue.r,()=>blue.r.sword.holder)
+ const at=blue.r.time
+ until(blue.r,()=>blue.q.respawnAt)
+ assert.ok(Math.abs(blue.r.time-at-pull)<.01)
+})
+
+test('the sword sends the black car backwards, once, and clear of traffic',()=>{
+ const it=stab(halo,{s:400}),{r,me,q}=it,far=road(q.s).angle-q.heading,x=q.x,s=q.s
+ me.s=q.s-60
+ assert.equal(answer(it),'backfire')
+ assert.ok(Math.abs(s-q.s-30)<1e-9&&q.x===x&&Math.abs(road(q.s).angle-q.heading-far)<1e-9)
+ assert.ok(!q.canTeleport&&q.ultimateEnd&&q.warpedAt===r.time)
+ assert.ok(!activateUltimate(r,q))
+ const back=q.s
+ drive(r,.5)
+ assert.ok(q.s>back+15&&!pierced(r,q))
+ const tight=stab(halo)
+ tight.me.s=tight.q.s-30
+ answer(tight)
+ assert.equal(shared(tight.me,tight.q),0)
+ assert.ok(tight.me.s<tight.q.s)
+})
+
+test('the sword turns flowers, oil and the drain on their owners and nobody else',()=>{
+ const pink=stab(truck)
+ pink.me.s=pink.q.s-6;answer(pink)
+ assert.ok(inBloom(pink.r,pink.q)&&!inBloom(pink.r,pink.me))
+ const oily=stab(gray),{r,q}=oily
+ answer(oily)
+ const end=Math.min(q.ultimateEnd,oily.me.ultimateEnd)
+ assert.ok(q.slick===end&&r.puddles.length===1&&r.puddles[0].holder===q)
+ assert.equal(game.steered(q,1,r.time),-1)
+ while(r.time<end-.05){assert.ok(q.slick>r.time&&r.puddles.length===1);q.x=0;step(r,0,1/120)}
+ drive(r,.1)
+ assert.ok(!(q.slick>r.time))
+ const brown=stab(box);brown.me.s=brown.q.s-6;answer(brown)
+ const left=brown.q.ultimateEnd,mine=brown.me.ultimateEnd
+ assert.ok(inDrain(brown.r,brown.q)&&!inDrain(brown.r,brown.me))
+ drive(brown.r,1.1)
+ assert.ok(Math.abs(brown.q.ultimateEnd-left+5)<1e-9&&Math.abs(brown.me.ultimateEnd-mine-5)<1e-9)
+})
+
+test('the sword ends an autopilot, and disappears from a ghost or a shield',()=>{
+ const it=stab(raider),{r,q}=it,v=q.v
+ answer(it)
+ assert.ok(!q.ultimateEnd&&!onAutopilot(q)&&Math.abs(cooldownLeft(r,q)-60)<1e-9&&Math.abs(q.v-v)<1e-9&&!q.respawnAt)
+ for(const other of [turtle,cloud]){
+  const it=stab(other)
+  assert.equal(answer(it),'backfire')
+  step(it.r,0,1/120)
+  assert.ok(it.r.sword.goneAt&&it.q.ultimateEnd&&(it.q.ghost||shielded(it.r,it.q)))
+  drive(it.r,vanishing+.1)
+  assert.ok(!it.r.sword&&it.q.ultimateEnd)
+ }
+})
+
+test('a wreck loses the sword, and the clock car keeps its circle through one',()=>{
+ const {r,q}=stab(gray)
+ const blaze=solo(0,q.x,60).player
+ seat(blaze,coupe)
+ Object.assign(blaze,{phase:1,command:0,think:1e9,ultimateEnd:r.time+9,s:q.s-nose(coupe)-tail(gray)-.005})
+ r.cars.push(blaze);r.rivals.push(blaze)
+ step(r,0,1/120)
+ assert.ok(q.respawnAt&&r.sword.goneAt)
+ const own=duel(gray);activateUltimate(own.r)
+ Object.assign(own.me,{respawnAt:own.r.time+2,v:0})
+ assert.ok(!activateUltimate(own.r))
+ drive(own.r,2.1)
+ assert.ok(!own.me.respawnAt&&own.me.canPlant)
+ assert.equal(activateUltimate(own.r),'sword')
+})
+
+test('the violet car usually swerves round the sword, and other CPU cars usually do not',()=>{
+ let hits=0,taken=0
+ for(let i=0;i<8;i++)for(const other of [raider,gray]){
+  const {r,me,q}=duel(other,{s:300+390*i,v:60})
+  Object.assign(q,{think:0,phase:i,x:i%4-1.5})
+  for(const c of r.cars)c.heading=c.course=road(c.s).angle
+  if(other===raider)answer({r,q})
+  for(let k=0;k<60;k++){step(r,0,1/60);me.s=q.s-25;me.x=0;me.heading=me.course=road(me.s).angle}
+  activateUltimate(r);activateUltimate(r)
+  for(let k=0;k<50;k++)step(r,0,1/60)
+  if(r.sword.holder)other===raider?hits++:taken++
+ }
+ assert.ok(hits<=3,`hit ${hits} of 8`)
+ assert.ok(taken>=6,`took ${taken} of 8`)
+})
+
+test('a CPU clock car shows its circle first and always plants its sword in time',()=>{
+ for(const ahead of [30,-40]){
+  const {r,me,q}=duel(gray,{ahead:-ahead})
+  Object.assign(q,{ultimateAt:1e9});seat(q,clock);seat(me,gray)
+  Object.assign(q,{ultimateAt:0,phase:0});me.ultimateAt=1e9
+  until(r,()=>q.ultimateEnd)
+  const at=r.time
+  until(r,()=>r.sword,12)
+  assert.ok(r.time-at>1.15&&r.sword.by===q)
+  assert.equal(r.sword.holder,ahead>0?null:q)
+ }
+})
+
 test('a ghost is solid again when it crosses the finish',()=>{
  const r=solo(finish-10,0,45)
  seat(r.player,cloud)
@@ -1728,7 +1951,7 @@ function pour(seed,run){
 
 test('four-car races with every ultimate record three laps and finish with steering alone',()=>{
  const seen=new Set()
- let wrecks=0,caught=0
+ let wrecks=0,caught=0,stabbed=0
  // One line-up in which the burning coupe catches somebody, then every car in turn.
  const lineups=[[raider,gray,box,coupe],...garage.map((_,k)=>[k,k+1,k+2,k+3])]
  // Races with the gray car run over three sets of puddles. The last was picked for
@@ -1752,6 +1975,7 @@ test('four-car races with every ultimate record three laps and finish with steer
     assert.ok(r.time-straight[j]<1,`${garage[c.model].name} stays turned`)
     if(c.ultimateEnd){assert.ok(c!==p&&c.ultimate&&r.time>60-1e-6);seen.add(c.model)}
     if(c.respawnAt&&!out[j])wrecks++
+    if(pierced(r,c))stabbed++
     // Cars still racing never end up inside each other, however an ultimate ends.
     const solid=c=>!c.ghost&&!c.respawnAt&&c.finishTime===null
     if(solid(c))for(const q of r.cars.slice(j+1))if(solid(q))assert.ok(shared(c,q)<1e-3)
@@ -1761,8 +1985,8 @@ test('four-car races with every ultimate record three laps and finish with steer
   assert.equal(r.splits.length,laps+1)
   assert.ok(r.splits.every((t,i)=>!i||t>r.splits[i-1]))
   assert.equal(r.clock,r.player.finishTime-r.splits[0])
-  assert.ok(r.cars.every(c=>!c.ghost))
+  assert.ok(r.cars.every(c=>!c.ghost)&&!r.sword)
  })
- assert.deepEqual(seen,new Set([coupe,halo,cloud,raider,gray,truck,turtle,box]))
- assert.ok(wrecks>0&&caught>0)
+ assert.deepEqual(seen,new Set([coupe,halo,cloud,raider,gray,truck,turtle,box,clock]))
+ assert.ok(wrecks>0&&caught>0&&stabbed>0)
 })
