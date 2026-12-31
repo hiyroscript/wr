@@ -26,6 +26,19 @@ async function open(browser,{width,height,touch=false},options={}){
  await p.evaluate(()=>document.fonts.ready);await p.waitForTimeout(450)
  return {p,wrong,close:()=>{assert.deepEqual(wrong,[]);return context.close()}}
 }
+// A race on TRACK that a check can arrange and draw as it likes. The page is a copy that
+// lets it in. Nothing else about it differs.
+async function staged(browser,track){
+ const context=await browser.newContext({viewport:{width:640,height:400}}),p=await context.newPage(),wrong=[]
+ p.on('pageerror',e=>wrong.push(e.message))
+ await p.route(page,async route=>{
+  const text=readFileSync(join(__dirname,'../index.html'),'utf8')
+  await route.fulfill({contentType:'text/html',body:text.replace('requestAnimationFrame(frame)\n\nreturn {}','requestAnimationFrame(frame)\nwindow.peek=()=>({race,view,garage,seat,road:modules.race.road})\nreturn {}')})
+ })
+ await p.goto(page);await p.waitForFunction(()=>window.peek&&!document.getElementById('modes').hidden)
+ await p.click('#classic');await p.waitForTimeout(350);await p.click('#'+track);await p.waitForTimeout(200)
+ return {p,close:()=>{assert.deepEqual(wrong,[]);return context.close()}}
+}
 // Where everything is, and what the player reads.
 const look=p=>p.evaluate(()=>{
  const box=e=>{const {left,top,right,bottom}=e.getBoundingClientRect();return {left,top,right,bottom,x:(left+right)/2,y:(top+bottom)/2}}
@@ -168,14 +181,7 @@ const checks={
  },
  async 'boost lights up every car, the rivals as well, on both tracks'(browser){
   await Promise.all(['city','kumo'].map(async track=>{
-   const context=await browser.newContext({viewport:{width:640,height:400}}),p=await context.newPage(),wrong=[]
-   p.on('pageerror',e=>wrong.push(e.message))
-   await p.route(page,async route=>{
-    const text=readFileSync(join(__dirname,'../index.html'),'utf8')
-    await route.fulfill({contentType:'text/html',body:text.replace('requestAnimationFrame(frame)\n\nreturn {}','requestAnimationFrame(frame)\nwindow.peek=()=>({race,view,garage,seat,road:modules.race.road})\nreturn {}')})
-   })
-   await p.goto(page);await p.waitForFunction(()=>window.peek&&!document.getElementById('modes').hidden)
-   await p.click('#classic');await p.waitForTimeout(350);await p.click('#'+track);await p.waitForTimeout(200)
+   const {p,close}=await staged(browser,track)
    // Every car once as the player and once as a rival ahead, first without and then with boost.
    const found=await p.evaluate(()=>{
     const {race:r,view,garage,seat,road}=window.peek(),canvas=document.getElementById('world'),copy=document.createElement('canvas').getContext('2d',{willReadFrequently:true})
@@ -198,7 +204,51 @@ const checks={
    })
    assert.equal(found.length,20)
    for(const f of found)assert.ok(f.changed>20&&f.matching>f.changed*.12,`${track} ${JSON.stringify(f)}`)
-   assert.deepEqual(wrong,[]);await context.close()
+   await close()
+  }))
+ },
+ async 'three bubbles hang in a row, and only the one that is taken goes away, on both tracks'(browser){
+  await Promise.all(['city','kumo'].map(async track=>{
+   const {p,close}=await staged(browser,track)
+   for(const row of [900,1800,2700]){
+    // How much purple and yellow the bubbles add to the picture, each alone and all together.
+    const f=await p.evaluate(row=>{
+     const {race:r,view,seat,road}=window.peek(),canvas=document.getElementById('world'),copy=document.createElement('canvas').getContext('2d',{willReadFrequently:true})
+     const place=(c,s)=>{const {angle}=road(s);Object.assign(c,{s,x:0,v:60,heading:angle,course:angle,view:angle,flame:0})}
+     seat(r.player,6);place(r.player,row-12);r.rivals.forEach((c,k)=>place(c,row-600-40*k));r.time=50
+     const shot=()=>{
+      view.draw(r,null);copy.canvas.width=canvas.width;copy.canvas.height=canvas.height;copy.drawImage(canvas,0,0)
+      return copy.getImageData(0,0,canvas.width,canvas.height).data
+     }
+     const {bubbles}=r,mid=bubbles.find(b=>b.s===row&&b.x===0);r.bubbles=[]
+     const off=shot(),count=(shown=bubbles)=>{
+      r.bubbles=shown
+      const on=shot(),found={purple:0,yellow:0}
+      for(let k=0;k<on.length;k+=4){
+       const [a,b,c]=[on[k],on[k+1],on[k+2]]
+       if(Math.abs(a-off[k])+Math.abs(b-off[k+1])+Math.abs(c-off[k+2])<30)continue
+       if(c>120&&c>1.6*b&&a>1.2*b)found.purple++
+       if(a>200&&b>150&&c<90)found.yellow++
+      }
+      return found
+     }
+     const alone=bubbles.filter(b=>b.s===row).map(b=>count([b])),all=count()
+     Object.assign(mid,{by:r.rivals[0],takenAt:45,backAt:55});const two=count(),gone=count([mid])
+     // Right after the player has taken it there is still something to see.
+     Object.assign(mid,{by:r.player,takenAt:49.9,backAt:59.9,ahead:3});const burst=count([mid])
+     Object.assign(mid,{by:r.rivals[0],takenAt:39,backAt:49});const back=count()
+     return {alone,all,two,gone,burst,back}
+    },row)
+    const what=`${track} ${row} ${JSON.stringify(f)}`,sum=(list,tone)=>list.reduce((n,q)=>n+q[tone],0)
+    assert.equal(f.alone.length,3)
+    for(const tone of ['purple','yellow']){
+     for(const q of f.alone)assert.ok(q[tone]>50,what)
+     near(f.all[tone],sum(f.alone,tone),.05*f.all[tone]);assert.equal(f.back[tone],f.all[tone])
+     near(f.two[tone],f.alone[0][tone]+f.alone[2][tone],.05*f.all[tone]);assert.equal(f.gone[tone],0)
+     assert.ok(f.burst[tone]>20,what)
+    }
+   }
+   await close()
   }))
  }
 }
@@ -207,8 +257,9 @@ const checks={
  const run=async([name,check])=>{
   try{await check(browser);console.log('ok   ',name)}catch(error){bad++;console.log('FAIL ',name,'\n',error.stack)}
  }
- // The last check keeps the machine so busy that it would slow the gestures in the others.
- const all=Object.entries(checks),last=all.pop()
- await Promise.all(all.map(run));await run(last)
+ // The last two keep the machine so busy that they would slow the gestures in the others.
+ const all=Object.entries(checks),busy=all.splice(-2)
+ await Promise.all(all.map(run))
+ for(const check of busy)await run(check)
  await browser.close();process.exitCode=bad?1:0
 })()
