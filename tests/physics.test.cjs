@@ -1543,16 +1543,18 @@ test('the yellow circle rides ahead of the next racer, and one more tap plants t
  assert.ok(!idle.me.canPlant&&!idle.r.sword&&Math.abs(cooldownLeft(idle.r)-59.9)<.02)
 })
 
-test('with nobody in front the sword goes into its own roof and saves 15 seconds of charging',()=>{
+test('with nobody in front the sword goes into its own roof and the ultimate lasts 15 seconds longer',()=>{
  const {r,me,q}=duel(gray,{ahead:-20})
  activateUltimate(r)
  assert.equal(aim(r,me).car,me)
+ const end=me.ultimateEnd
  activateUltimate(r)
- assert.ok(r.sword.holder===me&&me.charge===reward&&reward===15)
+ assert.ok(r.sword.holder===me&&me.ultimateEnd===end+15&&reward===15)
  drive(r,plunge+.1)
  assert.ok(r.sword.stuck&&!pierced(r,me)&&!me.respawnAt&&me.ultimateEnd)
- while(me.ultimateEnd)step(r,0,1/120)
- assert.ok(Math.abs(cooldownLeft(r)-45)<.02&&me.charge===0)
+ // The sword stays in for as long, and then the charge takes its usual time.
+ while(me.ultimateEnd){assert.ok(!r.sword.goneAt);step(r,0,1/120)}
+ assert.ok(Math.abs(r.time-130)<.02&&Math.abs(cooldownLeft(r)-60)<.02)
  assert.ok(r.sword.goneAt)
  drive(r,vanishing+.1)
  assert.ok(!r.sword)
@@ -1589,7 +1591,7 @@ test('the clock car and a ghost drive through the sword, and a shield breaks it'
  assert.ok(gap(shell.r.sword,shell.q)>1.5,'at the edge of the shield')
 })
 
-test('with the sword in its roof the red coupe blows itself up, and so does the hot rod at once',()=>{
+test('with the sword in its roof the red coupe blows itself up, and so does the hot rod',()=>{
  const it=stab(coupe),{r,me,q}=it
  me.s=q.s-nose(clock)-tail(coupe)-.005;me.v=q.v
  assert.equal(answer(it),'backfire')
@@ -1606,6 +1608,13 @@ test('with the sword in its roof the red coupe blows itself up, and so does the 
  const at=blue.r.time
  until(blue.r,()=>blue.q.respawnAt)
  assert.ok(Math.abs(blue.r.time-at-pull)<.01)
+ // With a missile on board it takes until the driver fires it.
+ const armed=duel(rod);armed.q.ultimate='missile';plant(armed)
+ until(armed.r,()=>armed.r.sword.stuck)
+ drive(armed.r,.5)
+ assert.ok(!armed.q.respawnAt)
+ assert.equal(answer(armed),'backfire')
+ assert.ok(armed.q.respawnAt&&!armed.q.ultimateEnd)
 })
 
 test('the sword sends the black car backwards, once, and clear of traffic',()=>{
@@ -1641,7 +1650,14 @@ test('the sword turns flowers, oil and the drain on their owners and nobody else
  const left=brown.q.ultimateEnd,mine=brown.me.ultimateEnd
  assert.ok(inDrain(brown.r,brown.q)&&!inDrain(brown.r,brown.me))
  drive(brown.r,1.1)
- assert.ok(Math.abs(brown.q.ultimateEnd-left+5)<1e-9&&Math.abs(brown.me.ultimateEnd-mine-5)<1e-9)
+ assert.ok(Math.abs(brown.q.ultimateEnd-left+5)<1e-9&&brown.me.ultimateEnd===mine)
+ // It goes down until there is nothing left.
+ while(brown.q.ultimateEnd){brown.me.s=brown.q.s-6;brown.me.x=brown.q.x;step(brown.r,0,1/120)}
+ assert.ok(brown.r.time<103.5+pull&&cooldownLeft(brown.r,brown.q)>59.9&&!brown.r.sword.goneAt)
+ // Seconds gained before the sword came are taken off as well.
+ const full=stab(box);answer(full)
+ full.q.ultimateEnd+=10;step(full.r,0,1/120)
+ assert.ok(Math.abs(full.q.ultimateEnd-full.q.ultimateStart-15)<1e-9)
 })
 
 test('the sword ends an autopilot, and disappears from a ghost or a shield',()=>{
