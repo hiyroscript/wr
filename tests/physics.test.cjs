@@ -372,6 +372,23 @@ test('every car builds the boost view while held and lets it fade on release or 
  }
 })
 
+test('boost and every ultimate light the exhausts, and both together burn longer',()=>{
+ for(let i=0;i<garage.length;i++){
+  const {name}=garage[i],r=solo(0,0,topSpeed),p=r.player
+  seat(p,i);r.time=60
+  cruise(r,.5,false);assert.ok(p.flame<.01,name)
+  assert.ok(activateUltimate(r),name)
+  cruise(r,.4,false)
+  // The autopilot is quick to boost as well.
+  assert.ok(Math.abs(p.flame-(p.boost?1.35:1))<.01,`${name} ${p.flame}`)
+  cruise(r,.4,true);assert.ok(p.boost&&p.flame>1.3,name)
+  // The fire goes out with the ultimate, or passes to the boost that is still on.
+  p.ultimateEnd=r.time+.01
+  cruise(r,.4,true);assert.ok(!p.ultimateEnd&&p.boost&&Math.abs(p.flame-1)<.01,name)
+  cruise(r,.4,false);assert.ok(p.flame<.01,name)
+ }
+})
+
 test('no two cars share the colour of their speed lines',()=>{
  for(const car of garage){
   assert.equal(car.streaks?.length,2,car.name)

@@ -7536,7 +7536,7 @@ function cornering(c,ahead,dt){
 // A refill makes boost available again, but only a new press can start it. Oil cuts
 // the boost off, empties the tank and keeps it empty until the steering is right again.
 const emptying=.3
-function nitro(c,pressed,dt){
+function nitro(c,pressed,dt,active){
  const fresh=pressed&&!c.boostHeld
  c.boostHeld=pressed
  if(c.oiled)c.spent=true
@@ -7544,7 +7544,8 @@ function nitro(c,pressed,dt){
  c.fuel=clamp(c.fuel+(c.oiled?-dt/emptying:c.boost?-dt/burn:dt/refill),0,1)
  if(c.fuel===0)c.spent=true
  else if(c.fuel===1)c.spent=false
- c.flame=mix(c.flame,c.boost?1:0,1-Math.exp(-18*dt))
+ // An ultimate lights the exhausts as well, and boost on top makes the fire longer.
+ c.flame=mix(c.flame,active?c.boost?1.35:1:c.boost?1:0,1-Math.exp(-18*dt))
  c.surge=clamp(c.surge+(c.boost?dt/swell:-dt/settle),0,1)
 }
 
@@ -7557,7 +7558,7 @@ function drive(c,turn,dt,brake=false,boost=false,speedFactor=1){
 
  steering(c,turn,dt)
  powerslide(c,turn,brake,dt)
- nitro(c,boost,dt)
+ nitro(c,boost,dt,speedFactor>1)
  const course=c.course,corner=cornering(c,t.angle,dt)
  // The throttle is always open unless the driver brakes. A strong launch
  // tails off toward top speed. Corners cost little, and a long slide more.
@@ -10340,7 +10341,9 @@ function makeRenderer(canvas){
     g.fill()
    }
   }
-  // Fire from the exhausts while boosting.
+  if(p.blaze&&!p.respawnAt&&!cam.inspect)fire(g,cam,p,r.time,heat(p))
+  // Fire from the exhausts during boost and ultimates. It shows in front of the flames
+  // of a burning car.
   const {pipes,jet}=garage[p.model]
   if(pipes&&p.flame>.05&&!inspect){
    const t=road(p.s),hs=sin(p.heading),hc=cos(p.heading),grade=t.grade*cos(p.heading-t.angle)
@@ -10349,7 +10352,6 @@ function makeRenderer(canvas){
     return cam.project(t.x+t.cos*p.x+hs*z+hc*x,t.h+lift,t.z-t.sin*p.x+hc*z-hs*x,t)
    }}))),r.time,p.flame,1,jet)
   }
-  if(p.blaze&&!p.respawnAt&&!cam.inspect)fire(g,cam,p,r.time,heat(p))
   if(shielded(r)&&!cam.inspect)shield(g,cam,p,r.time,guard(p))
   if(p.flare&&!cam.inspect)dazzle(g,cam,p,p.flare)
   const scrape=p.blocked&&p.v>6?.55:0
