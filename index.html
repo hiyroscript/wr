@@ -116,6 +116,7 @@ button:active{transform:scale(.95)}
 #result{inset:0;display:flex;align-items:center;flex-direction:column;justify-content:center;background:linear-gradient(#130b282b,#10081c99 30%,#10082405 60%,#12092042);padding-bottom:38vh;z-index:3;text-align:center;text-shadow:0 4px 12px #1a0e2a}
 #outcome{transform:skew(-11deg);font-size:clamp(46px,10.8vmin,136px);color:var(--accent);line-height:1.2;margin:0;letter-spacing:-.055em;-webkit-text-stroke:.035em;text-shadow:0 .06em 0 #b53545,0 .11em 0 #1e0d38}
 #message{font-size:clamp(14px,2.3vmin,26px);margin:2vmin 0 0}
+#change{display:block;margin-top:clamp(12px,2.4vmin,26px);min-height:44px;padding:.35em 1.3em;border-radius:99px;font:700 clamp(13px,1.9vmin,21px)/1.1 Race,sans-serif;text-shadow:none}
 @media(max-aspect-ratio:1/1){
 :root{--pad:clamp(14px,4vw,28px)}
 .distance{width:32vw;top:var(--top)}
@@ -198,7 +199,7 @@ button:active{transform:scale(.95)}
 #game.home>#home{display:grid}
 #game.home>:not(#home,#tools){visibility:hidden}
 .home #pause{display:none}
-#modes{--card:min(43vw,62vh,560px);display:flex;gap:clamp(12px,2.6vw,40px)}
+#modes{--card:min(43vw,62vh,560px);display:grid;grid-template-columns:auto auto;gap:clamp(12px,2.8vmin,26px) clamp(12px,2.6vw,40px)}
 #home .mode{
  --face:radial-gradient(ellipse at 50% 30%,#fff,#ece4ff);--lip:#b39be8;
  position:relative;display:flex;flex-direction:column;overflow:hidden;width:var(--card);aspect-ratio:1.3;
@@ -233,6 +234,27 @@ button:active{transform:scale(.95)}
  #classic:hover canvas{transform:translateY(-1px) scale(1.025)}
 }
 #home #classic:active{transform:scale(.97)}
+/* How well the rivals think, below the race that it belongs to. What the player sees is
+   drawn. The control itself is a native range on top of it that stays invisible: it
+   takes the keyboard and speaks to screen readers. Fingers go by the four circles. */
+#level{--dot:clamp(17px,var(--card)*.066,30px);--end:max(20px,var(--dot));grid-column:2;width:var(--card);border-radius:calc(var(--card)*.05)}
+#level:has(:focus-visible){outline:3px solid var(--accent);outline-offset:3px}
+#level p{display:flex;justify-content:space-between;align-items:baseline;gap:.5em;margin:0;padding:0 calc(var(--card)*.03);font:700 max(13px,var(--card)*.054)/1.1 Condensed,sans-serif;letter-spacing:.02em;white-space:nowrap;color:#e4daff}
+#levelName{color:#fff;font:700 1.02em/1.1 Race,sans-serif;letter-spacing:-.03em}
+#dial{position:relative;padding:max(10px,var(--dot)*.55) var(--end) 0;cursor:pointer;pointer-events:auto}
+#dial input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;pointer-events:none}
+#rail{position:relative;height:var(--dot)}
+#rail:before{content:"";position:absolute;inset:calc(50% - var(--dot)*.12) 0;border-radius:99px;background:#fff}
+.stop{position:absolute;left:calc(var(--n)*100%/3);top:0;width:var(--dot);height:var(--dot);margin-left:calc(var(--dot)/-2);border-radius:50%;background:var(--fill)}
+.stop.black{box-shadow:0 0 0 1.5px #d9ccff}
+.stop.chosen{transform:scale(1.16);box-shadow:0 0 0 2.5px #3a2285,0 0 0 5px #fff}
+.stop.black.chosen{box-shadow:0 0 0 1px #d9ccff,0 0 0 2.5px #3a2285,0 0 0 5px #fff}
+#names{position:relative;height:max(27px,var(--card)*.085);font:700 max(11px,var(--card)*.043)/1 Condensed,sans-serif;letter-spacing:.02em;color:#d9ccff}
+#names span{position:absolute;bottom:max(4px,var(--card)*.012);left:calc(var(--n)*100%/3);transform:translateX(-50%)}
+#names .chosen{color:#fff}
+@media(prefers-reduced-motion:no-preference){.stop{transition:transform .14s}}
+/* The sound buttons keep their corner on a phone held sideways. */
+@media(max-height:520px) and (orientation:landscape){#home{padding-top:calc(var(--top) + 32px)}#modes{--card:min(43vw,58vh,560px)}}
 @media(max-aspect-ratio:1/1){
  #home .mode{aspect-ratio:.86}
  .caption strong{font-size:calc(var(--card)*.1)}
@@ -441,7 +463,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 </style>
 </head>
 <body>
-<main id="game" class="home" aria-label="City Grand Prix. Three laps. Four racers. A box draws your car at random before the countdown, and no two racers share a car. You drive the car nearest the camera. Your opponents are marked CPU 1, CPU 2 and CPU 3. Hold the left or right half of the screen, the arrow keys, or A and D to steer. Press either brake pedal, the down arrow or S to brake, and brake in a turn to powerslide. Hold the flame button, the up arrow or W to boost. Emptying the boost bar locks it until it refills. Every car charges its ultimate in 60 seconds. Tap ULT or press E for 10% extra speed for 15 seconds. The red coupe catches fire immediately. Its fire bursts missiles and burns off oil. The cloud car fades until it is half transparent, and no car can hit it or be hit by it. Flowers, the brown circle, oil, missiles and the sword pass it by as well. It fades back in just before it turns solid again. Cars explode if they touch the burning coupe, or if the cloud car is inside them when it turns solid again. They respawn one second later and blink for three seconds, in which nothing can hurt them. If one of them is still inside another car after that, the other car explodes. In the black car, tap again while active to teleport forward once. Any car that it lands in explodes, but a raised green shield, the burning coupe or a missile destroys the black car instead. The flower monster truck carries a large pink circle. Pink flowers block the view of other drivers and Monster Luau takes over their music while they are inside, unless they have a green shield up, are a ghost or drive on autopilot. The cardboard box car carries a brown circle. Rivals inside see everything but their own car in grayscale. Every second, each rival with more than 5 seconds of active ultimate time or stored charge loses 5 seconds. The box car adds that time to its active ultimate. The turtle car raises a green shield that rivals bounce off. Fire, flowers, drain, oil, missiles and the sword cannot harm it. The shield blinks for its last three seconds and still protects. A cloud car that turns solid inside the shield or the burning coupe explodes instead. The violet car drives itself until its ultimate ends. It avoids every car, barrier, puddle and sword, except for a ghost and a black car that teleports into it. It dodges missiles as well, but they keep coming back and can catch up with it. It boosts whenever it can, for 15% extra speed, but ignores your controls. The gray car leaks a puddle of oil behind it right away, with 10 seconds left and with 5 seconds left. Whoever drives on one drags it along, and for 5 seconds left and right are swapped for them and their boost stays empty. In the blue hot rod, tap again while active to call in a missile. It flies in over your roof, locks on to the next car ahead and blows it up, or the first car behind if nobody is ahead. If it loses that car, or after 15 seconds, it explodes without hurting anyone. A green shield or the burning coupe stops it as well. A blue and yellow glow at the bottom of the screen means that a missile is after you. In the flying clock car, a yellow circle appears on the road just ahead of the next racer. Tap again to plant a sword in it. The first rival to drive through picks it up, and it ends in the roof of their car until the clock car's ultimate is over. It turns their own ultimate around: the red coupe explodes, the blue hot rod is hit by its own missile, the black car jumps backwards, the truck is caught in its own flowers, the box car loses the seconds that it has gained and would gain, the gray car slides on its own oil and the violet autopilot shuts down. A shield or a ghost makes the sword disappear. With nobody in front, it goes through the clock car's own roof and makes its ultimate last 15 seconds longer. CPU cars use their ultimates too, and can blow you up. Only acceleration is automatic. Steer through every bend and away from barriers.">
+<main id="game" class="home" aria-label="City Grand Prix. Three laps. Four racers. A box draws your car at random before the countdown, and no two racers share a car. You drive the car nearest the camera. Your opponents are marked CPU 1, CPU 2 and CPU 3. They race each other as hard as they race you, and CPU Intelligence on the first screen sets how well they think: Easy, Medium, Hard or Brutal. Their cars are never faster than yours. Hold the left or right half of the screen, the arrow keys, or A and D to steer. Press either brake pedal, the down arrow or S to brake, and brake in a turn to powerslide. Hold the flame button, the up arrow or W to boost. Emptying the boost bar locks it until it refills. Every car charges its ultimate in 60 seconds. Tap ULT or press E for 10% extra speed for 15 seconds. The red coupe catches fire immediately. Its fire bursts missiles and burns off oil. The cloud car fades until it is half transparent, and no car can hit it or be hit by it. Flowers, the brown circle, oil, missiles and the sword pass it by as well. It fades back in just before it turns solid again. Cars explode if they touch the burning coupe, or if the cloud car is inside them when it turns solid again. They respawn one second later and blink for three seconds, in which nothing can hurt them. If one of them is still inside another car after that, the other car explodes. In the black car, tap again while active to teleport forward once. Any car that it lands in explodes, but a raised green shield, the burning coupe or a missile destroys the black car instead. The flower monster truck carries a large pink circle. Pink flowers block the view of other drivers and Monster Luau takes over their music while they are inside, unless they have a green shield up, are a ghost or drive on autopilot. The cardboard box car carries a brown circle. Rivals inside see everything but their own car in grayscale. Every second, each rival with more than 5 seconds of active ultimate time or stored charge loses 5 seconds. The box car adds that time to its active ultimate. The turtle car raises a green shield that rivals bounce off. Fire, flowers, drain, oil, missiles and the sword cannot harm it. The shield blinks for its last three seconds and still protects. A cloud car that turns solid inside the shield or the burning coupe explodes instead. The violet car drives itself until its ultimate ends. It avoids every car, barrier, puddle and sword, except for a ghost and a black car that teleports into it. It dodges missiles as well, but they keep coming back and can catch up with it. It boosts whenever it can, for 15% extra speed, but ignores your controls. The gray car leaks a puddle of oil behind it right away, with 10 seconds left and with 5 seconds left. Whoever drives on one drags it along, and for 5 seconds left and right are swapped for them and their boost stays empty. In the blue hot rod, tap again while active to call in a missile. It flies in over your roof, locks on to the next car ahead and blows it up, or the first car behind if nobody is ahead. If it loses that car, or after 15 seconds, it explodes without hurting anyone. A green shield or the burning coupe stops it as well. A blue and yellow glow at the bottom of the screen means that a missile is after you. In the flying clock car, a yellow circle appears on the road just ahead of the next racer. Tap again to plant a sword in it. The first rival to drive through picks it up, and it ends in the roof of their car until the clock car's ultimate is over. It turns their own ultimate around: the red coupe explodes, the blue hot rod is hit by its own missile, the black car jumps backwards, the truck is caught in its own flowers, the box car loses the seconds that it has gained and would gain, the gray car slides on its own oil and the violet autopilot shuts down. A shield or a ghost makes the sword disappear. With nobody in front, it goes through the clock car's own roof and makes its ultimate last 15 seconds longer. CPU cars use their ultimates too, and can blow you up. Only acceleration is automatic. Steer through every bend and away from barriers.">
   <canvas id="world" aria-hidden="true"></canvas>
   <div class="vignette"></div>
   <div id="position" class="display">
@@ -477,6 +499,19 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           <span class="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></span>
         </span>
       </button>
+      <div id="level">
+        <p><span id="levelTitle">CPU Intelligence</span><b id="levelName" aria-hidden="true">Easy</b></p>
+        <div id="dial">
+          <div id="rail" aria-hidden="true">
+            <i class="stop chosen" style="--n:0;--fill:#1fc95f"></i>
+            <i class="stop" style="--n:1;--fill:#ffd91f"></i>
+            <i class="stop" style="--n:2;--fill:#ee2738"></i>
+            <i class="stop black" style="--n:3;--fill:#000"></i>
+          </div>
+          <div id="names" aria-hidden="true"><span class="chosen" style="--n:0">Easy</span><span style="--n:1">Medium</span><span style="--n:2">Hard</span><span style="--n:3">Brutal</span></div>
+          <input id="range" type="range" min="0" max="3" step="1" value="0" autocomplete="off" aria-labelledby="levelTitle" aria-valuetext="Easy">
+        </div>
+      </div>
     </nav>
   </section>
   <div id="tools">
@@ -526,7 +561,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   </button>
   <svg class="hint" id="hintLeft" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 13 14 32l18 19M51 13 33 32l18 19"/></svg>
   <svg class="hint" id="hintRight" viewBox="0 0 64 64" aria-hidden="true"><path d="m32 13 18 19-18 19M13 13l18 19-18 19"/></svg>
-  <div id="result" hidden aria-live="polite"><h1 id="outcome"></h1><p id="message"></p></div>
+  <div id="result" hidden aria-live="polite"><h1 id="outcome"></h1><p id="message"></p><button id="change" hidden>Change difficulty</button></div>
 </main>
 <script type="module">
 const modules={}
@@ -10292,7 +10327,7 @@ async function createCoupeAudio(ctx){
 return {create,createBloomAudio,createCoupeAudio}
 })();
 modules.game=(()=>{
-const {clamp,newRace,step,activateUltimate,tapAgain,onAutopilot,pierced,reward,ultimateDuration,cooldown,cooldownLeft,steered,topSpeed,lapLength,laps,road,wilting,fading}=modules.race
+const {clamp,newRace,brief,intelligence,step,activateUltimate,tapAgain,onAutopilot,pierced,reward,ultimateDuration,cooldown,cooldownLeft,steered,topSpeed,lapLength,laps,road,wilting,fading}=modules.race
 const {makeRenderer,garage}=modules.renderer
 const el=id=>document.getElementById(id)
 const view=makeRenderer(el('world'))
@@ -10314,6 +10349,17 @@ for(let i=0;i<=garage.length;i++){
 // a card on screen always answers a tap.
 for(const c of el('home').querySelectorAll('canvas'))view.portrait(c,garage.findIndex(car=>car.name===c.dataset.car))
 el('modes').hidden=false
+// How well the rivals think. The choice lasts as long as the page does. It can only
+// change on Home, and the race that starts from there takes it along.
+const dial=el('dial'),range=el('range'),marks=[...el('rail').children].map((stop,i)=>[stop,el('names').children[i]])
+let level=0,sliding=null
+function setLevel(n){
+ if(!home)return
+ level=n;range.value=String(n)
+ const {name}=intelligence[n]
+ range.setAttribute('aria-valuetext',name);setText(el('levelName'),name)
+ marks.forEach((pair,i)=>pair.forEach(part=>part.classList.toggle('chosen',i===n)))
+}
 function shuffle(a){
  for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
  return a
@@ -10326,7 +10372,7 @@ function seat(car,i){
 function grid(){
  const n=garage.length,pick=Math.floor(Math.random()*n)
  flashedAt=-Infinity
- race=newRace();draw={t:0,stop:(spinTime>1?5:1)*n+pick,leads:shuffle(garage.slice(1).map((_,i)=>i+1)),at:-1}
+ race=newRace({level});draw={t:0,stop:(spinTime>1?5:1)*n+pick,leads:shuffle(garage.slice(1).map((_,i)=>i+1)),at:-1}
  el('drawn').textContent=''
  spin(0)
 }
@@ -10521,6 +10567,7 @@ function showHUD(){
  result.hidden=!paused&&!race.done
  if(!result.hidden){
   setText(el('outcome'),paused?'PAUSED':race.won?'YOU WIN!':['','2ND','3RD','4TH'][race.place-1]+' PLACE')
+  el('change').hidden=!race.done
   setText(el('message'),paused?'Drag to rotate car · Tap to resume':timeFormat(race.clock)+'  ·  Tap to race again')
  }
  pause.hidden=race.done
@@ -10575,19 +10622,29 @@ function restart(){
  if(performance.now()-finishDelay<400)return
  clear();grid();paused=false;last=0;updateMusic();render()
 }
-// Leave Home for the box that draws the player's car.
+// Leave Home for the box that draws the player's car. The rivals on the grid behind it
+// take on the level only now. Their cars and the draw stay as they are.
 function classicRace(){
  if(!home)return
+ brief(race,level)
  home=false;game.classList.remove('home')
  document.querySelector('meta[name=theme-color]').content='#226dda'
  unlockAudio();clear();last=0;render()
+}
+// Return from a finished race to Home, where the next grid waits just as the first did.
+// A tap that was meant for the race does not count.
+function changeDifficulty(){
+ if(home||!race.done||performance.now()-finishDelay<400)return
+ clear();grid();home=true;last=0;game.classList.add('home')
+ document.querySelector('meta[name=theme-color]').content='#5a37b6'
+ updateMusic();render();range.focus({preventScroll:true})
 }
 function side(e){return e.clientX<innerWidth*.5?-1:1}
 function useUltimate(){
  if(!ultimate.hidden&&!ultimate.disabled&&!document.hidden)advance(performance.now(),true)
 }
 game.addEventListener('pointerdown',e=>{
- if(home||e.target.closest('#tools')||e.button!==0)return
+ if(home||e.target.closest('#tools,#change')||e.button!==0)return
  unlockAudio()
  e.preventDefault()
  if(paused){
@@ -10626,7 +10683,28 @@ for(let name of ['pointerup','pointercancel','lostpointercapture'])game.addEvent
  }
  pointer.delete(e.pointerId);input()
 })
+// A press goes to the nearest circle, and the finger may slide on from there, also past
+// the ends. Nothing of it reaches the race or its sounds.
+const nearest=e=>{
+ const {left,width}=el('rail').getBoundingClientRect()
+ return Math.round(clamp((e.clientX-left)/width,0,1)*(intelligence.length-1))
+}
+dial.addEventListener('pointerdown',e=>{
+ e.stopPropagation()
+ if(!home||e.button!==0||sliding!==null)return
+ sliding=e.pointerId;dial.setPointerCapture(sliding)
+ range.focus({preventScroll:true,focusVisible:false});setLevel(nearest(e))
+})
+dial.addEventListener('pointermove',e=>{e.stopPropagation();if(sliding===e.pointerId)setLevel(nearest(e))})
+for(const name of ['pointerup','pointercancel','lostpointercapture'])dial.addEventListener(name,e=>{
+ e.stopPropagation()
+ if(sliding===e.pointerId)sliding=null
+})
+// Otherwise the press takes the focus away again.
+dial.addEventListener('mousedown',e=>e.preventDefault())
+range.addEventListener('input',()=>setLevel(Number(range.value)))
 el('classic').addEventListener('click',classicRace)
+el('change').addEventListener('click',changeDifficulty)
 pause.addEventListener('click',()=>{togglePause();pause.blur()})
 effects.addEventListener('click',()=>{toggleEffects();effects.blur()})
 music.addEventListener('click',()=>{toggleMusic();music.blur()})
@@ -10635,7 +10713,7 @@ ultimate.addEventListener('click',e=>{if(e.detail===0)useUltimate()})
 game.addEventListener('contextmenu',e=>e.preventDefault())
 window.addEventListener('keydown',e=>{
  if(e.metaKey||e.ctrlKey||e.altKey||e.repeat)return
- if(e.target.closest?.('#tools,#ultimate')&&['Space','Enter'].includes(e.code))return
+ if(e.target.closest?.('#tools,#ultimate,#change')&&['Space','Enter'].includes(e.code))return
  if(e.code==='KeyM'){toggleEffects();return}
  if(e.code==='KeyN'){toggleMusic();return}
  if(home)return
