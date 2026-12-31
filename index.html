@@ -1770,7 +1770,7 @@ function createHalo(){
   const [x,y,z]=place([side*140,axleY,s])
   wheels.push({x,y,z,front:!i,mesh:wheel(side,s,true),low:wheel(side,s,false)})
  }
- return {name:'black hoop-wing car',shell:shell.finish(),nose:nose.finish(),tail:tail.finish(),hood:bonnet.finish(),belly:belly.finish(),wheels,paints,ink:[.0105,.04725],height:1.66,half:[1.09,2.19],ultimate:'teleport',streaks:['#0b0c10','#17f7fa']}
+ return {name:'black hoop-wing car',shell:shell.finish(),nose:nose.finish(),tail:tail.finish(),hood:bonnet.finish(),belly:belly.finish(),wheels,paints,ink:[.0105,.04725],height:1.66,half:[1.09,2.19],ultimate:'teleport',streaks:['#0b0c10','#17f7fa'],glow:'#17f7fa'}
 }
 
 return {createHalo}
@@ -2303,7 +2303,7 @@ function createBloom(){
   const [x,y,z]=place([side*117,hub,s])
   wheels.push({x,y,z,front:s===axles[0],mesh:wheel(side,s,true),low:wheel(side,s,false),line:tyre(side,s)})
  }
- return {name:'flower monster truck',shell:shell.finish(),nose:nose.finish(),tail:rump.finish(),hood:hood.finish(),belly:belly.finish(),wheels,paints,ink:[.0135,.012],height:2.32,half:[1.25,2.2],ultimate:'bloom',streaks:['#ff3f92','#ffe0ee']}
+ return {name:'flower monster truck',shell:shell.finish(),nose:nose.finish(),tail:rump.finish(),hood:hood.finish(),belly:belly.finish(),wheels,paints,ink:[.0135,.012],height:2.32,half:[1.25,2.2],ultimate:'bloom',streaks:['#ff3f92','#ffe0ee'],glow:'#ff3f92'}
 }
 
 // Two flowers for the windscreen, taken from the wheel hubs and the spare.
@@ -2762,7 +2762,7 @@ function createTurtle(){
   const [x,y,z]=place([side*wide,radius[i],axles[i]])
   wheels.push({x,y,z,front:!i,mesh:wheel(i,side,true),low:wheel(i,side,false),line:tyre(i,side)})
  }
- return {name:'turtle car',shell:body.finish(),nose:nose.finish(),tail:rump.finish(),hood:lid.finish(),belly:under.finish(),wheels,paints,ink:[.021,.004],height:2.04,half:[1.3,2.1],ultimate:'shield',streaks:['#6fd010','#eeffc4']}
+ return {name:'turtle car',shell:body.finish(),nose:nose.finish(),tail:rump.finish(),hood:lid.finish(),belly:under.finish(),wheels,paints,ink:[.021,.004],height:2.04,half:[1.3,2.1],ultimate:'shield',streaks:['#6fd010','#eeffc4'],glow:'#6fe010'}
 }
 
 return {createTurtle}
@@ -4634,7 +4634,7 @@ function createCardboard(){
   const [x,y,z]=still([k*135,hub,axles[q]])
   wheels.push({x,y,z,front:!q,mesh:wheel(k,q,true),low:wheel(k,q,false),line:drum(k,q)})
  }
- return {name:'cardboard box car',shell:shell.finish(),nose:nose.finish(),tail:rump.finish(),hood:lid.finish(),belly:under.finish(),wheels,paints,ink:[.024,.004],height:1.76,half:[1.02,2.27],ultimate:'drain',streaks:['#d99a4c','#fff0d2']}
+ return {name:'cardboard box car',shell:shell.finish(),nose:nose.finish(),tail:rump.finish(),hood:lid.finish(),belly:under.finish(),wheels,paints,ink:[.024,.004],height:1.76,half:[1.02,2.27],ultimate:'drain',streaks:['#d99a4c','#fff0d2'],glow:'#ff9a35'}
 }
 
 return {createCardboard}
@@ -9526,7 +9526,8 @@ const {createMissile}=modules.missile
 const {measure}=modules.hitbox
 // Every car in the draw. A driver's MODEL is an index into this list. PIPES
 // are the exhausts on the right of the cars that have them, and JET the colours
-// of their fire if it is not orange. STREAKS are the colours of its speed lines:
+// of their fire if it is not orange. The others have a GLOW instead, the colour of
+// the light under them. STREAKS are the colours of its speed lines:
 // the dominant colour of the car, then a glint. A car with a HOVER outline flies.
 const garage=[createCoupe(),createHalo(),createBloom(),createTurtle(),createCloud(),createRaider(),createGraphite(),createCardboard(),createHotrod(),createClockwork()],drawCar=createCars()
 for(const car of garage)car.hitbox=measure(car)
@@ -10041,6 +10042,48 @@ function jets(g,flames,time,strength,size=1,tones=['#ff4f1c','#ffb01f','#fff7cf'
   g.fill()
  }
 }
+// Boost and ultimates show at the back of a car that has exhausts, as fire, and under
+// any other, as a light on the road. FLAME says how strongly. Both fade as a car passes
+// the camera.
+const lit=c=>c.flame>.05&&!c.respawnAt
+const passing=(cam,c)=>clamp((cam.locate(c.s-2.2,c.x)[3]-1.5)/2,0,1)
+function tailpipes(g,cam,c,time){
+ const {pipes,jet}=garage[c.model]
+ const t=road(c.s),hs=sin(c.heading),hc=cos(c.heading),grade=t.grade*cos(c.heading-t.angle)
+ g.save();g.globalAlpha*=(c.blink??1)*passing(cam,c)
+ jets(g,pipes.flatMap(([across,height,behind,wide],i)=>[-1,1].map(side=>({phase:i*2.1+side,wide,at:(d,k)=>{
+  const z=behind-d,x=side*across,lift=height-x*c.roll+z*c.pitch+z*grade+.1*k*k
+  return cam.project(t.x+t.cos*c.x+hs*z+hc*x,t.h+lift,t.z-t.sin*c.x+hc*z-hs*x,t)
+ }}))),time,c.flame,1,jet)
+ g.restore()
+}
+// The light is brightest along the sills and bumpers and fades out over the road, up to
+// the barriers. Thin sheets of it, each a little wider and fainter than the last, add up
+// to that, with the glint of the car's speed lines next to it. A car far away needs fewer.
+function underglow(g,cam,c){
+ const {glow,half,streaks}=garage[c.model],t=road(c.s),u=sin(c.heading-t.angle),v=cos(c.heading-t.angle),reach=.6+.65*c.flame
+ // A rounded rectangle on the road, WIDE metres outside the car.
+ const outline=wide=>Array.from({length:48},(_,j)=>{
+  const a=(j+.5)*Math.PI/24,x=Math.sign(sin(a))*(half[0]-.5)+(wide+.5)*sin(a),z=Math.sign(cos(a))*(half[1]-.5)+(wide+.5)*cos(a)
+  return cam.locate(c.s+z*v-x*u,clamp(c.x+x*v+z*u,-8.22,8.22),.01)
+ })
+ const inner=outline(-.1),outer=outline(reach),sheets=Math.round(clamp(cam.locate(c.s,c.x)[2]*.3,8,30))
+ g.save();g.fillStyle=glow
+ const alpha=g.globalAlpha*Math.min(1,c.flame)*(c.blink??1)*passing(cam,c)
+ function sheet(k,strength){
+  g.globalAlpha=alpha*strength
+  g.beginPath()
+  inner.forEach(([x,y,,near],j)=>{
+   const [X,Y,,far]=outer[j],a=(1-k)*near,b=k*far
+   g.lineTo((a*x+b*X)/(a+b),(a*y+b*Y)/(a+b))
+  })
+  g.fill()
+ }
+ for(let i=1;i<=sheets;i++)sheet(i/sheets,1-.05**((2-(2*i-1)/sheets)/sheets))
+ g.fillStyle=streaks[1]
+ for(let i=1;i<=sheets;i+=2)sheet(.5*i/sheets,1.8*(1-i/sheets)/sheets)
+ g.restore()
+}
 // A missile fades out, flame and all, just before it reaches the camera.
 const closeness=(cam,m)=>clamp((cam.locate(m.s,m.x,m.y)[3]-1.8)*1.5,0,1)
 // The flame at its tail.
@@ -10251,6 +10294,12 @@ function makeRenderer(canvas){
     if(seen&&!cam.inspect)layers.push({at:delta-.02,effect:()=>swordEffects(g,cam,r,car)})
    }
   }
+  // Exhaust fire goes on top of its car, unless the loop shows the car from the front.
+  for(const {car,delta} of [...inspect?[]:[{car:p,delta:0}],...rivals])if(lit(car)&&visibleRoof(cam,p,car,delta,.3)){
+   const front=cam.locate(car.s+2,car.x)[3]<cam.locate(car.s-2,car.x)[3]
+   if(garage[car.model].glow)layers.push({at:Infinity,effect:()=>underglow(g,cam,car)})
+   else if(car!==p)layers.push({at:delta+(front?.01:-.01),effect:()=>tailpipes(g,cam,car,r.time)})
+  }
   if(!cam.inspect){
    for(const {car,delta} of rivals)if(shielded(r,car)&&visibleRoof(cam,p,car,delta)){
     layers.push({at:delta,effect:()=>shield(g,cam,car,r.time,guard(car))})
@@ -10342,16 +10391,8 @@ function makeRenderer(canvas){
    }
   }
   if(p.blaze&&!p.respawnAt&&!cam.inspect)fire(g,cam,p,r.time,heat(p))
-  // Fire from the exhausts during boost and ultimates. It shows in front of the flames
-  // of a burning car.
-  const {pipes,jet}=garage[p.model]
-  if(pipes&&p.flame>.05&&!inspect){
-   const t=road(p.s),hs=sin(p.heading),hc=cos(p.heading),grade=t.grade*cos(p.heading-t.angle)
-   jets(g,pipes.flatMap(([across,height,behind,wide],i)=>[-1,1].map(side=>({phase:i*2.1+side,wide,at:(d,k)=>{
-    const z=behind-d,x=side*across,lift=height-x*p.roll+z*p.pitch+z*grade+.1*k*k
-    return cam.project(t.x+t.cos*p.x+hs*z+hc*x,t.h+lift,t.z-t.sin*p.x+hc*z-hs*x,t)
-   }}))),r.time,p.flame,1,jet)
-  }
+  // It shows in front of the flames of a burning car.
+  if(!inspect&&lit(p)&&garage[p.model].pipes)tailpipes(g,cam,p,r.time)
   if(shielded(r)&&!cam.inspect)shield(g,cam,p,r.time,guard(p))
   if(p.flare&&!cam.inspect)dazzle(g,cam,p,p.flare)
   const scrape=p.blocked&&p.v>6?.55:0

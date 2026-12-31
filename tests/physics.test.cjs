@@ -389,6 +389,15 @@ test('boost and every ultimate light the exhausts, and both together burn longer
  }
 })
 
+test('every car has either exhausts or a light of its own colour under it',()=>{
+ for(const car of garage){
+  assert.notEqual(!!car.pipes,!!car.glow,car.name)
+  if(car.glow)assert.match(car.glow,/^#[0-9a-f]{6}$/,car.name)
+ }
+ const lights=garage.filter(c=>c.glow).map(c=>c.glow)
+ assert.equal(lights.length,4);assert.equal(new Set(lights).size,4)
+})
+
 test('no two cars share the colour of their speed lines',()=>{
  for(const car of garage){
   assert.equal(car.streaks?.length,2,car.name)
