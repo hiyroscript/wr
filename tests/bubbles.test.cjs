@@ -2,7 +2,7 @@
 // CPU drivers make of them.
 const {test}=require('node:test')
 const assert=require('node:assert/strict')
-const {garage,named,game}=require('./race.cjs')
+const {garage,fleet,named,game}=require('./race.cjs')
 const {newRace,step,seat,road,gap,mind,judge,ponder,intelligence,floating,bubbleRows,bubbleLanes,bubbleSize,refilling,lapLength,topSpeed,activateUltimate}=game
 const coupe=named('red coupe'),truck=named('flower monster truck'),turtle=named('turtle car'),cloud=named('cloud car'),tracks=['city','kumo'],hz=120
 
@@ -64,17 +64,20 @@ test('whoever touches a bubble takes it, and it is back ten seconds later on eve
  }
 })
 
-test('there is nothing in a bubble yet: a car drives on exactly as if there were none',()=>{
- for(const circuit of tracks)for(const s of bubbleRows){
+test('a bubble gives the Racer Chaser and nothing else: a car drives on exactly as if there were none',()=>{
+ for(const circuit of tracks)for(const s of bubbleRows)for(const first of [true,false]){
   const [a,b]=[true,false].map(there=>{
-   const r=scene(circuit,[{s:s-40,fuel:.6}])
+   const r=scene(circuit,[{s:s-40,fuel:.6},...first?[]:[{s:s+400}]])
+   r.wagon=fleet[0].hitbox
    if(!there)r.bubbles=[]
    for(let i=0;i<2*hz;i++)step(r,0,1/hz,false,i>30)
    return r
   })
   assert.equal(taken(a).length,1)
-  for(const key of Object.keys(a.player))if(typeof a.player[key]!=='object')assert.equal(a.player[key],b.player[key],key)
-  assert.equal(b.bubbles.length,0)
+  // First place gets nothing. Everybody else has the item, and it changes nothing by itself.
+  assert.equal(a.player.item,first?null:'chaser')
+  for(const key of Object.keys(a.player))if(typeof a.player[key]!=='object'&&key!=='item'&&key!=='itemAt')assert.equal(a.player[key],b.player[key],key)
+  assert.equal(b.bubbles.length,0);assert.equal(b.player.item,null)
  }
 })
 

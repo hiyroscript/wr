@@ -106,8 +106,8 @@ test('the police wagon is in the game, but no racer can get it',()=>{
  assert.ok(!html.includes('data-car="police wagon"'))
  // Both car painters know it, after everything that a race can already hold.
  assert.match(html,/models=\[\.\.\.garage,sword,missile,\.\.\.fleet,sign\]/)
- // It fits them too: 38 paints, and corners that a 16 bit index can reach.
- assert.ok(police.paints.length<=38)
+ // It fits them too: 40 paints, and corners that a 16 bit index can reach.
+ assert.ok(police.paints.length<=40)
  for(const {data,indices} of [police.shell,police.nose,police.tail,police.hood,police.belly,...police.wheels.flatMap(w=>[w.mesh,w.low,w.line])]){
   assert.ok(data.length/7<65536&&data.every(Number.isFinite)&&indices.every(i=>i<data.length/7))
   for(let i=6;i<data.length;i+=7)assert.ok(data[i]>=0&&data[i]<police.paints.length)
@@ -116,9 +116,9 @@ test('the police wagon is in the game, but no racer can get it',()=>{
 
 test('the stop sign is in the game, as tall as in its large drawing, but on no track yet',()=>{
  const {sign}=garage,{data,indices}=sign.shell
- // Both car painters know it, and it fits them: 38 paints, and corners that a 16 bit index can reach.
+ // Both car painters know it, and it fits them: 40 paints, and corners that a 16 bit index can reach.
  assert.match(html,/sign=createStopSign\(\),models=\[\.\.\.garage,sword,missile,\.\.\.fleet,sign\]/)
- assert.ok(sign.paints.length<=38&&data.length/7<65536&&data.every(Number.isFinite)&&indices.every(i=>i<data.length/7))
+ assert.ok(sign.paints.length<=40&&data.length/7<65536&&data.every(Number.isFinite)&&indices.every(i=>i<data.length/7))
  const low=[9,9,9],high=[-9,-9,-9]
  let plate=9
  for(let i=0;i<data.length;i+=7){

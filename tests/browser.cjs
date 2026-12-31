@@ -28,8 +28,8 @@ async function open(browser,{width,height,touch=false},options={}){
 }
 // A race on TRACK that a check can arrange and draw as it likes. The page is a copy that
 // lets it in. Nothing else about it differs.
-async function staged(browser,track){
- const context=await browser.newContext({viewport:{width:640,height:400}}),p=await context.newPage(),wrong=[]
+async function staged(browser,track,{width,height,touch=false}={width:640,height:400}){
+ const context=await browser.newContext({viewport:{width,height},hasTouch:touch,isMobile:touch}),p=await context.newPage(),wrong=[]
  p.on('pageerror',e=>wrong.push(e.message))
  await p.route(page,async route=>{
   const text=readFileSync(join(__dirname,'../index.html'),'utf8')
@@ -179,6 +179,61 @@ const checks={
   assert.ok(!(await look(p)).home&&await circuit()==='kumo');assert.deepEqual(await minds(),[1000,1000,1000])
   await close()
  },
+ async 'the circle for the item sits next to the ultimate, and a tap on it never steers'(browser){
+  await Promise.all(Object.entries(screens).map(async([name,size])=>{
+   const {p,close}=await staged(browser,name==='desktop'?'kumo':'city',size)
+   // The player holds ITEM, with one racer ahead or with everybody behind.
+   const setUp=async(item,ahead)=>{await p.evaluate(([item,ahead])=>{
+    const {race:r,road}=window.peek(),place=(c,s,x)=>{const {angle}=road(s);Object.assign(c,{s,x,v:50,lock:0,heading:angle,course:angle,view:angle,item:null,respawnAt:0})}
+    r.time=Math.max(r.time,1);r.chaser=null
+    place(r.player,60,0);r.rivals.forEach((c,i)=>place(c,i||!ahead?-300-40*i:140,3))
+    Object.assign(r.player,{item:item?'chaser':null,itemAt:r.time})
+   },[item,ahead]);await drawn()}
+   // Wait until the page has drawn what is there now, however busy the machine is.
+   const drawn=()=>p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(done)))))
+   const state=()=>p.evaluate(()=>{
+    const {race:r}=window.peek(),e=document.getElementById('item'),box=id=>{const {left,top,right,bottom}=document.getElementById(id).getBoundingClientRect();return {left,top,right,bottom,x:(left+right)/2,y:(top+bottom)/2}}
+    return {item:box('item'),others:['ultimate','brakeLeft','brakeRight','boost','speed','map'].filter(id=>document.getElementById(id)).map(id=>({id,...box(id)})),off:e.disabled,hidden:e.hidden,held:e.classList.contains('held'),car:getComputedStyle(e.firstElementChild).display,
+     label:e.getAttribute('aria-label'),prize:document.getElementById('prize').textContent,lock:r.player.lock,age:r.time-r.player.itemAt,has:r.player.item,out:!!r.chaser,mine:r.chaser?.by===r.player}
+   })
+   const what=v=>`${name} ${JSON.stringify(v)}`
+   // Once the ultimates are drawn, the circle is there.
+   assert.ok((await state()).hidden,name)
+   await p.waitForFunction(()=>!document.getElementById('ultimate').hidden,null,{timeout:60000})
+   const hand=size.touch&&await p.context().newCDPSession(p),{x,y}=(await state()).item
+   const down=()=>hand?hand.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]}):p.mouse.move(x,y).then(()=>p.mouse.down())
+   const up=()=>hand?hand.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]}):p.mouse.up()
+   // Press for a while, as a finger does that wants to steer.
+   const press=async()=>{await down();await p.waitForTimeout(200);await drawn();const v=await state();await up();assert.equal(v.lock,0,name);return v}
+   await setUp(false,true)
+   let v=await press()
+   assert.ok(!v.hidden&&v.off&&!v.held&&v.car==='none'&&!v.out&&/Racer Chaser.*Empty/.test(v.label),what(v))
+   const u=v.others[0]
+   assert.ok(v.item.left>=0&&v.item.right<=u.left&&u.left-v.item.right<30&&v.item.right-v.item.left>=44,what(v))
+   for(const q of v.others)assert.ok(apart(v.item,q),`${name} ${q.id}`)
+   await picture(p,`item empty ${name}`)
+   // Where it is matters on every screen, and three are enough for what it does.
+   if(!['desktop','portrait','landscape'].includes(name))return close()
+   await setUp(true,false)
+   v=await press();assert.ok(v.off&&v.held&&v.car==='block'&&v.has&&!v.out&&/first place/.test(v.label),what(v))
+   await picture(p,`item held ${name}`)
+   await setUp(true,true)
+   v=await state();assert.ok(!v.off&&v.held&&v.prize===(v.age<1.5?'Racer Chaser':''),what(v))
+   await picture(p,`item ready ${name}`)
+   v=await press();assert.ok(!v.has&&v.mine&&v.off,what(v))
+   // The keyboard does the same: Q from anywhere, and Enter or Space on the circle.
+   for(const key of ['q','Enter','Space']){
+    await setUp(true,true)
+    if(key!=='q')await p.focus('#item')
+    await p.keyboard.press(key);await drawn()
+    v=await state();assert.ok(!v.has&&v.mine,key+' '+what(v))
+   }
+   await p.evaluate(()=>document.activeElement.blur())
+   // It goes away with the ultimate.
+   await p.keyboard.press('p');await drawn();assert.ok((await state()).hidden,name)
+   await close()
+  }))
+ },
  async 'boost lights up every car, the rivals as well, on both tracks'(browser){
   await Promise.all(['city','kumo'].map(async track=>{
    const {p,close}=await staged(browser,track)
@@ -257,8 +312,8 @@ const checks={
  const run=async([name,check])=>{
   try{await check(browser);console.log('ok   ',name)}catch(error){bad++;console.log('FAIL ',name,'\n',error.stack)}
  }
- // The last two keep the machine so busy that they would slow the gestures in the others.
- const all=Object.entries(checks),busy=all.splice(-2)
+ // The last three keep the machine so busy that they would slow the gestures in the others.
+ const all=Object.entries(checks),busy=all.splice(-3)
  await Promise.all(all.map(run))
  for(const check of busy)await run(check)
  await browser.close();process.exitCode=bad?1:0
