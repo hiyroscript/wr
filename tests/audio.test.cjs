@@ -12,10 +12,15 @@ const halo=garage.indexOf('black hoop-wing car')
 
 const physics=html.slice(html.indexOf('modules.race='),html.indexOf('modules.motor='))
 const settle=()=>new Promise(resolve=>setImmediate(resolve))
-async function setup(truck){
- const started=[],decoded=[]
+async function setup(truck,coupe){
+ const started=[],decoded=[],panners=[]
  const ctx={
   state:'running',currentTime:0,
+  createStereoPanner(){
+   const pan={setTargetAtTime(value){this.value=value}}
+   panners.push(pan)
+   return {pan,connect(){}}
+  },
   decodeAudioData(bytes){decoded.push(bytes);return bytes},
   createGain:()=>({gain:{setTargetAtTime(value){this.value=value}},connect(){}}),
   createBufferSource:()=>({playbackRate:{setTargetAtTime(value){this.value=value}},connect(volume){this.level=volume.gain},
@@ -29,17 +34,18 @@ async function setup(truck){
  race.time=-1
  race.player.model=halo
  if(truck)truck(race).ultimate='bloom'
+ if(coupe)coupe(race).ultimate='fire'
  const ui=Function('modules','window','music','race','effects',`
   const document={hidden:false}
   let paused=false,draw=false,brake=false
   ${controls}
-  return {unlockAudio,toggleMusic,toggleEffects,update({paused:p=false,draw:d=false,hidden=false}={}){
-   paused=p;draw=d;document.hidden=hidden;updateMusic()
+  return {unlockAudio,toggleMusic,toggleEffects,update({paused:p=false,draw:d=false,hidden=false,braking=false}={}){
+   paused=p;draw=d;brake=braking;document.hidden=hidden;updateMusic()
   }}
  `)(modules,window,music,race,{setAttribute(){}})
  ui.unlockAudio()
  await settle()
- return {race,started,decoded,ctx,music,...ui}
+ return {race,started,decoded,ctx,music,panners,...ui}
 }
 
 test('the black car drives, boosts and teleports with only the music playing',async()=>{
@@ -243,4 +249,117 @@ test('boost and Bloom ramp the same motor up and down without a separate sound',
  assert.deepEqual(v,await rates(true,true))
  assert.ok(v[0]<v[10]&&v[10]<v[55]&&v[55]>v[70]&&v[70]>v[120])
  assert.ok(Math.abs(v[120]-v[0])<.04)
+})
+
+test('coupe shifts, burbles on braking and uses pitch alone for boost',async()=>{
+ const {race,started,update,toggleEffects}=await setup(null,r=>r.player)
+ const p=race.player
+ assert.equal(started.length,4)
+ const [idle,rasp,snarl,tires]=started
+ const idleSpeed=idle.playbackRate.value
+ race.time=1;p.v=14;update()
+ const track=started.at(-1)
+ assert.ok(idle.playbackRate.value>idleSpeed&&snarl.level.value>0)
+ p.v=18;race.time=2;update()
+ const bark=started.at(-1)
+ assert.ok(!bark.loop)
+ update()
+ assert.equal(started.at(-1),bark)
+ const rpm=rasp.playbackRate.value
+ p.boost=true;race.time=2.7;update()
+ assert.equal(started.at(-1),bark)
+ assert.ok(rasp.playbackRate.value>rpm)
+ p.boost=false;race.time=3.5;update()
+ assert.ok(rasp.playbackRate.value<rpm+.04)
+ p.slide=.8;update({braking:true})
+ const lift=started.at(-1)
+ assert.ok(tires.level.value>0&&lift!==bark&&!lift.loop)
+ update({braking:true})
+ assert.equal(started.at(-1),lift)
+ p.bump=.9;update()
+ assert.notEqual(started.at(-1),lift)
+ toggleEffects()
+ assert.ok(!track.stopped&&started.every(s=>s===track||s.stopped))
+})
+
+test('coupe ignition plays once, flames follow the blaze, and the main track stays up',async()=>{
+ const {race,started,panners,update,toggleMusic}=await setup(null,r=>r.player)
+ const p=race.player
+ p.v=60;race.time=59;update()
+ const track=started.at(-1),count=started.length
+ race.time=p.ultimateStart=60;p.ultimateEnd=75;update()
+ const ignition=started.at(-1)
+ assert.equal(started.length,count+1)
+ assert.ok(!ignition.loop)
+ p.blaze=1;race.time=61;update()
+ const fire=started.at(-1)
+ assert.ok(fire.loop&&fire.level.value>0)
+ update()
+ assert.equal(started.at(-1),fire)
+ assert.equal(track.level.value,.21)
+ toggleMusic()
+ assert.ok(track.stopped&&!fire.stopped)
+ update({paused:true})
+ assert.ok(fire.stopped)
+ update()
+ assert.equal(started.filter(s=>s.offset===ignition.offset).length,1)
+ const resumed=started.find(s=>s.offset===fire.offset&&!s.stopped)
+ assert.ok(resumed&&resumed.level.value>0)
+ race.time=75;p.ultimateEnd=0;p.blaze=.4;update()
+ assert.ok(resumed.level.value>0&&resumed.level.value<.1)
+ p.blaze=0;update()
+ assert.ok(resumed.stopped)
+ assert.equal(panners.length,0)
+ race.done=true;update()
+ assert.ok(started.every(s=>s.stopped))
+})
+
+test('rear fire only sounds inside the glow, panning with the coupe across the lap seam',async()=>{
+ const {race,started,update,panners}=await setup(null,r=>r.rivals[0])
+ const p=race.player,q=race.rivals[0]
+ race.time=63;p.s=3601;p.x=0;q.x=-4;q.blaze=1
+ for(const gap of [-10,0,2,45,60]){
+  q.s=1-gap;update()
+ }
+ assert.equal(started.length,1)
+ q.s=1-43;update()
+ const warning=started.at(-1),far=warning.level.value
+ assert.ok(warning.loop&&far>0&&panners[0].value<0)
+ q.s=1-6;q.x=4;update()
+ assert.ok(warning.level.value>far&&panners[0].value>0)
+ assert.equal(started.length,2)
+ q.s=1-2;update()
+ assert.ok(warning.stopped)
+ q.s=1-12;update()
+ const second=started.at(-1)
+ assert.equal(second.offset,warning.offset)
+ q.blaze=0;update()
+ assert.ok(second.stopped)
+})
+
+test('a red warning can play over the truck and stops on mute, hiding, wreck or finish',async()=>{
+ const {race,started,update,toggleEffects,toggleMusic}=await setup(r=>r.player,r=>r.rivals[0])
+ const p=race.player,q=race.rivals[0]
+ race.time=63;update()
+ q.blaze=1;q.s=p.s-10;update()
+ const warning=started.at(-1)
+ const alive=()=>started.filter(s=>s.offset===warning.offset&&!s.stopped).length
+ assert.ok(warning.loop&&started[0].buffer!==warning.buffer)
+ toggleMusic()
+ assert.equal(alive(),1)
+ toggleEffects()
+ assert.equal(alive(),0)
+ toggleEffects()
+ for(const state of [{paused:true},{hidden:true},{draw:true}]){
+  assert.equal(alive(),1)
+  update(state);assert.equal(alive(),0)
+  update()
+ }
+ for(const c of [p,q]){
+  c.respawnAt=64;update();assert.equal(alive(),0)
+  c.respawnAt=0;update();assert.equal(alive(),1)
+ }
+ q.finishTime=63;update();assert.equal(alive(),0)
+ q.finishTime=null;update();assert.equal(alive(),1)
+ race.done=true;update();assert.equal(alive(),0)
 })
