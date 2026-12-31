@@ -105,13 +105,37 @@ test('the police wagon is in the game, but no racer can get it',()=>{
  }
  assert.ok(!html.includes('data-car="police wagon"'))
  // Both car painters know it, after everything that a race can already hold.
- assert.match(html,/models=\[\.\.\.garage,sword,missile,\.\.\.fleet\]/)
+ assert.match(html,/models=\[\.\.\.garage,sword,missile,\.\.\.fleet,sign\]/)
  // It fits them too: 38 paints, and corners that a 16 bit index can reach.
  assert.ok(police.paints.length<=38)
  for(const {data,indices} of [police.shell,police.nose,police.tail,police.hood,police.belly,...police.wheels.flatMap(w=>[w.mesh,w.low,w.line])]){
   assert.ok(data.length/7<65536&&data.every(Number.isFinite)&&indices.every(i=>i<data.length/7))
   for(let i=6;i<data.length;i+=7)assert.ok(data[i]>=0&&data[i]<police.paints.length)
  }
+})
+
+test('the stop sign is in the game, as tall as in its large drawing, but on no track yet',()=>{
+ const {sign}=garage,{data,indices}=sign.shell
+ // Both car painters know it, and it fits them: 38 paints, and corners that a 16 bit index can reach.
+ assert.match(html,/sign=createStopSign\(\),models=\[\.\.\.garage,sword,missile,\.\.\.fleet,sign\]/)
+ assert.ok(sign.paints.length<=38&&data.length/7<65536&&data.every(Number.isFinite)&&indices.every(i=>i<data.length/7))
+ const low=[9,9,9],high=[-9,-9,-9]
+ let plate=9
+ for(let i=0;i<data.length;i+=7){
+  assert.ok(data[i+6]>=0&&data[i+6]<sign.paints.length)
+  for(let k=0;k<3;k++){low[k]=Math.min(low[k],data[i+k]);high[k]=Math.max(high[k],data[i+k])}
+  // Only the plate reaches this far from the post at this height.
+  if(Math.abs(data[i])>.2&&data[i+1]>.5)plate=Math.min(plate,data[i+1])
+ }
+ // It stands on the road and in the middle of it all, and its size is the one it tells.
+ assert.ok(low[1]>=0&&low[1]<.01)
+ assert.ok(Math.abs(low[0]+high[0])<.01&&Math.abs(high[0]-sign.half[0])<.01&&Math.abs(high[1]-sign.height)<.01)
+ // The small drawings have a shorter post. The large one is 2.2 plates tall.
+ const ratio=high[1]/(high[1]-plate)
+ assert.ok(ratio>2.1&&ratio<2.3,`${ratio}`)
+ // It is no car, so nobody can draw it.
+ assert.ok(![...garage,...fleet].includes(sign)&&named(sign.name)<0)
+ assert.ok(!html.includes('indexOf(sign)'))
 })
 
 test('every hitbox follows the outline of its own car',()=>{
