@@ -858,7 +858,7 @@ test('flowers hide distant traffic from CPU drivers only while they are inside t
 test('the cardboard circle takes five seconds per rival per second to extend its own ultimate',()=>{
  for(const hz of [30,120]){
   const r=traffic(),p=r.player,[front,back,miss]=r.rivals
-  seat(p,box);seat(back,cloud)
+  seat(p,box);seat(back,coupe)
   Object.assign(front,{s:p.s+9,ultimateAt:80})
   Object.assign(back,{s:p.s+lapLength-7,ultimateAt:60})
   Object.assign(miss,{s:p.s+ringRadius-1,x:6,ultimateAt:90})
@@ -871,7 +871,7 @@ test('the cardboard circle takes five seconds per rival per second to extend its
    step(r,0,1/hz)
   }
   assert.ok(Math.abs(front.ultimateAt-85)<1e-9)
-  assert.ok(Math.abs(back.ultimateEnd-70)<1e-9&&back.ghost)
+  assert.ok(Math.abs(back.ultimateEnd-70)<1e-9&&onFire(r,back))
   assert.equal(miss.ultimateAt,90)
   assert.equal(p.ultimateEnd,85)
   front.s=p.s+40;back.s=p.s+60;miss.s=p.s+80
@@ -913,17 +913,16 @@ test('a CPU box catches a ready player from behind and clears the effect outside
 
 test('ten active seconds become four after one second inside, with no further drain',()=>{
  const {r,p,c}=rival(box,{s:28,think:10})
- seat(p,cloud)
  activateUltimate(r)
  r.time+=5
  activateUltimate(r,c)
  drive(r,1)
- assert.ok(p.ghost&&Math.abs(p.ultimateEnd-r.time-4)<1e-9)
+ assert.ok(Math.abs(p.ultimateEnd-r.time-4)<1e-9)
  assert.ok(Math.abs(c.ultimateEnd-r.time-19)<1e-9)
  drive(r,1)
  assert.ok(inDrain(r,p)&&p.ultimateEnd===70&&c.ultimateEnd===85)
  drive(r,3)
- assert.ok(!p.ghost&&!p.ultimateEnd&&Math.abs(cooldownLeft(r)-60)<1e-9)
+ assert.ok(!p.ultimateEnd&&Math.abs(cooldownLeft(r)-60)<1e-9)
 })
 
 test('drain requires strictly more than five seconds at the tick, active or stored',()=>{
@@ -1100,6 +1099,106 @@ test('a ghost and the cars it meets drive on exactly as if they were alone',()=>
  const {contacts,rivals}=met.r
  assert.ok(!Object.keys(contacts).some(key=>Number(key)<met.r.cars.length),'no contact with the player')
  for(const c of rivals)assert.ok(!c.respawnAt)
+})
+
+test('the cloud car fades into a ghost, and is all there again at the moment it turns solid',()=>{
+ for(const player of [true,false])for(const hz of [30,120]){
+  const r=traffic(),c=player?r.player:r.rivals[0],seen=[]
+  seat(c,cloud);c.ultimateAt=60
+  const run=seconds=>{for(let i=0;i<Math.round(seconds*hz);i++){step(r,0,1/hz);seen.push(c.veil)}}
+  activateUltimate(r,c)
+  assert.ok(c.ghost&&c.veil===0)
+  run(.2)
+  assert.ok(c.veil>.3&&c.veil<.5)
+  run(.4)
+  assert.equal(c.veil,1)
+  run(13.4)
+  assert.ok(c.veil===1&&c.ghost)
+  // It comes back during the last second, while it is still a ghost.
+  run(.6)
+  assert.ok(c.veil>.3&&c.veil<.6&&c.ghost)
+  run(.4-1/hz)
+  assert.ok(c.veil<.05&&c.ghost)
+  run(1/hz)
+  assert.ok(c.veil===0&&!c.ghost)
+  assert.ok(seen.every((v,i)=>!i||Math.abs(v-seen[i-1])<=1/hz/.5+1e-9),'no jumps')
+ }
+ // Both renderers show the car by that level.
+ const opacity=Function(/const opacity=.*/.exec(html)[0]+';return opacity')()
+ assert.ok(opacity({})===1&&opacity({veil:0,ghost:true})===1&&opacity({veil:1})===.5&&opacity({veil:.5})===.75)
+ assert.ok(opacity({veil:1,respawnAt:5})===0&&opacity({blink:.25})===.25&&opacity({alpha:.3,veil:1})===.3)
+})
+
+test('the brown circle cannot touch a ghost, stored charge or active time',()=>{
+ for(const player of [true,false]){
+  const r=traffic(),q=r.rivals[0],[ghost,brown]=player?[r.player,q]:[q,r.player]
+  r.cars.length=2;r.rivals.length=1
+  seat(ghost,cloud);seat(brown,box)
+  ghost.ultimateAt=brown.ultimateAt=60
+  activateUltimate(r,ghost)
+  r.time++
+  activateUltimate(r,brown)
+  const hold=seconds=>{for(let i=0;i<Math.round(seconds*120);i++){place(brown,500,0,40);place(ghost,506,0,40);step(r,0,1/120)}}
+  hold(3)
+  assert.ok(ghost.ghost&&!inDrain(r,ghost)&&ghost.ultimateEnd===75&&brown.ultimateEnd===76)
+  // It has to be solid again first.
+  r.time=70;brown.ultimateEnd=90
+  hold(5.5)
+  assert.ok(!ghost.ghost&&inDrain(r,ghost)&&brown.ultimateEnd===90)
+ }
+ // A CPU box does not waste its circle on one.
+ const {r,p,c}=rival(box,{s:25,v:40})
+ seat(p,cloud)
+ activateUltimate(r)
+ step(r,0,1/120)
+ assert.ok(!c.ultimateEnd)
+})
+
+test('a missile that loses the cloud car goes for the car in front of it, not for one behind',()=>{
+ // Somebody has slipped in between the blue car and the cloud car by then.
+ const r=hunt([60,90,-20],cloud),[ghost,front,between]=r.rivals
+ activateUltimate(r)
+ const [m]=r.missiles
+ assert.equal(m.target,ghost)
+ chase(r,.6)
+ between.s=r.player.s+20
+ ghost.ultimateAt=60;activateUltimate(r,ghost)
+ step(r,0,1/120)
+ assert.equal(m.target,front)
+ chase(r,5,()=>r.missiles.length>0)
+ assert.ok(front.respawnAt>0&&!ghost.respawnAt&&!between.respawnAt)
+ // With nobody in front of it, somebody behind it will have to do.
+ const last=hunt([60,-40,-900],cloud),[slip,behind]=last.rivals
+ activateUltimate(last)
+ assert.equal(last.missiles[0].target,slip)
+ chase(last,.3)
+ slip.ultimateAt=60;activateUltimate(last,slip)
+ chase(last,6,()=>last.missiles.length>0)
+ assert.ok(behind.respawnAt>0&&!slip.respawnAt&&!last.player.respawnAt)
+ // From the start it locks on to whoever is in front of a ghost.
+ const early=hunt([30,60,-20],cloud),[spook,then]=early.rivals
+ spook.ultimateAt=60;activateUltimate(early,spook)
+ activateUltimate(early)
+ assert.equal(early.missiles[0].target,then)
+})
+
+test('a ghost leaves oil and the sword where they are, but a sword that it already has vanishes at once',()=>{
+ const {r,c}=spill(cloud),[q]=r.puddles
+ c.ultimateAt=60
+ drive(r,.3)
+ activateUltimate(r,c)
+ for(let i=-6;i<=6;i+=.5){place(c,q.s+i,q.x);step(r,0,1/120);assert.ok(!q.holder&&!c.slick)}
+ // The sword on its way to the roof, and in it.
+ for(const stuck of [false,true]){
+  const it=duel(cloud);plant(it)
+  until(it.r,()=>stuck?it.r.sword.stuck:it.r.sword.holder)
+  const {sword}=it.r,end=(answer(it),it.q.ultimateEnd)
+  assert.ok(it.q.ghost&&sword.holder===it.q)
+  step(it.r,0,1/120)
+  assert.equal(sword.goneAt,it.r.time)
+  drive(it.r,.15)
+  assert.ok(!it.r.sword&&it.q.ghost&&it.q.ultimateEnd===end&&!it.q.respawnAt)
+ }
 })
 
 test('a burning coupe cannot blow up a ghost, on ignition or afterwards',()=>{
