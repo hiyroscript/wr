@@ -1,7 +1,7 @@
 // Run with node --test. Keep the game playable from a single HTML file.
 const {test}=require('node:test')
 const assert=require('node:assert/strict')
-const {html,garage,fleet,game,named}=require('./race.cjs')
+const {html,garage,fleet,signal,game,named}=require('./race.cjs')
 const coupe=named('red coupe'),halo=named('black hoop-wing car'),truck=named('flower monster truck'),turtle=named('turtle car'),raider=named('armoured muscle car'),cloud=named('cloud car'),gray=named('graphite sports car'),box=named('cardboard box car'),hotrod=named('blue hot rod'),clock=named('flying clock car')
 const {road,gap,step,seat,brief,activateUltimate,tapAgain,onFire,shielded,shieldRadius,shieldHeight,circleOwner,inBloom,inDrain,ringRadius,onAutopilot,onOil,aim,pierced,landing,pull,plunge,vanishing,reward,steered,lie,spread,wetness,cooldownLeft,blinkTime,topSpeed,boosted,burn,refill,swell,settle,laps,lapLength,finish,teleportDistance,sidestep,clearOf}=game
 // Every driver has a car by the time the countdown starts. The seed keeps the rivals'
@@ -105,13 +105,33 @@ test('the police wagon is in the game, but no racer can get it',()=>{
  }
  assert.ok(!html.includes('data-car="police wagon"'))
  // Both car painters know it, after everything that a race can already hold.
- assert.match(html,/models=\[\.\.\.garage,sword,missile,\.\.\.fleet\]/)
+ assert.match(html,/models=\[\.\.\.garage,sword,missile,\.\.\.fleet,signal\]/)
  // It fits them too: 38 paints, and corners that a 16 bit index can reach.
  assert.ok(police.paints.length<=38)
  for(const {data,indices} of [police.shell,police.nose,police.tail,police.hood,police.belly,...police.wheels.flatMap(w=>[w.mesh,w.low,w.line])]){
   assert.ok(data.length/7<65536&&data.every(Number.isFinite)&&indices.every(i=>i<data.length/7))
   for(let i=6;i<data.length;i+=7)assert.ok(data[i]>=0&&data[i]<police.paints.length)
  }
+})
+
+test('the traffic light fits both car painters, stands on its foot and shows red over yellow over green',()=>{
+ const {shell:{data,indices},paints,height,half,extent}=signal,ends=[0,1,2].map(()=>[Infinity,-Infinity])
+ assert.ok(paints.length<=38&&data.length/7<65536&&data.every(Number.isFinite)&&indices.every(i=>i<data.length/7))
+ // How high the bright reds, yellows and greens of the lenses lie.
+ const heights={red:[],yellow:[],green:[]}
+ for(let i=0;i<data.length;i+=7){
+  assert.ok(data[i+6]>=0&&data[i+6]<paints.length)
+  assert.ok(Math.abs(Math.hypot(data[i+3],data[i+4],data[i+5])-1)<1e-3)
+  ends.forEach((e,k)=>{e[0]=Math.min(e[0],data[i+k]);e[1]=Math.max(e[1],data[i+k])})
+  const [r,g,b]=paints[Math.floor(data[i+6])]
+  if(r>240?g<b+60||g>180:g>200)heights[r<200?'green':g<b+60?'red':'yellow'].push(data[i+1])
+ }
+ assert.ok(Math.abs(ends[1][0])<1e-6&&Math.abs(ends[1][1]-height)<1e-6)
+ assert.ok(Math.abs(ends[0][0]+ends[0][1])<1e-6&&Math.abs(ends[0][1]-half[0])<1e-6)
+ // The software painter crops to EXTENT, which has to leave room for the ink too.
+ extent.forEach(([a,b],k)=>assert.ok(a<ends[k][0]-signal.ink[0]&&b>ends[k][1]+signal.ink[0]))
+ const {red,yellow,green}=heights
+ assert.ok(Math.min(...red)>Math.max(...yellow)&&Math.min(...yellow)>Math.max(...green)&&green.length)
 })
 
 test('every hitbox follows the outline of its own car',()=>{
