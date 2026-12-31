@@ -531,34 +531,160 @@ test('the turtle sees through flowers only while its shield is up, whoever goes 
  }
 })
 
-test('a shielded turtle leaves the oil on the road for the next car',()=>{
+test('a shielded turtle takes oil along, but it comes off at once and leaves the steering alone',()=>{
+ for(const blinking of [false,true]){
+  const {r,c}=spill(turtle),[q]=r.puddles
+  c.ultimateAt=60
+  activateUltimate(r,c)
+  if(blinking)c.ultimateEnd=r.time+.5
+  place(c,q.s,q.x)
+  step(r,0,1/120)
+  assert.ok(shielded(r,c)&&q.holder===c&&q.end===r.time&&!(c.slick>r.time))
+  assert.equal(steered(c,1,r.time),1)
+  // It dries up under the turtle, so the next car finds nothing.
+  place(c,q.s-10,q.x)
+  const next=Object.assign(solo(q.s,q.x).player,{phase:0,ultimateAt:Infinity})
+  seat(next,halo)
+  r.cars.push(next);r.rivals.push(next)
+  drive(r,.7)
+  assert.ok(!r.puddles.includes(q)&&!(next.slick>r.time)&&!(c.slick>r.time))
+ }
+ // Oil that it had picked up before comes off as the shield goes up.
  const {r,c}=spill(turtle),[q]=r.puddles
- c.ultimateAt=60
  place(c,q.s,q.x)
  step(r,0,1/120)
- assert.ok(shielded(r,c)&&onOil(r,c,q)&&!q.holder&&!c.slick)
- place(c,q.s-10,q.x)
- const next=Object.assign(solo(q.s,q.x).player,{phase:0,ultimateAt:Infinity})
- seat(next,halo)
- r.cars.push(next);r.rivals.push(next)
- step(r,0,1/120)
- assert.equal(q.holder,next)
- assert.equal(next.slick,r.time+5)
+ assert.ok(q.holder===c&&steered(c,1,r.time)===-1)
+ c.ultimateAt=60
+ activateUltimate(r,c)
+ assert.ok(steered(c,1,r.time)===1&&q.end===r.time)
 })
 
-test('a puddle under the player takes hold on the first step without the shield',()=>{
- const {r,p,c}=rival(gray,{s:35})
+test('a puddle takes hold of the player as soon as the shield is gone, and not a step before',()=>{
+ for(const late of [false,true]){
+  const {r,p,c}=rival(gray,{s:35})
+  seat(p,turtle)
+  activateUltimate(r)
+  r.time=74
+  activateUltimate(r,c)
+  const [q]=r.puddles
+  r.time=75-(late?.5:1.5)/120
+  place(p,q.s,q.x)
+  step(r,0,1/120)
+  assert.ok(q.holder===p&&shielded(r)===!late)
+  assert.equal(p.slick>r.time,late)
+ }
+})
+
+// How far a car stays from the centre of the shield.
+function room(shell,c){
+ const t=road(shell.s),x=t.x+shell.x*t.cos,z=t.z-shell.x*t.sin
+ return Math.min(...corners(c).flatMap(P=>P.map(([a,b],i)=>{
+  const [u,v]=P[(i+1)%P.length],dx=u-a,dz=v-b,f=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz)))
+  return Math.hypot(a+f*dx-x,b+f*dz-z)
+ })))
+}
+// The turtle with its shield fully up at 300 metres, and a rival with nothing on its mind.
+function dome(model,player=true){
+ const r=traffic(),q=r.rivals[0],[shell,c]=player?[r.player,q]:[q,r.player]
+ r.cars.length=2;r.rivals.length=1
+ seat(shell,turtle);seat(c,model)
+ shell.ultimateAt=60;c.ultimateAt=1e9
+ place(shell,280,0,40);place(c,900,0,40)
+ activateUltimate(r,shell)
+ drive(r,.5)
+ assert.equal(shell.shell,1)
+ place(shell,300,0,40)
+ return {r,shell,c}
+}
+
+test('rivals run into the green shield from every side, not into the turtle inside it',()=>{
+ for(const player of [true,false])for(const model of [coupe,truck,box]){
+  // Behind, in front and on both sides: just clear of it, and just inside it.
+  for(const [along,across] of [[-1,0],[1,0],[0,-1],[0,1]])for(const near of [false,true]){
+   const {r,shell,c}=dome(model,player),d=shieldRadius+(near?-.05:.05)
+   place(c,300+along*(d+(along<0?nose(model):tail(model))),across*(d+wide(model)),40)
+   // Its widest point need not be level with the middle of the shield.
+   for(let i=0;across&&i<9;i++)c.x-=across*(room(shell,c)-d)
+   step(r,0,1e-7)
+   assert.equal(Object.keys(r.contacts).length>0,near)
+   assert.ok(room(shell,c)>shieldRadius-.01&&!c.respawnAt&&!shell.respawnAt)
+  }
+  // It bounces off the back at full speed and never gets inside.
+  const {r,shell,c}=dome(model,player)
+  place(c,290,.4,64)
+  let least=9
+  for(let i=0;i<180;i++){step(r,0,1/120);least=Math.min(least,room(shell,c))}
+  assert.ok(least>shieldRadius-.03&&least<shieldRadius+.1,least)
+  assert.ok(!c.respawnAt&&!shell.respawnAt&&shared(shell,c)===0)
+ }
+ // Without the shield they get right up to the turtle itself.
+ const r=traffic(),p=r.player,c=r.rivals[0]
  seat(p,turtle)
- activateUltimate(r)
- r.time=74
- activateUltimate(r,c)
- const [q]=r.puddles
- place(p,q.s,q.x)
- r.time=75-2/120
- step(r,0,1/120)
- assert.ok(shielded(r)&&!q.holder&&!p.slick)
- step(r,0,1/120)
- assert.ok(!shielded(r)&&q.holder===p&&p.slick===r.time+5)
+ place(p,300,0,40);place(c,300,wide(turtle)+wide(c.model)+.02,40)
+ step(r,0,1e-7)
+ assert.ok(!Object.keys(r.contacts).length&&room(p,c)<shieldRadius-1)
+})
+
+test('the shield eases cars that are already alongside out of the way as it goes up',()=>{
+ for(const player of [true,false])for(const side of [-1,1]){
+  const r=traffic(),q=r.rivals[0],[shell,c]=player?[r.player,q]:[q,r.player]
+  r.cars.length=2;r.rivals.length=1
+  seat(shell,turtle);seat(c,coupe)
+  shell.ultimateAt=60;c.ultimateAt=1e9
+  place(shell,300,0,40);place(c,300,side*(wide(turtle)+wide(coupe)+.05),44)
+  activateUltimate(r,shell)
+  assert.ok(shielded(r,shell)&&shell.shell===0,'it protects from the start')
+  let most=0
+  for(let i=0;i<72;i++){
+   const x=c.x-shell.x
+   step(r,0,1/120)
+   most=Math.max(most,Math.abs(c.x-shell.x-x))
+  }
+  assert.ok(room(shell,c)>shieldRadius-.03&&most<.08,'no jump: '+most)
+  assert.ok(!c.respawnAt&&!shell.respawnAt)
+ }
+})
+
+test('the shield is there for rivals only: the turtle gets as close to the barrier as ever',()=>{
+ for(const side of [-1,1]){
+  const r=solo(300,0,40),p=r.player,x=side*(wall-wide(turtle)-.01)
+  seat(p,turtle)
+  r.time=60
+  place(p,300,x,40)
+  activateUltimate(r)
+  for(let i=0;i<120;i++){place(p,p.s,x,40);step(r,0,1/120);assert.ok(!p.blocked&&!p.bump&&Math.abs(p.x-x)<.02)}
+  assert.equal(p.shell,1)
+ }
+})
+
+test('the shield protects to the very end, while it blinks',()=>{
+ for(const player of [true,false])for(const left of [2.9,1.1,.3,.03]){
+  const a=dome(coupe,player),{r,shell,c}=a
+  r.time=shell.ultimateEnd-left
+  c.ultimateAt=0
+  place(c,300-shieldRadius-nose(coupe)-.002,0,60)
+  activateUltimate(r,c)
+  step(r,0,1/120)
+  assert.ok(onFire(r,c)&&shielded(r,shell)&&!shell.respawnAt&&!c.respawnAt&&shell.bump>0)
+  const b=dome(halo,player)
+  b.r.time=b.shell.ultimateEnd-left
+  b.c.ultimateAt=0
+  place(b.c,270.5,0,40)
+  activateUltimate(b.r,b.c);activateUltimate(b.r,b.c)
+  assert.ok(b.c.respawnAt&&!b.shell.respawnAt)
+ }
+ // Both the player's and a rival's are drawn by the same fade and blink.
+ assert.match(html,/shield\(g,cam,car,r\.time,guard\(car\)\)/)
+ assert.match(html,/shield\(g,cam,p,r\.time,guard\(p\)\)/)
+ // Its strength over time, taken from the page.
+ const guard=Function('r','reduced','raising','ease','clamp','cos',/const guard=(c=>\{[\s\S]*?\n  \})/.exec(html)[0]+';return guard')
+ const r={time:0},look=guard(r,{matches:false},.45,k=>k*k*(3-2*k),(v,a,b)=>Math.max(a,Math.min(b,v)),Math.cos)
+ const at=t=>{r.time=t;return look({ultimateStart:60,ultimateEnd:75})}
+ assert.equal(at(60),0);assert.ok(at(60.2)>.2&&at(60.2)<.6);assert.equal(at(61),1);assert.equal(at(71.9),1)
+ const dips=(from,to)=>{let n=0,dark=false;for(let t=from;t<to;t+=1/240){const k=at(t);assert.ok(k>.2,'still visible');if(k<.4&&!dark)n++;dark=k<.4}return n}
+ assert.equal(dips(72,74),6)
+ assert.equal(dips(74,74.8),5)
+ assert.ok(at(74.999)<.01)
 })
 
 test('the truck carries a circle for the whole speed bonus and keeps its own view clear',()=>{
@@ -2316,7 +2442,7 @@ test('a rival takes the sword along and it goes through the roof a moment later'
  assert.ok(!inBloom(r,q),'the ultimate works again')
 })
 
-test('the clock car and a ghost drive through the sword, and a shield breaks it',()=>{
+test('the clock car and a ghost drive through the sword, and a shield takes it along but it vanishes at once',()=>{
  const own=duel(gray);plant(own)
  Object.assign(own.r.sword,{s:own.me.s+8,x:0})
  drive(own.r,1)
@@ -2326,8 +2452,13 @@ test('the clock car and a ghost drive through the sword, and a shield breaks it'
  assert.ok(spook.q.s>spook.r.sword.s+5&&!spook.r.sword.holder&&!spook.r.sword.goneAt)
  const shell=duel(turtle);answer(shell);plant(shell)
  until(shell.r,()=>shell.r.sword.goneAt)
- assert.ok(!shell.r.sword.holder&&shielded(shell.r,shell.q))
- assert.ok(gap(shell.r.sword,shell.q)>1.5,'at the edge of the shield')
+ const {sword}=shell.r
+ assert.ok(sword.holder===shell.q&&sword.goneAt===sword.takenAt&&sword.goneAt===shell.r.time&&shielded(shell.r,shell.q))
+ assert.ok(sword.along>1.5,'at the edge of the shield')
+ // It is gone in a blink and never gets to the roof.
+ const end=shell.q.ultimateEnd
+ drive(shell.r,.15)
+ assert.ok(!shell.r.sword&&!sword.stuck&&shell.q.ultimateEnd===end&&!shell.q.respawnAt)
 })
 
 test('with the sword in its roof the red coupe blows itself up, and so does the hot rod',()=>{
