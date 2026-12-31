@@ -1361,7 +1361,8 @@ test('oil catches a car exactly where the two outlines on the road meet',()=>{
   const hit=onOil(r,c,q),at=lie(q),size=spread(r,q),t=road(c.s),u=Math.cos(c.heading),v=Math.sin(c.heading)
   // Anything within two centimetres of the edge may go either way.
   let found=false
-  for(let a=-1.3;a<1.3&&!found;a+=.02)for(let b=-1.9;b<1.7&&!found;b+=.02){
+  const [side,back,front]=[c.hitbox.tread.map(p=>Math.abs(p[0])),c.hitbox.tread.map(p=>-p[1]),c.hitbox.tread.map(p=>p[1])].map(l=>Math.max(...l)+.03)
+  for(let a=-side;a<side&&!found;a+=.02)for(let b=-back;b<front&&!found;b+=.02){
    if(c.hitbox.tread.every(([X,Z,n,m])=>(a-X)*n+(b-Z)*m<=(hit?.02:-.02)))
     found=wet(q,at,size,t.x+c.x*t.cos+a*u+b*v,t.z-c.x*t.sin-a*v+b*u)
   }

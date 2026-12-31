@@ -4875,8 +4875,8 @@ const crop=(ring,level,way=1)=>ring.flatMap((p,i)=>{const q=ring[(i+1)%ring.leng
 class Clockwork extends Rod{
  constructor(){super(place)}
  // A gear with spokes over a dark opening, raised off the panel.
- gear(on,[x,y],r,n,{lift=1.4,tone=bronze,cut=l=>l,turn=0,sides=on.sides,spokes=4,hole=.62}={}){
-  const o={cell:60,sides},put=(l,mat,k)=>this.art(on,cut(l),mat,k,o)
+ gear(on,[x,y],r,n,{lift=1.4,tone=bronze,cut=l=>l,turn=0,sides=on.sides,spokes=4,hole=.62,cell=60}={}){
+  const o={cell,sides},put=(l,mat,k)=>this.art(on,cut(l),mat,k,o)
   put(cog(x,y,r+1.3,n,.17,turn),ink,lift-.4);put(cog(x,y,r,n,.17,turn),tone,lift);put(ellipse(x,y,r*hole),tar,lift+.3)
   for(let i=0;i<spokes;i++){const a=turn+tau*i/spokes,at=(q,d)=>[x+q*cos(a)-d*sin(a),y+q*sin(a)+d*cos(a)],w=r*.09;put([at(0,-w),at(r*(hole+.06),-w*1.5),at(r*(hole+.06),w*1.5),at(0,w)],tone,lift+.6)}
   put(ellipse(x,y,r*.27,r*.27,14),tone,lift+.8);put(ellipse(x,y,r*.12,r*.12,10),ink,lift+1.1)
@@ -4924,19 +4924,19 @@ const flank=(c,t)=>run(ribs.map(f=>f(c)),t)
 
 function flanks(m){
  const cs=seq(last*3+1,i=>i/3),ts=seq(19,i=>i/18)
- m.loft(ts.map(t=>cs.map(c=>flank(c,t))),(j,i)=>j<2&&cs[i]>2?pale:j>15?honey:yellow,{out:([x,y,s])=>[x,(y-90)*.7,min(0,s-200)*.6]})
+ m.loft(ts.map(t=>cs.map(c=>flank(c,t))),(j,i)=>i<7||i<11&&j<5?yellow+.5:j<2?pale:j>15?honey:yellow,{out:([x,y,s])=>[x,(y-90)*.7,min(0,s-200)*.6]})
  const side=look(flank,[0,last,68],[0,1,24],'side'),fill=(l,mat,k=.6,o)=>m.fill(side,L(path(l,3)),mat,k,{cell:10,...o}),draw=(l,w,mat=ink,k=1.2,o)=>m.stroke(side,L(l),w,mat,k,o)
  // Light along the ridge, and the darker foot of the fender and the haunch.
  fill([[176,546,1],[190,529],[206,519.6],[230,513],[260,511],[290,511],[318,513,1],[300,516],[270,516],[244,517],[222,521],[204,527],[190,535]],pale)
  fill([[176,576,1],[192,566],[208,558],[222,552],[238,546],[252,540.5],[270,536],[290,533.6],[326,533,1],[325,537],[312,551],[300,567],[295,575,1]],amber,.7);fill([[176,576,1],[192,566],[208,558],[222,552],[238,546,1],[226,556],[216,567],[211,575,1]],honey,.9)
  fill([[494,529,1],[530,528],[580,528],[640,531,1],[664,539,1],[560,539.5,1],[546,541],[534,549],[520,564],[506,581],[499,591,1],[484,592,1],[476,580,1],[486,565],[493,550]],amber,.7)
- fill([[521,509.5,1],[545,509],[570,510.5],[600,515],[630,523],[652,532,1],[624,526],[594,519.5],[566,516],[540,514]],pale,.8)
+ fill([[478,508.4,1],[521,508.6],[545,509],[570,510.5],[600,515],[630,523],[652,532,1],[624,526],[594,519.5],[566,516],[530,512.4]],pale,.8)
  fill([[322,527,1],[328,519],[345,517.4],[356,520],[358,524],[350,527.4],[336,528]],amber,.8)
  fill([[326,586.6,1],[488,586.6,1],[486,590.6,1],[328,590.6,1]],pale,.8);fill([[328,590.6,1],[486,590.6,1],[484,594,1],[330,594,1]],amber,.8)
  // Creases in brown, and the shut lines of the door.
- draw([[179,541.4],[200,530.6],[225,523],[250,519],[285,517.2],[323,517.6]],1.7,line,1.2,{taper:t=>min(1,4*t)});draw([[211,573.4],[222,561],[240,548.6],[260,540],[285,535],[310,533],[342,532.4]],1.8,line,1.2,{taper:t=>min(1,6*(1-t))})
- draw([[404,517.6],[440,516.8],[480,515.4],[520,515],[560,517],[600,522.4],[642,532.6]],1.7,line,1.4,{taper:tips})
- draw([[313,508],[320.6,512],[325.6,521],[327.6,529],[326,535.4],[312,551],[300,566],[294.6,573.6]],2,ink,1.6);draw([[472,508.6],[480,512.6],[488,519],[493,526],[494,534]],2,ink,1.6)
+ const crease=rail([3,.535],[3.24,.521],[3.64,.501],[4.03,.479],[4.43,.446],[5.14,.405],[6.15,.39],[7.3,.37]);m.tube(seq(23,i=>[...flank(3.05+i*.19,crease(3.05+i*.19)),.95*min(1,(i+1)/5)]),line+.5,{n:6,k:0});draw([[211,573.4],[222,561],[240,548.6],[260,540],[285,535],[310,533],[342,532.4]],1.8,line,1.2,{taper:t=>min(1,6*(1-t))})
+ m.tube(seq(25,i=>[...flank(7.1+i/4,1/3),.95*tips(i/24)]),line+.5,{n:6,k:0})
+ draw([[313,508],[320.6,512],[325.6,521],[327.6,529],[326,535.4],[312,551],[300,566],[294.6,573.6]],2,ink,1);draw([[472,508.6],[480,512.6],[488,519],[493,526],[494,534]],2,ink,1)
  // The ridge stands clear of the bonnet as far as the screen.
  m.tube([[143,.5],[152,1.2],[168,1.4],[185,1.3],[205,1],[225,.6],[240,.2]].map(([s,r])=>{const [x,y]=belt(s);return [x-1,y+.4,s,r]}),ink+.5,{n:5,k:3})
  door(m,side)
@@ -4946,11 +4946,11 @@ function door(m,side){
  const frame=[[309,574],[312,565],[322,550],[336,537],[350,531.4],[372,529.6],[430,528],[474,527.4],[486,529.4],[492.6,535],[493,545],[488,558],[480,570],[472,578],[461,581.6],[446,582.2],[430,582.4],[415,582.6],[400,582.8],[385,583],[370,583.2],[355,583.4],[340,583.6],[328,583.6],[318,583.4],[311.4,580]]
  const pane0=[[320.6,574],[324,566],[334,552],[344,543],[356,538.4],[380,537],[430,535.4],[468,534.8],[478.6,536.4],[482,542],[479,553],[472,565],[465,573.4],[456,576.4],[438,577],[420,577.4],[405,577.4],[390,577.4],[375,577.5],[360,577.5],[345,577.6],[334,577.6],[326,577.6]]
  const ring=L(path([...frame,frame[0]],3)).slice(0,-1),hole=L(path([...pane0,pane0[0]],3)).slice(0,-1),o={cell:16}
- m.slab(side,ring,yellow,{h:3,bevel:1.6,edge:(x,y)=>y>.35?pale:y<-.35?amber:honey,rim:2.6,cell:12})
- m.art(side,inset(hole,-4.6),honey,3.3,o);m.art(side,inset(hole,-3.4),yellow,3.5,o);m.art(side,inset(hole,-2),ink,3.7,o)
- const flat=m.panel((s,y)=>[129+(y-78)*.05,y,s],[400,100],[1,0,0]),f={cell:80};m.art(flat,inset(hole,-2.2),ink,0,f);m.art(flat,hole,tar,.3,f);m.art(flat,L([[352,540],[384,538],[362,577],[326,577]]),soot,.6,f)
+ m.slab(side,ring,yellow,{h:2,bevel:1.3,edge:(x,y)=>y>.35?pale:y<-.35?amber:honey,rim:2.6,cell:12})
+ m.art(side,inset(hole,-4.6),honey,2.2,o);m.art(side,inset(hole,-3.4),yellow,2.4,o);m.art(side,inset(hole,-2),ink,2.6,o)
+ const flat=m.panel((s,y)=>[128.4-(y-108)**2*.0034+1.2*smooth(440,500,s),y,s],[400,100],[1,0,0]),f={cell:22};m.art(flat,inset(hole,-2.2),ink,0,f);m.art(flat,hole,tar,.3,f);m.art(flat,L([[352,540],[384,538],[362,577],[326,577]]),soot,.6,f)
  const [low]=L([[0,576.6]]).map(p=>p[1]),cut=l=>crop(crop(l,low),657-538,-1)
- m.gear(flat,L([[389.6,574]])[0],28,16,{lift:1.4,cut,turn:.1,hole:.58,spokes:6});m.gear(flat,L([[441,555.4]])[0],25,13,{lift:1.9,turn:.12,hole:.58,cut});m.fill(flat,L(hard([[322,576.2],[466,576.2],[458,579],[326,579]])),gilt,1.2,f)
+ m.gear(flat,L([[389.6,574]])[0],28,16,{...f,lift:1.4,cut,turn:.1,hole:.58,spokes:6});m.gear(flat,L([[441,555.4]])[0],25,13,{...f,lift:1.9,turn:.12,hole:.58,cut});m.fill(flat,L(hard([[322,576.2],[466,576.2],[458,579],[326,579]])),gilt,1.2,f)
 }
 
 // The bonnet, swept from the clock back to the screen.
@@ -4967,17 +4967,19 @@ function bonnet(m,front){
  const lip=(k,d)=>{const [x,y,s]=hood(0,k),low=106;return d?[x*.985,low-2,s+6]:[x,min(y-1,low),s-1]},edge=seq(15,i=>i/14)
  front.loft([edge.map(k=>hood(.002,k)),edge.map(k=>blend(hood(0,k),lip(k),.5)),edge.map(k=>lip(k)),edge.map(k=>lip(k,1))],(j,i)=>j<1?yellow:j<2?honey:ink,{out:[0,0,-1]})
  const wall=(x,y)=>[x,y,132+max(0,x-46)*.46],on=front.panel(wall,[50,95],[0,0,-1])
- front.loft([0,.4,1].map(v=>[30,46,56,64,72,82,92].map(x=>wall(x,lerp(70,105,v)))),(j,i)=>j<1?pitch:earth,{out:[0,0,-1]})
- for(const [l,mat,k] of [[[[156,866],[165,866],[162,893],[153,893]],ink,.5],[[[157.6,868],[163,868],[160.4,890],[155.4,890]],copper,.9],[[[149,875],[169,875],[169,883],[149,883]],ink,.6],[[[151,877],[167,877],[167,881],[151,881]],bronze,1.2]])front.fill(on,A(hard(l)),mat,k,{cell:40})
+ front.loft([0,.4,1].map(v=>[30,46,56,64,72,82,92].map(x=>wall(x,lerp(70,105,v)))),(j,i)=>j<1?pitch:iron,{out:[0,0,-1]})
+ // Bodywork between the lip and the lamps.
+ front.loft([[107,107,107],[113,115,115]].map(l=>l.map((y,i)=>{const x=60+11*i;return [x,y,wall(x)[2]-3]})),amber+.5,{out:[0,0,-1]})
+ for(const [l,mat,k] of [[[[156,866],[165,866],[162,893],[153,893]],ink,.5],[[[157.6,868],[163,868],[160.4,890],[155.4,890]],bronze,.9],[[[149,875],[169,875],[169,883],[149,883]],ink,.6],[[[151,877],[167,877],[167,881],[151,881]],brass,1.2]])front.fill(on,A(hard(l)),mat,k,{cell:40})
  const plan=look(hood,[0,1,26],[0,1.02,16],'plan'),fill=(l,mat,k,o)=>m.fill(plan,l,mat,k,{cell:9,step:14,...o}),draw=(l,w,mat,k,o)=>m.stroke(plan,l,w,mat,k,o)
  fill(path([[57,130,1],[64,150],[74,180],[84,214],[92,246],[99,286,1],[88,262],[78,228],[68,194],[58,160]],3),honey,.6)
  // The shut line runs from the clock to the corners of the screen.
- draw([[0,138],[30,138.4],[37,142],[42,150],[56,205],[67,257],[73,268],[88,284],[99,297]],2,line,1.2)
+ draw([[0,138],[14,138.8],[26,141],[35,145.6],[41.4,153],[56,205],[67,257],[73,268],[88,284],[99,297]],2,line,1.2)
  // A dark well in the bonnet with three gears, in a raised frame.
  const well=[[0,160],[20,160.6],[29,164],[32,172],[44,214],[55,250],[55.6,257],[52,259],[36,254.6],[18,252],[0,251.6]],whole=l=>path([...l,...l.slice(1,-1).reverse().map(([x,s])=>[-x,s]),l[0]],2).slice(0,-1),plane=look(hood,[0,1,26],[-1.02,1.02,32],'plan',{sides:once}),o={cell:9,step:16}
  m.art(plane,inset(whole(well),-6.4),amber,.8,o);m.art(plane,inset(whole(well),-5),pale,1,o);m.art(plane,inset(whole(well),-2.4),ink,1.3,o);m.art(plane,whole(well),tar,1.6,o)
  m.gear(plane,[24,226],23,13,{lift:2,sides:once,turn:.1});m.gear(plane,[-23,228],23,13,{lift:2.2,sides:once,turn:.3});m.gear(plane,[2,190],25,13,{lift:2.5,sides:once,turn:.2,spokes:3})
- m.wire(seq(17,i=>{const k=(i/8-1)*.56,[x,y]=hood(.88,k);return [x,y+2.2,262-6*(1-(i/8-1)**2)]}),2.4,gilt,{sides:once})
+ m.tube(seq(17,i=>{const e=i/8-1,[x,y]=hood(.88,e*.6);return [x,y+.6,263-6*(1-e*e),.2+1.9*(1-e**6)]}),(t,a)=>a<.2||a>.8?pale:yellow,{n:8,k:0,sides:once,axis:[0,1,0]})
 }
 
 // The screen, the roof and the pillars down to the tail.
@@ -4992,7 +4994,7 @@ const roof=(u,k)=>{const j=abs(k),s=lerp(338+17*j*j,499-7*j*j,u),[x,y]=eave(max(
 const back=(s,k)=>{const [x,y]=eave(s);return [(x-3)*k,y-3+rail([490,14],[515,9],[545,3],[580,-3],[620,-7],[680,-5])(s)*(1-k*k),s+7*(1-k*k)*(1-smooth(495,560,s))]}
 function cabin(m){
  const us=[0,.03,.07,.12,.18,.25,.33,.41,.49,.55,.61,.67,.73,.79,.85,.91,.96,1],vs=[-.05,0,.2,.4,.6,.8,.93,1,1.25,1.6,2.4]
- m.loft(us.map(u=>vs.map(v=>pillar(u,v))),yellow,{out:([x,y])=>[x,(y-130)*.6,0]})
+ m.loft(us.map(u=>vs.map(v=>pillar(u,v))),(j,i)=>i>7?yellow+.5:yellow,{out:([x,y])=>[x,(y-130)*.6,0]})
  const ks=[0,.15,.3,.45,.6,.72,.84,.93,1]
  m.loft([0,.03,.08,.16,.26,.38,.5,.62,.74,.86,.95,1].map(u=>ks.map(k=>roof(u,k))),(j,i)=>j<2?pale:yellow,{out:[0,1,0]})
  m.loft([-.06,0,.15,.3,.45,.6,.75,.9,1].map(v=>ks.map(k=>screen(k,v))),glass,{out:[0,.6,-1]})
@@ -5041,40 +5043,42 @@ function bumper(m,tail){
  const ys=[60,64,66.5,69,73,80,88,96,104,110,114,116,117.4,118.4,119],n=44,from=y=>fromSide(leading(y))
  const starts=ys.map(from),grid=ys.map((y,j)=>seq(n+1,i=>flare(lerp(starts[j],tailing.long,i/n),y)))
  const cut=30,tone=(j,skirt=tar)=>j<3?skirt:j<5?amber:j<12?yellow:pale
- m.loft(grid.map((r,j)=>[[r[0][0]-13,r[0][1],r[0][2]-1],...r.slice(0,cut+1)]),j=>tone(j),{out:[1,0,.3]});tail.loft(grid.map(r=>r.slice(cut)),j=>tone(j,tar+.5),{out:([x,,s])=>[x*.4,0,1]})
+ m.loft(grid.map((r,j)=>[[r[0][0]-13,r[0][1],r[0][2]-1],...r.slice(0,cut+1)]),j=>tone(j),{out:[1,0,.3]});tail.loft(grid.map(r=>r.slice(cut)),(j,i)=>tone(j,grid.at(-1)[cut+i][0]<58?tar+.5:tar),{out:([x,,s])=>[x*.4,0,1]})
  // The deck between the rear window and the lip of the tail.
  tail.loft([...[646,658,669].map(s=>seq(8,i=>[i*14,121.4-(s-646)*.07-(i*14)**2*.0002,s])),seq(8,i=>flare(fromRear(i*14),118.6))],yellow,{out:[0,1,0]})
  tail.tube([[96,119.6,656,3],[94,118.6,668,3.4],[89,117.4,680,3.4],[80,116.6,690,3]],yellow+.5,{n:8,k:2})
  const on={sides:both,f:flare,at:(a,y,lift=0)=>{const e=.5,p=flare(a,y),q=unit(cross(diff(flare(a+e,y),flare(a-e,y)),diff(flare(a,y+e),flare(a,y-e)))),k=q[0]*tailing.way(a)[0]+q[2]*tailing.way(a)[1]<0?-1:1;return [along(p,q,k*lift),scale(q,k)]}}
  const S=l=>L(l).map(([s,y,c])=>[fromSide(s),y,c]),B=l=>R(l).map(([x,y,c])=>[fromRear(max(-1.6,x)),y,c]),o={cell:9,step:12}
- const put=(l,mat,k=.6)=>tail.art(on,l,mat,k,o),draw=(l,w,mat,k=1,q)=>tail.stroke(on,l,w,mat,k,q)
- // One dark window runs from the side round to the tail lamps.
+ const put=(l,mat,k=.6,to=tail)=>to.art(on,l,mat,k,o),draw=(l,w,mat,k=1,q)=>tail.stroke(on,l,w,mat,k,q)
+ // One dark window runs from the side round to the tail lamps. The side of it is
+ // part of the shell, as it shows from the front too.
  const window=[...S(hard([[541.6,578.6],[561,557.4],[572,553.4],[640,552.4]])),...B(hard([[724,864.6],[690,864.6],[676,865]])),...B([[668.6,868]]),...B(hard([[655,892.6],[660,896],[700,896.6],[745,896]])),...S(hard([[640,579.4]]))].map(p=>p.slice(0,2))
- put(inset(window,-3.6),amber,.5);put(inset(window,-2.4),ink,.8);put(window,tar,1.1)
- put(S([[548,575.6],[564,560],[576,557],[600,556.6],[584,575.6]]),soot,1.3);put([...S([[612,576]]),...S([[628,556]]),...B([[742,868],[716,868],[722,893],[742,892]])],soot,1.3)
+ put(inset(window,-3.6),amber,.5,m);put(inset(window,-2.4),ink,.8,m);put(window,tar,1.1,m)
+ put(S([[548,575.6],[564,560],[576,557],[600,556.6],[584,575.6]]),soot,1.3,m);put([...S([[612,576]]),...S([[628,556]]),...B([[742,868],[716,868],[722,893],[742,892]])],soot,1.3,m)
  // A cyan light on the side and a red one behind.
- const bar=(l,mat,k)=>put(l,mat,k)
- bar(S([[594,573.4],[605,558.6],[672,558.6],[664,573.4]]),abyss,1.5);bar(S([[598,572],[608,560],[670,560],[661,572]]),teal,1.7);bar(S([[602,571],[610,561.4],[668,561.4],[660,571]]),cyan,1.9)
- bar(S([[609.6,561.8],[667,561.8],[664.4,565],[607.4,565]]),white,2.1);bar(S([[605,567.4],[662.4,567.4],[659.6,570.6],[602.4,570.6]]),white,2.1)
+ const bar=(l,mat,k,to)=>put(l,mat,k,to)
+ bar(S([[594,573.4],[605,558.6],[672,558.6],[664,573.4]]),abyss,1.5,m);bar(S([[598,572],[608,560],[670,560],[661,572]]),teal,1.7,m);bar(S([[602,571],[610,561.4],[668,561.4],[660,571]]),cyan,1.9,m)
+ bar(S([[608.6,562.6],[665.6,562.6],[664,564.8],[607,564.8]]),white,2.1,m);bar(S([[605,567.6],[661.6,567.6],[660,569.8],[603.4,569.8]]),white,2.1,m)
  bar(B([[666,888.6],[672,870],[740,870],[736,888.6]]),burnt,1.5);bar(B([[668,887.4],[676,871.6],[738.6,871.6],[734,887.4]]),cherry,1.7);bar(B([[669,886.4],[677,872.6],[738,872.6],[732.6,886.4]]),red,1.9)
  bar(B([[677.4,873.4],[737,873.4],[735.6,878.4],[675,878.4]]),lamp,2.1);bar(B([[672.6,881],[734.4,881],[732.4,886],[670.4,886]]),lamp,2.1);bar(B([[678.6,874.6],[736,874.6],[735,877.4],[677,877.4]]),white,2.3);bar(B([[674,882],[733.4,882],[732,885],[672.4,885]]),white,2.3)
  // Light under the lamps, and the dark notch below the reactor.
  put([...B([[655,898.4],[765,898.4]]),...S([[600,581.6],[600,584]]),...B([[765,901],[653,901]])].map(p=>p.slice(0,2)),pale,.6)
  draw([...B([[640,865],[646,878],[652,893],[656,899]])],6,amber,.55,{taper:tips})
- const plate=tail.panel((x,y)=>[x,y,699.4-(y<108?tuck(y)[1]:0)],[0,100],[0,0,1],once),dark=(l,mat,k)=>tail.art(plate,mirror(l.map(([x,y])=>[x,270-(y-677)/1.151])),mat,k,{cell:9})
+ const plate=tail.panel((x,y)=>[x,y,700.4-(y<108?tuck(y)[0]:0)],[0,100],[0,0,1],once),dark=(l,mat,k)=>tail.art(plate,mirror(l.map(([x,y])=>[x,270-(y-677)/1.151])),mat,k,{cell:9})
  dark([[34.6,851],[31.4,872],[24.6,890],[20.4,898]],ink,.3);dark([[31.4,851],[28.2,871],[22,888],[18,894.4]],tar,.6);tail.art(plate,[[12,106],[27.6,106],[18.6,86],[12,85]],soot,.9,{cell:9,sides:both})
 }
 
 // The bumper is one bead: under the clock, along the front, down to the sill
 // and up again to the tail.
-const face=[0,83],belted=[...[-94,-86,-72,-54,-38,-26].map(a=>[53*cos(a*rad),83+53*sin(a*rad),113.6,4.2]),[54.4,69.8,115,4.5],[61,75.4,118,4.8],[72,77.6,125.6,5],[90,78,136,5.2],[108,77.8,148,5.3],[122,77.2,163,5.4],[131,76.6,182,5.5],[137,76.2,210,5.6],[139.4,76.2,240,5.8],[136.6,76.6,268,6],[131.6,76.4,287,6.2],[127.6,73,297],[124,65,305.6],[119.6,54.6,313.6,5.8],[116.4,47.4,322,5.4],[115,44.8,334,5.2],[114.8,44.2,370,5.2],[114.8,44.2,430,5.2],[115,44.4,468,5.2],[116.6,47,480,5.5],[120,54.4,491],[126,62.6,501],[131.2,71.4,509.6],[135.4,82,519],[138,94,530],[139.4,103.6,541],[140,109,552,6.4],[140.2,111,566,6],[139.8,111.2,585,6],[138.2,111.2,612,6],[134.2,111.4,640,6],[126.6,111.8,664,5.6],[117.6,112.4,679,4.6],[106,113.4,689,3.2],[92,114.4,694.4,1.6],[76,115,696.6,.4]]
+const face=[0,83],belted=[...[-94,-86,-72,-54,-38,-26].map(a=>[53*cos(a*rad),83+53*sin(a*rad),113.6,4.2]),[54.4,69.8,115,4.5],[61,75.4,118,4.8],[72,77.6,125.6,5],[90,78,136,5.2],[108,77.8,148,5.3],[122,77.2,163,5.4],[131,76.6,182,5.5],[137,76.2,210,5.6],[139.4,76.2,240,5.8],[136.6,76.6,268,6],[131.6,76.4,287,6.2],[127.6,73,297],[124,65,305.6],[119.6,54.6,313.6,5.8],[116.4,47.4,322,5.4],[115,44.8,334,5.2],[114.8,44.2,370,5.2],[114.8,44.2,430,5.2],[115,44.4,468,5.2],[116.6,47,480,5.5],[120,54.4,491],[126,62.6,501],[131.2,71.4,509.6],[135.4,82,519],[138,94,530],[139.4,103.6,541],[140,109,552,6.4],[140.2,111,566,6],[139.8,111.2,585,6],[138.2,111.2,612,6],[134.2,111.4,640,6],[126.6,111.8,664,5.6],[117.6,112.4,679,4.6],[106,113.2,688,3.2],[92,112.6,690.4,1.8],[78,111,688.4,.5]]
 function belly(m){
  const bands=[[.66,amber],[.3,pale],[-.34,yellow],[-1,amber]],up=([x,y,s])=>{const w=s<130?1-smooth(47,62,x):0,l=Math.hypot(x,83-y)||1;return unit([-x/l*w,w*(83-y)/l+1-w,0])}
  m.trim(belted.map(([x,y,s,h=6.8])=>[x,y,s,h,min(5,h*.7)]),{bands,n:16,k:3,up,cap:[0,0]})
  // A line above the bead where it runs along the haunch and the tail.
  m.tube(belted.filter(p=>p[2]>524&&p[0]>90).map(([x,y,s,h=5.8])=>{const [u,v]=tailing.way(tailing.find(1,s,0,tailing.long)),d=h*.8+2;return [x-u*d,y+h*.72+1.2,s-v*d,s>690?.2:1.2]}),ink+.5,{n:6,k:3})
+ m.tube(belted.filter(p=>p[2]>180&&p[2]<300).map(([x,y,s,h=5.8],i,l)=>[x-1.7,y+h*.95+.8,s,i&&i<l.length-1?1.3:.3]),ink+.5,{n:6,k:3})
  // Dark under the overhang, so nothing shows between it and the hull.
- const under=belted.slice(5,29);m.loft([under.map(([x,y,s])=>[x-2,y,s]),under.map(([x,y,s])=>[x-3,y-6,s]),under.map(([x,y,s])=>[x*.7,y-9,s])],()=>pitch,{out:[0,-1,0]})
+ const under=belted.slice(5,29);m.loft([under.map(([x,y,s])=>[x-2,y,s]),under.map(([x,y,s])=>[x-3,y-6,s]),under.map(([x,y,s])=>[x*.7,y-9,s])],()=>pitch+.5,{out:[0,-1,0]})
  // The sill: a line of light between the door and the bead.
  const sill=(s,y)=>[116.4-(64-y)*.04,y,s];m.loft([66,58,46].map(y=>seq(9,i=>sill(lerp(317,490,i/8),y))),(j,i)=>burnt,{out:[1,0,0]})
  const on=m.panel(sill,[400,55],[1,0,0]),o={cell:60};for(const [l,mat,k] of [[[[312,593],[496,593],[494,597],[314,597]],ink,.5],[[[320,600],[487,600],[482,607.6],[324,607.6]],ember,.6],[[[322,601],[485,601],[481,606.6],[326,606.6]],flame,.9],[[[323.4,601.8],[483,601.8],[480,605.8],[326.4,605.8]],white,1.2]])m.fill(on,L(hard(l)),mat,k,o)
@@ -5085,7 +5089,7 @@ const plan=outline([[-4,121],[0,121],[30,121.5],[50,123],[66,129],[82,137],[100,
 const levels=rail([27,.28,146,572],[30,.4,138,584],[35,.54,133,598],[39,.67,131,607],[43,.76,129,615],[48,.82,127,624],[56,.875,125,636],[66,.905,123,652],[76,.92,122,672],[90,.925,122,684])
 const tub=(a,y)=>{const [x,s]=plan.at(a),[k,f,b]=levels(y);return [x*k,y,s<400?400-(400-s)*(400-f)/279:400+(s-400)*(b-400)/293]}
 function hull(m,under){
- const ys=[27,30,35,39,43,48,56,66,76,86],n=64
+ const ys=[27,30,35,39,43,48,56,66,76],n=64
  m.loft([seq(n+1,i=>{const [,y,s]=tub(plan.long*i/n,27);return [0,y,s]}),...ys.map(y=>seq(n+1,i=>tub(plan.long*i/n,y)))],(j,i)=>j<4?pitch:tar,{out:([x,y,s])=>[x,(y-60)*2,(s-400)*.5]})
  for(const [s,x,l,low] of [[147,72,31,25]])under.prism([[41,1.04],[33,.92],[27,.7],[low,.4]].map(([y,k])=>ellipse(0,0,x*k,l*k,24).map(([a,b])=>[a,y,s+b])),j=>j?pitch:tar,{sides:once,ends:[tar,pitch]})
  const half=plan.long*.55,on={sides:both,f:tub,at:(a,y,lift=0)=>{const e=.5,p=tub(a,y),q=unit(cross(diff(tub(a+e,y),tub(a-e,y)),diff(tub(a,y+e),tub(a,y-e)))),k=q[0]*plan.way(a)[0]+q[2]*plan.way(a)[1]<0?-1:1;return [along(p,q,k*lift),scale(q,k)]}}
@@ -5115,9 +5119,9 @@ const dial=107
 function clock(m){
  const f=(r,a,d)=>[r*cos(a),face[1]+r*sin(a),dial+d],shine=a=>{const h=cos(a-2);return h>.8?gilt:h>.3?brass:h>-.4?bronze:h>-.85?copper:umber},inside=a=>{const h=cos(a-2);return h>.6?umber:h>-.3?copper:h>-.8?bronze:brass}
  m.turn(f,[[26,39],[14,40],[13,44],[8,46.6],[2,47.4],[-2,46.9],[-4,45.6],[-4.4,44.4],[-3,42.6],[-1,42],[0,41],[0,.1]],[pitch,umber,copper,shine,shine,pale,gilt,inside,ink,sand,cream],{n:48,sides:once,bare:j=>j>6})
- m.turn(f,[[9,45],[4.4,46],[4,49.8],[6,50.4]],ink+.5,{n:48,sides:once})
+ m.turn(f,[[9,45],[2.4,46.8],[2,50.6],[6,51]],ink+.5,{n:48,sides:once})
  const on=m.panel((a,b)=>[-a,face[1]+b,dial],[1,1],[0,0,-1],once,.2),o={cell:80}
- m.art(on,ellipse(0,0,24.6),ink,.4,o);m.art(on,ellipse(0,0,23),earth,.7,o);m.art(on,cog(0,0,20.6,12,.15,.13),copper,1,o);m.art(on,ellipse(0,0,14.6),pitch,1.2,o)
+ m.art(on,ellipse(0,0,24.6),ink,.4,o);m.art(on,ellipse(0,0,23),soot,.7,o);m.art(on,cog(0,0,20.6,12,.15,.13),copper,1,o);m.art(on,ellipse(0,0,14.6),pitch,1.2,o)
  for(let i=0;i<4;i++){const a=i*PI/2,at=(q,d)=>[q*cos(a)-d*sin(a),q*sin(a)+d*cos(a)];m.art(on,[at(8,-1.3),at(21,-1.3),at(21,1.3),at(8,1.3)],bronze,1.4,o)}
  hours.forEach((text,i)=>{
   const a=PI/2-tau*i/12,at=([x,y])=>{const r=32.6+y;return [r*cos(a)+x*sin(a),r*sin(a)-x*cos(a)]}
@@ -5163,18 +5167,19 @@ function reactor(m,tail){
  // The handle over it, and one on each side below the haunches' edge.
  const brassy=tubed(),lit=(t,a)=>{const u=abs((a+.5)%1-.5);return t<.06||t>.94?teal:u<.07||u>.2&&u<.28?white:u<.38?cyan:azure}
  m.tube([[0,190,583,6.4],[0,206,585,6.8],[0,215,592,7],[0,218.6,603,7],[0,218.6,619,7]],brassy,{n:12,k:3,sides:once,axis:[0,1,0]});m.tube([[0,218,617,5.4],[0,214.6,662,5.4]],lit,{n:14,k:4,sides:once,axis:[0,1,0]});m.tube([[0,214.6,660,6.2],[0,212.6,671,6.2],[0,206.6,681,6.2],[0,196,688,6.2]],brassy,{n:12,k:3,sides:once,axis:[0,1,0]})
- m.tube([[52,140,604,6.4],[57,140,624,6.4],[59.4,139.6,644,6.4],[58,137.4,662,6.4],[52,133,677,6.4],[43,127.6,688,6.2],[33,122,693,6]],brassy,{n:12,k:3,axis:[0,1,0]})
+ m.tube([[52,140,604,6.4],[57,140,624,6.4],[59.4,139.6,644,6.4],[58,137.2,660,6.4],[53,131.6,674,6.4],[46.4,122.4,684,6.2],[41,111,688,5.6]],brassy,{n:12,k:3,axis:[0,1,0]})
  // Pipes from the roof, and one from below into the notch in the tail.
  m.tube([[33,197,482,6.4],[31,193.6,500,6.8],[26,184,526,7],[19,172,554,7]],brassy,{n:10,k:2,axis:[0,1,0]});m.brick([-7,7],[164,188],[500,552],{top:taupe,wall:umber},{b:1.5,sides:once,warp:([x,y,s])=>[x,y+(526-s)*.36,s]})
- tail.tube([[0,137,640,7.4],[0,137.6,655,7.6],[0,135,671,7.8],[0,126,684,8],[0,110,690,8],[0,84,691,8.4]],(t,a)=>{const u=abs((a+.5)%1-.5);return u<.12?brass:u<.3?bronze:copper},{n:12,k:3,sides:once,axis:[0,1,0]})
- const cap=tail.panel((x,y)=>[x,y,699.4],[0,90],[0,0,1],once);tail.art(cap,[[-10.6,96],[10.6,96],[9,79],[5,76.4],[-5,76.4],[-9,79]],ink,.4,{cell:40});tail.art(cap,[[-8.6,96],[8.6,96],[7,81],[4,78.6],[-4,78.6],[-7,81]],copper,.8,{cell:40});tail.art(cap,[[-4,88],[4,88],[2,85],[-2,85]],gilt,1.1,{cell:40})
+ const notch=tail.panel((x,y)=>[x,y,699.4-(y<108?tuck(y)[0]:0)],[0,90],[0,0,1],once);tail.art(notch,[[-11.4,118],[11.4,118],[11.4,88],[9.4,82.6],[5,80],[-5,80],[-9.4,82.6],[-11.4,88]],ink,2.2,{cell:9})
+ tail.tube([[0,130,691,8.2],[0,115,696,8.6],[0,103,696.4,8.8],[0,92,693.6,8.8],[0,85.6,690.6,8],[0,82,688.8,5],[0,81.4,688.4,.4]],(t,a)=>{const u=abs((a+.5)%1-.5);return u<.05?gilt:u<.13?brass:u<.24?bronze:copper},{n:20,k:3,sides:once,axis:[0,0,1]})
 }
 
 // A ring of numerals round an hourglass that leans back, under a hoop.
 const hub=437
 function ornament(m){
  const f=(r,a,d)=>[r*cos(a),d,hub+r*sin(a)],shade=a=>{const h=(a/tau*12+.5)%1;return h<.1?umber:h>.3&&h<.8?bronze:copper}
- m.turn(f,[[203,55],[203,61],[204.4,62],[214.4,62],[216,60.6],[216,55.6],[214.6,54.4],[203,55]],[umber,copper,shade,pale,brass,gilt,copper],{n:72,sides:once})
+ // Its inner wall is in two halves, so that the outer one is the longest.
+ m.turn(f,[[203,55],[203,61],[204.4,62],[214.4,62],[216,60.6],[216,55.6],[214.6,54.4],[209,54.6],[203,55]],[umber,copper,shade,pale,brass,gilt,copper,copper],{n:72,sides:once})
  const wall=m.panel((a,y)=>[62*cos(a/62),y,hub-62*sin(a/62)],[0,209],[1,0,0],once,.2)
  // The panel is wound from the right, so its outside has to be told apart.
  const outside={sides:once,f:wall.f,at:(a,y,lift=0)=>{const q=[cos(a/62),0,-sin(a/62)];return [along(wall.f(a,y),q,lift),q]}}
