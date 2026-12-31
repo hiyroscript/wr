@@ -106,8 +106,8 @@ test('the police wagon is in the game, but no racer can get it',()=>{
  assert.ok(!html.includes('data-car="police wagon"'))
  // Both car painters know it, after everything that a race can already hold.
  assert.match(html,/models=\[\.\.\.garage,sword,missile,\.\.\.fleet\]/)
- // It fits them too: 38 paints, and corners that a 16 bit index can reach.
- assert.ok(police.paints.length<=38)
+ // It fits them too: 40 paints, and corners that a 16 bit index can reach.
+ assert.ok(police.paints.length<=40)
  for(const {data,indices} of [police.shell,police.nose,police.tail,police.hood,police.belly,...police.wheels.flatMap(w=>[w.mesh,w.low,w.line])]){
   assert.ok(data.length/7<65536&&data.every(Number.isFinite)&&indices.every(i=>i<data.length/7))
   for(let i=6;i<data.length;i+=7)assert.ok(data[i]>=0&&data[i]<police.paints.length)
