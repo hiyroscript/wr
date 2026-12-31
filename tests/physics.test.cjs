@@ -2398,12 +2398,13 @@ test('the first car on a puddle takes it along and steers the wrong way for exac
  assert.equal(r.puddles.length,0)
 })
 
-test('oil swaps left and right for the player, and nothing else',()=>{
+test('oil swaps left and right for the player, and changes nothing else about the way the car drives',()=>{
  function run(slick,turn){
   const r=solo(20,0,40),p=r.player
   r.time=60;p.slick=slick
-  drive(r,.4,turn,120,true,true)
-  const {slick:_,...rest}=p
+  drive(r,.4,turn,120,true)
+  // The tank has a test of its own.
+  const {slick:_,oiled,fuel,spent,...rest}=p
   return rest
  }
  for(const turn of [-1,1])assert.deepEqual(run(65,turn),run(0,-turn))
@@ -2418,6 +2419,81 @@ test('oil swaps left and right for the player, and nothing else',()=>{
  assert.ok(p.lock<-.9)
  drive(r,5,1)
  assert.ok(p.lock>.9)
+})
+
+test('a puddle with two seconds left still works for five seconds',()=>{
+ for(const left of [4,2,.1]){
+  const {r,p,c}=spill(),[q]=r.puddles
+  p.leaks=0
+  drive(r,5-left)
+  assert.ok(!q.holder&&Math.abs(q.end-r.time-left)<1e-9)
+  place(c,q.s,q.x)
+  step(r,0,1/120)
+  assert.ok(q.holder===c&&Math.abs(c.slick-r.time-5)<1e-9&&q.end===c.slick)
+  drive(r,5-1/120)
+  assert.equal(steered(c,1,r.time),-1)
+  step(r,0,1/120)
+  assert.equal(steered(c,1,r.time),1)
+ }
+})
+
+test('oil cuts the boost off and keeps the tank empty for as long as it swaps the steering',()=>{
+ for(const [hz,held] of [[120,true],[120,false],[30,true]]){
+  const r=solo(20,0,50),p=r.player
+  r.time=60
+  const go=(seconds,boost)=>{for(let i=0;i<Math.round(seconds*hz);i++)step(r,0,1/hz,false,boost)}
+  go(.5,held)
+  assert.ok(p.boost===held&&p.fuel>.7)
+  p.slick=r.time+5
+  // The boost stops at once and the meter runs down quickly rather than jumping.
+  step(r,0,1/hz,false,held)
+  assert.ok(!p.boost&&p.spent&&p.fuel>.6)
+  go(.4,held)
+  assert.equal(p.fuel,0)
+  while(steered(p,1,r.time)<0){
+   assert.ok(!p.boost&&p.spent&&p.fuel===0)
+   // Neither holding the button nor a new press brings it back.
+   step(r,0,1/hz,false,Math.floor(r.time*4)%2>0)
+  }
+  assert.ok(Math.abs(r.time-65.5)<1/hz+1e-9)
+  // Then it refills as after any empty tank.
+  go(refill-.1,false)
+  assert.ok(p.spent&&p.fuel>.9)
+  go(.2,false)
+  assert.ok(!p.spent&&p.fuel===1)
+  step(r,0,1/hz,false,true)
+  assert.ok(p.boost)
+ }
+})
+
+test('oil that comes off at once leaves the tank alone, and the autopilot keeps its boost',()=>{
+ for(const model of [coupe,turtle]){
+  const {r,p,c}=spill(model),[q]=r.puddles
+  p.leaks=0
+  drive(r,.5)
+  c.ultimateAt=0;activateUltimate(r,c)
+  place(c,q.s,q.x)
+  drive(r,.2)
+  assert.ok((q.holder===c||!r.puddles.includes(q))&&c.fuel===1&&!c.spent)
+ }
+ // Oil stays on its tyres, so the driver gets it back together with the swapped steering.
+ const r=solo(300,0,55),p=r.player
+ seat(p,raider)
+ r.time=60;p.slick=64
+ activateUltimate(r)
+ p.ultimateEnd=62
+ drive(r,1)
+ assert.ok(p.boost&&p.fuel>.5)
+ drive(r,1.5)
+ assert.ok(!onAutopilot(p)&&!p.boost&&p.fuel===0&&p.spent)
+ drive(r,2)
+ assert.ok(p.fuel>0)
+ // A gray car that slides on its own oil loses its boost as well.
+ const it=stab(gray)
+ it.q.leaks=0;answer(it)
+ assert.ok(it.q.slick>it.r.time)
+ drive(it.r,.5)
+ assert.ok(it.q.fuel===0&&it.q.spent)
 })
 
 test('driving on a second puddle starts another five seconds',()=>{
