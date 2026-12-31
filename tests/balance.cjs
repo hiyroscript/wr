@@ -104,7 +104,7 @@ function race({level,seed,player,quiet}){
   }
  }
  for(const c of r.rivals)for(const [key,n] of Object.entries(c.mind.counts))for(let i=1;i<=n;i++){
-  out.calls++;if(isSound(c.mind.units,Math.floor(luck(c.mind.seed,key+'#'+i)*1e5)))out.sound++
+  out.calls++;if(isSound(c.mind.units,Math.floor(luck(c.mind.seed,key+'#'+i)*1e5),circuit))out.sound++
  }
  out.place=r.place;out.time=time(r,r.player);out.rivals=r.rivals.map(c=>time(r,c));out.done=r.done
  return out
