@@ -795,3 +795,54 @@ test('rivals make up their minds about one and the same moment',t=>{
  }
  assert.deepEqual(run([0,1,2,3]),run([3,2,1,0]))
 })
+
+// ---- Kumo ----
+
+test('every driver knows both tracks: the quick line cuts the bends of the one it is on',()=>{
+ const seen={}
+ for(const circuit of ['city','kumo','city']){
+  newRace({circuit})
+  const at=Array.from({length:180},(_,i)=>line(20*i))
+  assert.ok(at.every(x=>Math.abs(x)<=4.7+1e-9))
+  // It is smooth, also over the finish line, and the same on every lap.
+  for(let s=0;s<lapLength;s+=5)assert.ok(Math.abs(line(s+5)-line(s))<1.2&&Math.abs(line(s+lapLength)-line(s))<1e-9,`${circuit} ${s}`)
+  if(seen[circuit])assert.deepEqual(at,seen[circuit])
+  seen[circuit]=at
+  const bends=new Map()
+  for(let s=0;s<lapLength;s+=10){const b=cornerAhead(s);bends.set(b.id,b)}
+  assert.equal([...bends.keys()].filter(id=>id<10).length,10)
+  for(const b of bends.values()){
+   const s=(b.from+b.to)/2,{k}=road(s)
+   assert.ok(Math.sign(k)===b.way&&Math.abs(Math.abs(k)-b.k)<.0004,`${circuit}: the bend at ${s}`)
+   // The tight ones are cut on the inside.
+   if(b.k>.0065)assert.ok(line(s)*b.way>4,`${circuit}: the line at ${s}`)
+  }
+ }
+ assert.notDeepEqual(seen.city,seen.kumo)
+})
+
+test('all four levels race through the loop of Kumo without a scrape, and the smarter ones are faster',()=>{
+ const times=levels.map(level=>{
+  const r=newRace({circuit:'kumo',level,seed:4}),{loopStart,loopEnd}=game,loops=new Map(r.rivals.map(c=>[c,0]))
+  r.cars.forEach((c,i)=>{seat(c,i);c.ultimate=null})
+  // The player stays at the start, so that nobody waits for it.
+  let least=99,most=0,rail=0
+  const start=r.time
+  while(r.rivals.some(c=>c.s<2*lapLength)&&r.time<140){
+   place(r.player,-24,-1.65,0);r.player.ghost=true
+   const before=r.rivals.map(c=>c.s)
+   step(r,0,1/60)
+   r.rivals.forEach((c,i)=>{
+    assert.ok(Number.isFinite(c.s)&&Number.isFinite(c.x))
+    most=Math.max(most,Math.abs(c.x));if(c.blocked)rail++
+    const u=c.s%lapLength;if(u>loopStart&&u<loopEnd)least=Math.min(least,c.v)
+    if(before[i]%lapLength<loopEnd&&u>=loopEnd)loops.set(c,loops.get(c)+1)
+   })
+  }
+  assert.ok([...loops.values()].every(n=>n>=2),'twice round the loop')
+  assert.ok(rail<30&&most<7.4&&least>38,`${rail} ${most} ${least}`)
+  return r.rivals.reduce((t,c)=>t+r.time-start-(c.s-2*lapLength)/60,0)/3
+ })
+ assert.ok(times[0]>times[1]&&times[1]>times[3]&&times[2]>times[3],times.join())
+ newRace()
+})

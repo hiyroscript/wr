@@ -3213,3 +3213,64 @@ test('four-car races with every ultimate record three laps and finish with steer
  assert.deepEqual(seen,new Set([coupe,halo,cloud,raider,gray,truck,turtle,box,hotrod,clock]))
  assert.ok(wrecks>0&&caught>0&&stabbed>0)
 })
+
+test('Kumo closes at 3.6 km with a full vertical loop and separate entry and exit',()=>{
+ const {loopStart,loopEnd}=game
+ game.newRace({circuit:'kumo'})
+ const start=road(0),a=road(loopStart),b=road(loopEnd),top=road((loopStart+loopEnd)/2)
+ assert.equal(lapLength/topSpeed,60)
+ let length=0
+ for(let s=1;s<=lapLength;s++){
+  const t=road(s),last=road(s-1),d=Math.hypot(t.x-last.x,t.z-last.z,t.h-last.h)
+  assert.ok(Math.abs(1-d)<.001,'continuous at '+s)
+  length+=d
+ }
+ assert.ok(Math.abs(lapLength-length)<.1)
+ assert.ok(Math.abs(road(lapLength).angle-start.angle-2*Math.PI)<1e-8)
+ assert.ok(Math.hypot(a.x-b.x,a.z-b.z)>2*wall)
+ assert.ok(top.h-a.h>100&&Math.abs(top.loop-Math.PI)<1e-8)
+ for(const [part,angle] of [[.25,Math.PI/2],[.75,Math.PI*1.5],[.999,2*Math.PI]]){
+  const t=road(loopStart+(loopEnd-loopStart)*part+lapLength)
+  assert.ok(Math.abs(t.loop-angle)<.02)
+ }
+ // Returning to the other course restores its hills and direction.
+ game.newRace()
+ assert.equal(road(0).h,10)
+ assert.equal(road(loopStart).loop,undefined)
+})
+
+test('on vertical pavement cars and their abilities stay separated along the surface',()=>{
+ const r=game.newRace({circuit:'kumo'}),p=r.player,q=r.rivals[0]
+ for(const c of r.cars)seat(c,coupe)
+ r.time=0
+ const s=game.loopStart+90
+ place(p,s,0);place(q,s+16,0)
+ assert.ok(Math.abs(road(p.s).z-road(q.s).z)<3)
+ assert.equal(game.inCircle(r,p,q),false)
+ step(r,0,1/120)
+ assert.equal(Object.keys(r.contacts).length,0)
+ place(q,s+3+lapLength,0)
+ assert.ok(game.inCircle(r,p,q))
+ step(r,0,1/120)
+ assert.ok(Object.keys(r.contacts).length)
+ game.newRace()
+})
+
+test('Kumo takes about a minute per clean lap and CPUs drive through the loop on all three laps',()=>{
+ const r=game.newRace({circuit:'kumo'}),p=r.player
+ r.cars.forEach(c=>{seat(c,coupe);c.ultimate=null})
+ // Follow the centre without boost and let the rivals choose their own lines.
+ for(let i=0;i<210*120&&!r.done;i++){
+  const t=road(p.s),ahead=road(p.s+.25*p.v)
+  const steer=ahead.k*p.v/(1.3-.66*p.v/topSpeed)-5.5*(p.course-t.angle)-.096*p.x-.2*(p.yaw-t.k*p.v)
+  step(r,Math.max(-1,Math.min(1,steer)),1/120)
+  assert.ok(r.cars.every(c=>Number.isFinite(c.s)&&Math.abs(c.x)<wall))
+ }
+ assert.ok(r.done&&r.splits.length===laps+1)
+ for(let i=1;i<=laps;i++){
+  const seconds=r.splits[i]-r.splits[i-1]
+  assert.ok(seconds>59&&seconds<(i===1?63:61),String(seconds))
+ }
+ assert.ok(r.rivals.every(c=>c.s>2*lapLength+game.loopEnd))
+ game.newRace()
+})

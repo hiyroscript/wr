@@ -30,7 +30,7 @@ async function open(browser,{width,height,touch=false},options={}){
 const look=p=>p.evaluate(()=>{
  const box=e=>{const {left,top,right,bottom}=e.getBoundingClientRect();return {left,top,right,bottom,x:(left+right)/2,y:(top+bottom)/2}}
  const id=name=>document.getElementById(name),style=getComputedStyle
- return {online:box(id('online')),classic:box(id('classic')),level:box(id('level')),dial:box(id('dial')),rail:box(id('rail')),tools:box(id('tools')),
+ return {online:box(id('online')),classic:box(id('classic')),tracks:!id('tracks').hidden,city:box(id('city')),kumo:box(id('kumo')),level:box(id('level')),dial:box(id('dial')),rail:box(id('rail')),tools:box(id('tools')),
   stops:[...document.querySelectorAll('.stop')].map(e=>({...box(e),colour:style(e).backgroundColor,chosen:e.classList.contains('chosen')})),
   names:[...document.querySelectorAll('#names span')].map(e=>({...box(e),text:e.textContent})),
   name:id('levelName').textContent,value:id('range').value,spoken:id('range').getAttribute('aria-valuetext'),
@@ -41,6 +41,14 @@ const look=p=>p.evaluate(()=>{
 const near=(a,b,by=1)=>assert.ok(Math.abs(a-b)<=by,`${a} and ${b}`)
 const apart=(a,b,by=0)=>a.right+by<=b.left||b.right+by<=a.left||a.bottom+by<=b.top||b.bottom+by<=a.top
 const picture=async(p,name)=>{if(folder)await p.screenshot({path:join(resolve(folder),name.replace(/ /g,'-')+'.png')})}
+// Through Classic Race and the track picker to the race, with a click or a finger.
+async function start(p,press,track='city'){
+ let v=await look(p)
+ await press(v.classic.x,v.classic.y);await p.waitForTimeout(350)
+ v=await look(p);assert.ok(v.home&&v.tracks)
+ await press(v[track].x,v[track].y);await p.waitForTimeout(200)
+ assert.ok(!(await look(p)).home)
+}
 const chose=(v,i)=>{
  assert.equal(v.name,levels[i]);assert.equal(v.spoken,levels[i]);assert.equal(v.value,String(i))
  assert.deepEqual(v.stops.map(s=>s.chosen),levels.map((_,k)=>k===i))
@@ -92,6 +100,8 @@ const checks={
   const tree=await p.getByRole('slider',{name:'CPU Intelligence'}).getAttribute('aria-valuetext')
   assert.equal(tree,'Brutal')
   await p.keyboard.press('Shift+Tab');await p.keyboard.press('Enter')
+  await p.waitForTimeout(300);v=await look(p);assert.ok(v.home&&v.tracks&&v.focused==='city')
+  await p.keyboard.press('Enter')
   await p.waitForTimeout(200);assert.ok(!(await look(p)).home)
   assert.equal(await p.getByRole('slider').count(),0)
   await close()
@@ -107,12 +117,11 @@ const checks={
    await touch('touchStart',[v.stops[0].x,v.rail.y]);await touch('touchCancel');await p.waitForTimeout(120);chose(await look(p),0)
    await p.touchscreen.tap(v.stops[2].x,v.stops[2].y);chose(await look(p),2)
    v=await look(p);assert.ok(v.home&&!v.scrolls)
-   await p.touchscreen.tap(v.classic.x,v.classic.y);await p.waitForTimeout(150)
-   assert.ok(!(await look(p)).home)
+   await start(p,(x,y)=>p.touchscreen.tap(x,y))
    await close()
   }
  },
- async 'race, result, Change difficulty and race again'(browser){
+ async 'race, result, both ways back from it and race again'(browser){
   // A copy of the page whose race the test can reach. Nothing else about it differs.
   const {p,close}=await open(browser,screens.portrait,{serviceWorkers:'block'})
   await p.route(page,async route=>{
@@ -121,11 +130,12 @@ const checks={
   })
   await p.goto(page);await p.waitForFunction(()=>window.peek&&!document.getElementById('modes').hidden)
   await p.waitForTimeout(450)
-  const minds=()=>p.evaluate(()=>window.peek().rivals.map(c=>c.mind.units))
+  const minds=()=>p.evaluate(()=>window.peek().rivals.map(c=>c.mind.units)),tap=(x,y)=>p.touchscreen.tap(x,y),circuit=()=>p.evaluate(()=>window.peek().circuit)
   let v=await look(p)
-  await p.touchscreen.tap(v.stops[3].x,v.stops[3].y);await p.touchscreen.tap(v.classic.x,v.classic.y)
+  await p.touchscreen.tap(v.stops[3].x,v.stops[3].y);await start(p,tap,'kumo')
   await p.waitForFunction(()=>window.peek().time>.5,null,{timeout:60000})
   assert.deepEqual(await minds(),[1331,1331,1331])
+  assert.equal(await circuit(),'kumo')
   await picture(p,'race brutal')
   const end=async()=>{
    await p.evaluate(()=>window.peek().cars.forEach((c,i)=>c.s=3*3600-60-15*i))
@@ -133,17 +143,27 @@ const checks={
   }
   await end();await picture(p,'result')
   const change=p.getByRole('button',{name:'Change difficulty'})
-  const b=await change.boundingBox();assert.ok(b.height>=44&&b.x>=0&&b.x+b.width<=390)
+  const other=p.getByRole('button',{name:'Change track'})
+  for(const [width,height] of [[844,390],[320,568],[390,844]]){
+   await p.setViewportSize({width,height});await p.waitForTimeout(100)
+   const [b,q]=[await change.boundingBox(),await other.boundingBox()]
+   for(const v of [b,q])assert.ok(v.height>=44&&v.x>=0&&v.y>=0&&v.x+v.width<=width&&v.y+v.height<=height,`${width}`)
+   assert.ok(b.x+b.width<q.x&&Math.abs(b.y-q.y)<1)
+  }
   await change.tap();await p.waitForTimeout(200)
   v=await look(p);chose(v,3)
-  assert.ok(v.home&&v.theme==='#5a37b6'&&v.focused==='range'&&v.drawn==='')
+  assert.ok(v.home&&!v.tracks&&v.theme==='#5a37b6'&&v.focused==='range')
   await picture(p,'home again')
-  await p.touchscreen.tap(v.stops[0].x,v.stops[0].y);await p.touchscreen.tap(v.classic.x,v.classic.y)
+  await p.touchscreen.tap(v.stops[0].x,v.stops[0].y);await start(p,tap)
   await p.waitForFunction(()=>window.peek().time>.5,null,{timeout:60000})
   assert.deepEqual(await minds(),[1000,1000,1000])
   // A tap anywhere else on the result still starts the next race on the same level.
   await end();await p.touchscreen.tap(195,700);await p.waitForTimeout(200)
   v=await look(p);assert.ok(!v.home&&!await p.evaluate(()=>window.peek().done));assert.deepEqual(await minds(),[1000,1000,1000])
+  // The other button keeps the level too.
+  await p.waitForFunction(()=>window.peek().time>.5,null,{timeout:60000});await end();await other.tap();await p.waitForTimeout(350)
+  v=await look(p);assert.ok(v.home&&v.tracks);await tap(v.kumo.x,v.kumo.y);await p.waitForTimeout(200)
+  assert.ok(!(await look(p)).home&&await circuit()==='kumo');assert.deepEqual(await minds(),[1000,1000,1000])
   await close()
  }
 }

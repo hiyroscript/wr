@@ -7,11 +7,14 @@
 //   node tests/balance.cjs steering        steering alone, no boost and no ultimates
 //   node tests/balance.cjs trace 3 7       what the rivals think in one race (level, seed)
 //   node tests/balance.cjs cost            time that the simulation takes
+//
+// Add kumo at the end for the other track. Without it, everything is about the city.
 const {fork}=require('node:child_process')
 const {availableParallelism}=require('node:os')
 const {garage,named,game}=require('./race.cjs')
-const {newRace,step,seat,road,line,gap,intelligence,isSound,luck,lapLength,finish,activateUltimate,tapAgain}=game
+const {step,seat,road,line,gap,intelligence,isSound,luck,lapLength,finish,activateUltimate,tapAgain}=game
 const names=intelligence.map(l=>l.name),models=garage.length
+const circuit=process.argv.includes('kumo')?'kumo':'city',newRace=options=>game.newRace({circuit,...options})
 
 // ---- Players ----
 
@@ -202,7 +205,7 @@ function spread(kind,jobs,cores=Math.max(1,Math.min(availableParallelism(),jobs.
  return new Promise((done,fail)=>{
   const results=[];let next=0,left=jobs.length
   for(let k=0;k<cores;k++){
-   const child=fork(__filename);let mine=-1
+   const child=fork(__filename,[circuit]);let mine=-1
    const give=()=>{if(next<jobs.length){mine=next++;child.send([kind,jobs[mine]])}else child.kill()}
    child.on('message',v=>{results[mine]=v;left--;give();if(!left)done(results)})
    child.on('error',fail);child.on('exit',code=>{if(code)fail(new Error('A worker stopped'))})
@@ -215,7 +218,7 @@ const share=(n,of)=>of?(100*n/of).toFixed(1)+'%':'–'
 const table=rows=>{const wide=rows[0].map((_,i)=>Math.max(...rows.map(r=>String(r[i]).length)));for(const r of rows)console.log(r.map((v,i)=>i?String(v).padStart(wide[i]):String(v).padEnd(wide[i])).join('  '))}
 
 async function main(){
- const [part='all',a,b]=process.argv.slice(2),wants=name=>part===name||part==='all'
+ const [part='all',a,b]=process.argv.slice(2).filter(word=>word!=='kumo'),wants=name=>part===name||part==='all'
  if(wants('chances')){
   const n=Number(a)||60,jobs=[]
   for(const name in situations)for(let level=0;level<4;level++)jobs.push({level,name,from:0,to:n})

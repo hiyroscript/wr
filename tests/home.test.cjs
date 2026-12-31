@@ -11,7 +11,7 @@ const names=/const garage=\[(.*?)\]/.exec(html)[1].match(/create\w+/g).map(creat
 const cards=Array.from(markup.matchAll(/data-car="([^"]+)"/g),m=>m[1])
 
 function load(){
- const elements=new Map(),painted=[],races=[],sound={contexts:0,playing:false}
+ const elements=new Map(),painted=[],previews=[],races=[],sound={contexts:0,playing:false}
  let now=1000,frame
  function element(id){
   const classes=new Set(),on={},attributes={},ignore=()=>{}
@@ -25,7 +25,7 @@ function load(){
  const get=id=>elements.get(id)??elements.set(id,element(id)).get(id)
  const game=get('game'),theme={},keyboard=element('window')
  game.classList.add('home')
- get('modes').hidden=true
+ get('modes').hidden=get('tracks').hidden=true
  get('home').querySelectorAll=()=>cards.map(car=>({dataset:{car}}))
  // Four circles on a rail that is 300 pixels long.
  for(const part of ['rail','names'])get(part).children=['Easy','Medium','Hard','Brutal'].map((_,i)=>element(part+i))
@@ -34,7 +34,7 @@ function load(){
  for(const part of ['rail','names'])get(part).children[0].classList.add('chosen')
  get('levelName').textContent=get('range').attributes['aria-valuetext']='Easy';get('range').value='0'
  const garage=names.map(name=>cars.find(c=>c.name===name))
- const view={draw:()=>[],resize(){},portrait:(canvas,model)=>painted.push(model)}
+ const view={draw:()=>[],preview:(canvas,name)=>previews.push(name),resize(){},portrait:(canvas,model)=>painted.push(model)}
  const document={hidden:false,fonts:{ready:{then:f=>f()}},getElementById:get,createElement:element,
   querySelector:()=>theme,addEventListener(){}}
  const modules={}
@@ -53,10 +53,12 @@ function load(){
   const e={type,target:on,button:0,pointerId:1,clientX:9,clientY:9,preventDefault(){},stopPropagation:()=>going=false,...event}
   for(const part of new Set([on,game,keyboard]))if(going)part.on[type]?.(e)
  }
- const app={get,game,theme,painted,races,sound,document,send,
+ const app={get,game,theme,painted,previews,races,sound,document,send,
   key:(code,target=game)=>{send('keydown',target,{code});send('keyup',target,{code})},
   press:(target=game)=>{send('pointerdown',target);send('pointerup',target)},
   run:seconds=>{for(let i=0;i<seconds*60;i++){now+=1000/60;frame()}},
+  // Go through the cards on Home to the race.
+  start:(track='city')=>{get('classic').on.click();get(track).on.click()},
   // A finger on the dial. It stays down until the next call of UP.
   finger:(type,clientX,pointerId=1)=>send(type,get('dial'),{clientX,pointerId}),
   tap:x=>{app.finger('pointerdown',x);app.finger('pointerup',x)},
@@ -109,10 +111,33 @@ test('the race waits behind Home whatever the player presses',()=>{
  assert.notEqual(get('outcome').textContent,'PAUSED')
 })
 
-test('Classic Race leaves Home and draws a car',()=>{
- const {get,game,theme,key,run}=load(),still=get('reel').style.transform
+test('Classic Race waits for a track, supports Back and Escape, and only paints each preview once',()=>{
+ const {get,game,key,press,run,previews,races}=load()
+ assert.ok(get('tracks').hidden)
+ get('classic').on.click()
+ assert.ok(game.classList.contains('home'))
+ assert.ok(get('modes').hidden)
+ assert.ok(!get('tracks').hidden)
+ assert.deepEqual(previews,['city','kumo'])
+ for(const code of ['KeyR','Space','KeyE','KeyP'])key(code)
+ run(10);press()
+ assert.equal(races.length,0)
+ key('Escape')
+ assert.ok(get('tracks').hidden&&!get('modes').hidden)
+ get('classic').on.click()
+ get('back').on.click()
+ assert.ok(get('tracks').hidden&&!get('modes').hidden)
+ assert.equal(races.length,0)
+ assert.deepEqual(previews,['city','kumo'])
+})
+
+test('choosing City Grand Prix leaves Home and draws a car',()=>{
+ const {get,game,theme,key,run}=load()
  run(5)
  get('classic').on.click()
+ run(5)
+ get('city').on.click()
+ const still=get('reel').style.transform
  assert.ok(!game.classList.contains('home'))
  assert.equal(theme.content,'#226dda')
  // The wait on Home does not count towards the draw.
@@ -177,10 +202,9 @@ test('the right mouse button does nothing and the keyboard goes through the nati
  assert.equal(document.activeElement,get('range'))
 })
 
-test('choosing a level leaves the race, the draw and the sound alone',()=>{
- const {get,game,races,sound,tap,key,run,now}=load()
+test('choosing a level starts nothing, draws nothing and makes no sound',()=>{
+ const {get,game,races,sound,tap,key,run}=load(),{random}=Math
  run(1)
- const r=now(),before=JSON.stringify([r.time,r.cars.map(c=>[c.model,c.s,c.v,c.x])]),reel=get('reel').style.transform,{random}=Math
  // Not a single number is drawn for it.
  Math.random=()=>assert.fail('nothing is drawn')
  try{
@@ -188,33 +212,30 @@ test('choosing a level leaves the race, the draw and the sound alone',()=>{
   for(const code of ['ArrowLeft','ArrowRight','Home','End','Space','Enter'])key(code,get('range'))
   run(3)
  }finally{Math.random=random}
- assert.equal(JSON.stringify([r.time,r.cars.map(c=>[c.model,c.s,c.v,c.x])]),before)
- assert.equal(get('reel').style.transform,reel)
- assert.ok(game.classList.contains('home')&&races.length===1&&sound.contexts===0)
+ assert.ok(game.classList.contains('home')&&!get('modes').hidden&&races.length===0&&sound.contexts===0)
 })
 
-test('the very first race runs on the level that was chosen, for the cars that were drawn',()=>{
- const {get,races,tap,run,now,minds}=load()
- assert.deepEqual(minds(),[1000,1000,1000])
- tap(1100)
- const r=now(),seats=r.cars.map(c=>c.model)
- get('classic').on.click()
- assert.equal(races.length,1)
- assert.ok(now()===r)
- assert.deepEqual(minds(),[1331,1331,1331])
- assert.deepEqual(r.cars.map(c=>c.model),seats)
- run(9)
- // The box has reseated them many times since. Everybody drives what it sits in now.
- assert.ok(r.time>1&&new Set(r.cars.map(c=>c.model)).size===4)
- for(const c of r.rivals){
-  assert.ok(c.mind.model===c.model&&c.mind.hitbox===c.hitbox&&c.v>5)
-  assert.equal(c.mind.units,1331)
+test('the very first race runs on the level that was chosen, on either track, for the cars that were drawn',()=>{
+ for(const track of ['city','kumo']){
+  const {races,tap,run,now,minds,start}=load()
+  tap(1100);start(track)
+  assert.equal(races.length,1)
+  const r=now()
+  assert.equal(r.circuit,track)
+  assert.deepEqual(minds(),[1331,1331,1331])
+  run(9)
+  // The box has reseated them many times since. Everybody drives what it sits in now.
+  assert.ok(r===now()&&r.time>1&&new Set(r.cars.map(c=>c.model)).size===4)
+  for(const c of r.rivals){
+   assert.ok(c.mind.model===c.model&&c.mind.hitbox===c.hitbox&&c.v>5)
+   assert.equal(c.mind.units,1331)
+  }
  }
 })
 
 test('the level is fixed during a race, and every restart keeps it with a fresh head',()=>{
- const app=load(),{get,races,tap,key,press,run,now,minds,finish,shown}=app
- tap(1000);get('classic').on.click();run(8)
+ const app=load(),{get,races,tap,key,press,run,now,minds,finish,start}=app
+ tap(1000);start('kumo');run(8)
  const first=now(),heads=first.rivals.map(c=>c.mind)
  tap(800);get('range').value='0';get('range').on.input()
  assert.equal(get('levelName').textContent,'Hard')
@@ -231,11 +252,12 @@ test('the level is fixed during a race, and every restart keeps it with a fresh 
  run(6);key('KeyP');key('KeyR')
  assert.equal(races.length,4)
  assert.deepEqual(minds(),[1210,1210,1210])
+ assert.deepEqual(races.map(r=>r.circuit),['kumo','kumo','kumo','kumo'])
 })
 
-test('Change difficulty goes from the result back to Home, and from there to a new race',async()=>{
- const app=load(),{get,game,theme,races,sound,document,tap,key,press,run,now,minds,finish,shown}=app
- tap(1100);get('classic').on.click()
+test('Change difficulty goes from the result back to the selector, and from there to a new race',async()=>{
+ const {get,game,theme,races,sound,document,tap,key,press,run,now,minds,finish,shown,start}=load()
+ tap(1100);start('kumo')
  run(8)
  // The music has loaded by now.
  await new Promise(setImmediate)
@@ -245,44 +267,61 @@ test('Change difficulty goes from the result back to Home, and from there to a n
  key('KeyP');finish()
  assert.ok(!get('change').hidden)
  // Pressing it neither restarts the race first nor counts as a tap on the result.
- press(get('change'))
- for(const code of ['Space','Enter'])key(code,get('change'))
+ press(get('options'))
+ for(const code of ['Space','Enter'])key(code,get('options'))
  assert.equal(races.length,1)
  get('change').on.click()
- assert.equal(races.length,2)
- assert.ok(game.classList.contains('home')&&get('result').hidden&&!sound.playing)
+ assert.ok(game.classList.contains('home')&&!get('modes').hidden&&get('tracks').hidden&&!sound.playing)
  assert.equal(theme.content,'#5a37b6')
  assert.equal(document.activeElement,get('range'))
  assert.equal(shown(),'Brutal')
- // The new grid waits, and no key or tap on the void behind it starts it.
- const r=now();run(5);press();for(const code of ['Space','Enter','KeyR','KeyP'])key(code)
- assert.ok(r.time===-3&&r===now()&&r.cars.every(c=>c.v===0)&&get('drawn').textContent==='')
- tap(800);get('classic').on.click()
+ // Nothing starts until a track is picked again.
+ run(5);press();for(const code of ['Space','Enter','KeyR','KeyP'])key(code)
+ assert.equal(races.length,1)
+ tap(800);start('kumo')
  assert.equal(races.length,2)
  assert.deepEqual(minds(),[1000,1000,1000])
  assert.equal(theme.content,'#226dda')
+ assert.ok(get('result').hidden)
  run(3);assert.match(get('drawn').textContent,/^Your car is the /)
- run(6);assert.ok(r.time>1&&r.rivals.every(c=>c.v>5)&&sound.playing)
+ run(6);assert.ok(now().time>1&&now().rivals.every(c=>c.v>5)&&sound.playing)
+})
+
+test('Change track keeps the level, and going back from there lets the player change it as well',()=>{
+ const {get,races,tap,key,run,now,minds,start,shown}=load()
+ tap(1000);start('city');run(6)
+ key('KeyP');get('changeTrack').on.click();get('kumo').on.click()
+ assert.equal(now().circuit,'kumo')
+ assert.deepEqual(minds(),[1210,1210,1210])
+ run(6)
+ key('KeyP');get('changeTrack').on.click();key('Escape')
+ assert.ok(!get('modes').hidden)
+ tap(900);assert.equal(shown(),'Medium')
+ // The race that was left behind keeps the minds it had.
+ assert.deepEqual(minds(),[1210,1210,1210])
+ start('kumo')
+ assert.equal(races.length,3)
+ assert.deepEqual(minds(),[1100,1100,1100])
 })
 
 test('a tap that was meant for the last corner does not leave the result',()=>{
- const {get,races,now,run,key}=load()
- get('classic').on.click();run(9)
+ const {get,game,now,run,key,start}=load()
+ start();run(9)
  now().player.s=3*3600-1
  for(let i=0;i<20&&!now().done;i++)run(1/60)
  assert.ok(now().done)
- get('change').on.click();key('Enter')
- assert.equal(races.length,1)
+ get('change').on.click()
+ assert.ok(!game.classList.contains('home'))
  run(1);get('change').on.click()
- assert.equal(races.length,2)
+ assert.ok(game.classList.contains('home'))
 })
 
 test('the rivals think only while the race runs',()=>{
- const {get,document,key,run,now,tap}=load()
- tap(1100);run(4)
+ const {document,key,run,now,tap,start}=load()
+ tap(1100);start();run(.1)
  const heads=()=>now().rivals.map(c=>[c.mind.next,c.mind.sights.length,c.mind.calls.size,c.mind.plan?.kind,c.mind.look].join())
  const waiting=heads()
- get('classic').on.click();run(3)
+ run(3)
  assert.deepEqual(heads().map(h=>h.split(',').slice(1).join()),waiting.map(h=>h.split(',').slice(1).join()))
  run(6)
  const driving=heads()
@@ -294,4 +333,27 @@ test('the rivals think only while the race runs',()=>{
  assert.equal(now().time,time)
  document.hidden=false;run(1)
  assert.notDeepEqual(heads(),driving)
+})
+
+test('Kumo survives restart and the pause menu lets the player switch back to the city',()=>{
+ const {get,game,key,run,races}=load()
+ assert.match(markup,/id="kumo"[^]*?<strong>Kumo<\/strong>/)
+ get('classic').on.click()
+ get('kumo').on.click()
+ assert.equal(races[0].circuit,'kumo')
+ assert.equal(races[0].time,-3)
+ run(4)
+ key('KeyR')
+ assert.equal(races[1].circuit,'kumo')
+ assert.equal(races[1].time,-3)
+ key('KeyP')
+ get('changeTrack').on.click()
+ run(2)
+ assert.ok(game.classList.contains('home')&&!get('tracks').hidden)
+ get('city').on.click()
+ assert.equal(races[2].circuit,'city')
+ assert.ok(!game.classList.contains('home'))
+ assert.ok(get('result').hidden)
+ run(4)
+ assert.ok(races[2].time>-3)
 })
