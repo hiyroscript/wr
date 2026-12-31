@@ -78,6 +78,15 @@ both('second, third and fourth place get the item and first place does not, play
  const r=scene(circuit,[{s:finish+894},{s:finish+1500}],{bubbles:true})
  for(const c of r.cars.slice(0,2))c.finishTime=19
  run(r,.3);assert.ok(r.cars.every(c=>!c.item))
+ // Once the winner is home, the next one counts as first, and so on.
+ for(const home of [1,2])for(const ahead of [false,true]){
+  const row=2*lapLength+bubbleRows[0],spots=[0,1,2,3].map(i=>i<home?{s:finish+300-40*i}:i===home?{s:row-6}:{s:ahead&&i===home+1?row+200:row-300-40*i}),r=scene(circuit,spots,{bubbles:true}),c=r.cars[home]
+  for(const q of r.cars.slice(0,home))Object.assign(q,{finishTime:19,recorded:true})
+  // Nobody sees the player finish, so another car sits in for it.
+  r.player={...r.player,s:-1e4,finishTime:null,recorded:false}
+  run(r,.3)
+  assert.equal(r.bubbles.filter(b=>!floating(r,b)).length,1);assert.equal(c.item,ahead?'chaser':null,`${home} ${ahead}`)
+ }
 })
 
 both('nobody gets a second one while one is held or on the road, and it is there again afterwards',circuit=>{
@@ -122,8 +131,12 @@ both('a wreck does not cost the item, and only a racer on the road behind the le
  assert.equal(summon(r,p),'chaser');assert.ok(!p.item&&r.chaser&&r.chaser.by===p)
  // It is used up.
  assert.ok(!canSummon(r,p)&&!summon(r,p))
- // With the race won there is nobody left to hunt.
- r.chaser=null;p.item='chaser';q.finishTime=.5;assert.ok(!canSummon(r,p))
+ // With the winner home, it goes after whoever comes next, but not for that racer itself.
+ const [,,z]=r.cars;r.chaser=null;q.finishTime=19;q.recorded=true
+ place(z,p.s+100);p.item=z.item='chaser'
+ assert.ok(!canSummon(r,z)&&canSummon(r,p));assert.equal(summon(r,p),'chaser');assert.equal(r.chaser.target,z)
+ // Nobody is ahead any more.
+ r.chaser=null;p.item='chaser';z.finishTime=19.5;assert.ok(!canSummon(r,p)&&!summon(r,p)&&p.item)
 })
 
 both('it appears behind whoever summoned it, at full speed, and touches nobody until it is all there',circuit=>{
@@ -333,9 +346,17 @@ both('it leaves only when it loses its target, and then it drives on without tou
  assert.equal(watch(355,6,300),null);about(watch(365,6,300),3)
  // Its target is far behind it.
  assert.equal(watch(-14,4),null);about(watch(-16.5,4),0)
- // Its target finishes.
+ // Its target finishes, and only the racer that summoned it comes next.
  const f=scene(circuit,[{s:finish-400},{s:finish-40}]),cop=out(f,f.player,finish-150)
  run(f,1,()=>!cop.goneAt);assert.ok(f.cars[1].finishTime!==null&&cop.goneAt)
+ // If somebody else does, it goes after that one, and catches it too.
+ const n=scene(circuit,[{s:finish-700},{s:finish-30},{s:finish-300,x:2}]),on=out(n,n.player,finish-330)
+ step(n,0,tick);assert.equal(on.target,n.cars[1])
+ run(n,1);assert.ok(n.cars[1].finishTime!==null&&!on.goneAt&&on.target===n.cars[2])
+ run(n,9,()=>!on.goneAt);assert.ok(n.cars[2].wreckedAt>0&&n.cars[2].finishTime===null&&on.goneAt)
+ // Unless that one is far behind it already.
+ const m=scene(circuit,[{s:finish-700},{s:finish-20},{s:finish-300}]),past=out(m,m.player,finish-100)
+ run(m,1,()=>!past.goneAt);assert.ok(m.cars[1].finishTime!==null&&past.goneAt&&m.cars[2].wreckedAt<0)
  // Whoever summoned it takes the lead.
  const g=scene(circuit,[{s:300},{s:310}]),own=out(g,g.player,250)
  step(g,0,tick);assert.ok(!own.goneAt);place(g.player,320);step(g,0,tick);assert.ok(own.goneAt)
@@ -446,6 +467,11 @@ both('CPU drivers summon it when the leader is within reach, and make their mist
   // Too far away, or too late for it to arrive.
   ;[r,q]=hold(right,{ahead:400});run(r,1);assert.ok(!r.chaser&&q.item)
   ;[r,q]=hold(right,{s:finish-200});run(r,1);assert.ok(!r.chaser&&q.item)
+  // With the winner home, the next one ahead will do, and without one it keeps the item.
+  for(const ahead of [40,-40]){
+   ;[r,q]=hold(right,{ahead,s:2*lapLength+900});Object.assign(r.cars[3],{s:finish+200,finishTime:50,recorded:true});q.mind.seen.clear();wake(q,level,right,circuit)
+   run(r,.6,()=>!r.chaser);assert.equal(r.chaser?.target??null,ahead>0?r.cars[2]:null,`${level} ${ahead}`);assert.equal(q.item,ahead>0?null:'chaser')
+  }
   // Later in the race it is less picky.
   const far={ahead:75},early=hold(right,{...far,s:100}),late=hold(right,{...far,s:2*lapLength+1000})
   for(const [r] of [early,late])run(r,.6)
@@ -485,14 +511,16 @@ both('CPU drivers give it room, and a leader does what it can to get away',circu
  const [easy,brutal]=[survive(0,true),survive(3,true)]
  assert.ok(easy>=4&&brutal>=7,`${easy} ${brutal}`)
  // The leader sees it coming: it knows what the danger is and uses what it has.
- const chased=(model,ds,more={})=>{
-  const r=scene(circuit,[{s:0},{model,s:400,v:57,ultimateAt:0,...more}]),[c,q]=r.cars
-  wake(q,3,seedFor(3,'power:0',true,circuit),circuit);out(r,c,400-ds);return ponder(r,q)
+ const chased=(model,ds,home=false)=>{
+  const s=2*lapLength+400,r=scene(circuit,[{s:s-400},{model,s,v:57,ultimateAt:0}]),[c,q,z]=r.cars
+  if(home)Object.assign(z,{s:finish+300,finishTime:19,recorded:true})
+  wake(q,3,seedFor(3,'power:0',true,circuit),circuit);out(r,c,s-ds);return ponder(r,q)
  }
  const seen=chased(gray,30);assert.equal(seen.threat?.kind,'chaser');assert.ok(seen.options.some(o=>/chaser/.test(o.hazard?.kind||o.why||'')||o.kind==='escape'),JSON.stringify(seen.options.map(o=>o.kind)))
- for(const model of [turtle,cloud,halo,violet]){
-  assert.ok(chased(model,25).effects.some(e=>/Racer Chaser/.test(JSON.stringify([e.why,e.name,e.label]))),`${garage[model].name}`)
-  assert.ok(!chased(model,300).effects.some(e=>/Racer Chaser/.test(JSON.stringify([e.why,e.name,e.label]))),`${garage[model].name}`)
+ for(const model of [turtle,cloud,halo,violet])for(const home of [false,true]){
+  // With the winner home, it is after the next one, who knows that just as well.
+  assert.ok(chased(model,25,home).effects.some(e=>/Racer Chaser/.test(JSON.stringify([e.why,e.name,e.label]))),`${garage[model].name}`)
+  assert.ok(!chased(model,300,home).effects.some(e=>/Racer Chaser/.test(JSON.stringify([e.why,e.name,e.label]))),`${garage[model].name}`)
  }
  // It gets further than a leader who sees nothing.
  const last=awake=>{
