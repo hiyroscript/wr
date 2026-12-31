@@ -1712,13 +1712,28 @@ test('a sideswipe transfers lateral momentum without steering the wheels',()=>{
  }
 })
 
+// Puddles take their shapes from Math.random. The same seed pours the same ones,
+// so a race that goes wrong goes wrong again on the next run.
+function pour(seed,run){
+ const {random}=Math
+ Math.random=()=>{
+  seed=seed+0x6d2b79f5|0
+  let n=Math.imul(seed^seed>>>15,1|seed)
+  n=n+Math.imul(n^n>>>7,61|n)^n
+  return ((n^n>>>14)>>>0)/2**32
+ }
+ try{run()}finally{Math.random=random}
+}
+
 test('four-car races with every ultimate record three laps and finish with steering alone',()=>{
  const seen=new Set()
  let wrecks=0,caught=0
  // One line-up in which the burning coupe catches somebody, then every car in turn.
  const lineups=[[raider,gray,box,coupe],...garage.map((_,k)=>[k,k+1,k+2,k+3])]
- for(const [run,lineup] of lineups.entries()){
-  const r=newRace()
+ // Races with the gray car run over three sets of puddles. The last was picked for
+ // a car that gets wedged between the rail and one that slid on oil.
+ for(const [run,lineup] of lineups.entries())for(const puddles of lineup.some(k=>k%garage.length===gray)?[1,2,4]:[1])pour(puddles,()=>{
+  const r=newRace(),straight=r.cars.map(()=>0)
   r.cars.forEach((c,i)=>seat(c,lineup[i]))
   r.rivals.forEach((c,i)=>c.phase=(i*2+.7*run)%(2*Math.PI))
   for(let i=0;i<300*120&&!r.done;i++){
@@ -1728,9 +1743,12 @@ test('four-car races with every ultimate record three laps and finish with steer
    r.cars.forEach((c,j)=>{
     assert.ok(c.v>=0&&c.v<=topSpeed*(onAutopilot(c)?1.15:1.1)+1e-9&&Math.abs(c.x)<wall-.9)
     // Oil sends a CPU car the wrong way, into the rail. It gets back out by itself.
+    // A car that runs into another can be knocked round too, but only for a moment.
     if(c.slick>r.time)caught++
-    if(!c.slick||r.time>c.slick+4)assert.ok(Math.abs(c.heading-road(c.s).angle)<.6)
-    else assert.ok(Math.abs(c.heading-road(c.s).angle)<1.6)
+    const turned=Math.abs(c.heading-road(c.s).angle)
+    assert.ok(turned<1.6)
+    if(turned<.6||c.slick&&r.time<=c.slick+3)straight[j]=r.time
+    assert.ok(r.time-straight[j]<1,`${garage[c.model].name} stays turned`)
     if(c.ultimateEnd){assert.ok(c!==p&&c.ultimate&&r.time>60-1e-6);seen.add(c.model)}
     if(c.respawnAt&&!out[j])wrecks++
     // Cars still racing never end up inside each other, however an ultimate ends.
@@ -1743,7 +1761,7 @@ test('four-car races with every ultimate record three laps and finish with steer
   assert.ok(r.splits.every((t,i)=>!i||t>r.splits[i-1]))
   assert.equal(r.clock,r.player.finishTime-r.splits[0])
   assert.ok(r.cars.every(c=>!c.ghost))
- }
+ })
  assert.deepEqual(seen,new Set([coupe,halo,cloud,raider,gray,truck,turtle,box]))
  assert.ok(wrecks>0&&caught>0)
 })
