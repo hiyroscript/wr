@@ -1,7 +1,7 @@
 // Run with node --test. Keep the game playable from a single HTML file.
 const {test}=require('node:test')
 const assert=require('node:assert/strict')
-const {html,garage,game,named}=require('./race.cjs')
+const {html,garage,fleet,game,named}=require('./race.cjs')
 const coupe=named('red coupe'),halo=named('black hoop-wing car'),truck=named('flower monster truck'),turtle=named('turtle car'),raider=named('armoured muscle car'),cloud=named('cloud car'),gray=named('graphite sports car'),box=named('cardboard box car'),hotrod=named('blue hot rod'),clock=named('flying clock car')
 const {road,gap,step,seat,brief,activateUltimate,tapAgain,onFire,shielded,shieldRadius,shieldHeight,circleOwner,inBloom,inDrain,ringRadius,onAutopilot,onOil,aim,pierced,landing,pull,plunge,vanishing,reward,steered,lie,spread,wetness,cooldownLeft,blinkTime,topSpeed,boosted,burn,refill,swell,settle,laps,lapLength,finish,teleportDistance,sidestep,clearOf}=game
 // Every driver has a car by the time the countdown starts. The seed keeps the rivals'
@@ -94,9 +94,29 @@ test('a part that stays still beside a turning wheel shares its hub',()=>{
  assert.match(html,/w\.still\?0:car\.travel/);assert.match(html,/wheel\.still\?0:c\.travel/)
 })
 
+test('the police wagon is in the game, but no racer can get it',()=>{
+ const police=fleet.find(c=>c.name==='police wagon')
+ assert.ok(police)
+ // The draw, the rivals and the cards on Home pick by the garage alone.
+ assert.ok(fleet.every(car=>!garage.includes(car)&&named(car.name)<0))
+ for(let i=0;i<5*garage.length;i++){
+  const car={};game.seat(car,i)
+  assert.ok(garage[car.model]&&car.hitbox!==police.hitbox)
+ }
+ assert.ok(!html.includes('data-car="police wagon"'))
+ // Both car painters know it, after everything that a race can already hold.
+ assert.match(html,/models=\[\.\.\.garage,sword,missile,\.\.\.fleet\]/)
+ // It fits them too: 38 paints, and corners that a 16 bit index can reach.
+ assert.ok(police.paints.length<=38)
+ for(const {data,indices} of [police.shell,police.nose,police.tail,police.hood,police.belly,...police.wheels.flatMap(w=>[w.mesh,w.low,w.line])]){
+  assert.ok(data.length/7<65536&&data.every(Number.isFinite)&&indices.every(i=>i<data.length/7))
+  for(let i=6;i<data.length;i+=7)assert.ok(data[i]>=0&&data[i]<police.paints.length)
+ }
+})
+
 test('every hitbox follows the outline of its own car',()=>{
  assert.ok(garage.length>=10)
- for(const car of garage){
+ for(const car of [...garage,...fleet]){
   const {pieces}=car.hitbox
   // Only the widest point of the mesh in each 2 mm slice could poke out.
   const meshes=[car.shell,car.nose,car.tail,car.hood,car.belly,...car.wheels.map(w=>w.mesh)]
