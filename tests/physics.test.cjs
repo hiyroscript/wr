@@ -1,29 +1,21 @@
 // Run with node --test. Keep the game playable from a single HTML file.
 const {test}=require('node:test')
 const assert=require('node:assert/strict')
-const {readFileSync}=require('node:fs')
-const {join}=require('node:path')
-
-const html=readFileSync(join(__dirname,'../index.html'),'utf8')
-const physics=html.slice(html.indexOf('modules.race='),html.indexOf('modules.motor='))
-const draw=html.slice(html.indexOf('function seat('),html.indexOf('function grid('))
-// Build the real cars, so every hitbox is measured from the mesh on screen.
-const garage=Function(`const modules={}
-${html.slice(html.indexOf('modules.mesh='),html.indexOf('modules.race='))}
-const cars=[${/const garage=\[(.*?)\]/.exec(html)[1].replace(/create(\w+)/g,(name,car)=>`modules.${car.toLowerCase()}.${name}`)}]
-for(const car of cars){car.hitbox=modules.hitbox.measure(car);car.crown=modules.blade.crown(car)}
-cars.sword=modules.blade.createSword()
-return cars`)()
-const named=name=>garage.findIndex(c=>c.name===name)
+const {html,garage,game,named}=require('./race.cjs')
 const coupe=named('red coupe'),halo=named('black hoop-wing car'),truck=named('flower monster truck'),turtle=named('turtle car'),raider=named('armoured muscle car'),cloud=named('cloud car'),gray=named('graphite sports car'),box=named('cardboard box car'),hotrod=named('blue hot rod'),clock=named('flying clock car')
-const game=Function('garage',
- 'const modules={}\n'+physics+draw+'\nreturn {...modules.race,seat}')(garage)
-const {road,gap,step,seat,activateUltimate,tapAgain,onFire,shielded,shieldRadius,shieldHeight,circleOwner,inBloom,inDrain,ringRadius,onAutopilot,onOil,aim,pierced,landing,pull,plunge,vanishing,reward,steered,lie,spread,wetness,cooldownLeft,blinkTime,topSpeed,boosted,burn,refill,swell,settle,laps,lapLength,finish,teleportDistance,sidestep,clearOf}=game
-// Every driver has a car by the time the countdown starts.
-function newRace(){
- const r=game.newRace()
+const {road,gap,step,seat,brief,activateUltimate,tapAgain,onFire,shielded,shieldRadius,shieldHeight,circleOwner,inBloom,inDrain,ringRadius,onAutopilot,onOil,aim,pierced,landing,pull,plunge,vanishing,reward,steered,lie,spread,wetness,cooldownLeft,blinkTime,topSpeed,boosted,burn,refill,swell,settle,laps,lapLength,finish,teleportDistance,sidestep,clearOf}=game
+// Every driver has a car by the time the countdown starts. The seed keeps the rivals'
+// decisions the same on every run. tests/intelligence.test.cjs is about those.
+function newRace(seed=1){
+ const r=game.newRace({seed})
  for(const c of r.cars)seat(c,coupe)
  return r
+}
+// Take the driver out of a car. It only does what the test tells it to, by default to
+// go straight on. INPUT takes turn, brake and boost.
+function script(c,input={}){
+ c.mind=null;c.input=input
+ return c
 }
 
 function solo(s=0,x=0,v=0){
@@ -68,7 +60,6 @@ function pair(i,j,{s=0,x=0,turn=0,other=0}){
  const r=solo(20),a=r.player,b=solo(20+s,x).player
  seat(a,i);seat(b,j)
  a.heading+=turn;b.heading+=other
- b.command=0;b.think=1e9
  r.cars.push(b);r.rivals.push(b)
  return {r,a,b}
 }
@@ -90,7 +81,8 @@ test('the grid waits for GO and all four cars accelerate from rest',()=>{
  drive(r,.2)
  assert.ok(r.cars.every(c=>c.v>0&&c.v<2))
  drive(r,1)
- assert.ok(r.cars.every(c=>c.v>13&&c.v<17))
+ // A rival may use its boost by now, which is worth most from rest.
+ assert.ok(r.cars.every(c=>c.v>13&&c.v<(c===r.player?17:21)))
 })
 
 test('a part that stays still beside a turning wheel shares its hub',()=>{
@@ -175,14 +167,19 @@ test('cars never overlap or reach through the rail in a brawl',()=>{
  for(let run=0;run<3;run++){
   const r=newRace(),p=r.player
   r.cars.forEach((c,i)=>seat(c,i+run))
+  // Everyone chases the nearest car and leans on it, with some wild inputs.
+  const lean=a=>{
+   const c=r.cars.filter(c=>c!==a).reduce((b,c)=>Math.abs(gap(c,a))<Math.abs(gap(b,a))?c:b)
+   const drift=a.x+.5*a.v*Math.sin(a.course-road(a.s).angle)-c.x
+   return {turn:random()<.2?Math.floor(random()*3)-1:-Math.sign(drift),brake:gap(c,a)<-5,boost:gap(c,a)>0}
+  }
+  r.rivals.forEach(c=>script(c))
   drive(r,3)
   while(r.time<25){
-   // Chase the nearest rival and lean on it, with some wild inputs.
-   const c=r.rivals.reduce((a,b)=>Math.abs(gap(a,p))<Math.abs(gap(b,p))?a:b)
-   const drift=p.x+.5*p.v*Math.sin(p.course-road(p.s).angle)-c.x
-   const turn=random()<.2?Math.floor(random()*3)-1:-Math.sign(drift)
+   const {turn,brake,boost}=lean(p)
+   for(const c of r.rivals)c.input=lean(c)
    for(let i=0;i<12;i++){
-    step(r,turn,1/120,gap(c,p)<-5,gap(c,p)>0)
+    step(r,turn,1/120,brake,boost)
     if(Object.values(r.contacts).some(t=>t===.35))hits++
     r.cars.forEach((a,i)=>{
      const t=road(a.s)
@@ -384,12 +381,6 @@ test('no two cars share the colour of their speed lines',()=>{
  assert.equal(new Set(garage.map(c=>c.streaks[0])).size,garage.length)
 })
 
-test('rivals never boost',()=>{
- const r=newRace()
- drive(r,10,0,120,false,true)
- assert.ok(r.rivals.every(c=>!c.boost&&c.surge===0&&c.fuel===1&&c.v<=topSpeed))
-})
-
 test('every car charges its ultimate in 60 seconds after GO',()=>{
  assert.equal(new Set(garage.map(c=>c.ultimate)).size,garage.length)
  assert.ok(garage.every(c=>c.ultimate))
@@ -437,7 +428,7 @@ function traffic(speed=40){
  r.time=60
  r.cars.forEach((c,i)=>{
   seat(c,coupe+i)
-  Object.assign(c,{s:20+25*i,x:0,v:speed,command:0,think:10})
+  Object.assign(script(c),{s:20+25*i,x:0,v:speed})
   if(i)c.ultimateAt=Infinity
  })
  return r
@@ -543,7 +534,7 @@ test('a shielded turtle takes oil along, but it comes off at once and leaves the
   assert.equal(steered(c,1,r.time),1)
   // It dries up under the turtle, so the next car finds nothing.
   place(c,q.s-10,q.x)
-  const next=Object.assign(solo(q.s,q.x).player,{phase:0,ultimateAt:Infinity})
+  const next=Object.assign(solo(q.s,q.x).player,{ultimateAt:Infinity})
   seat(next,halo)
   r.cars.push(next);r.rivals.push(next)
   drive(r,.7)
@@ -712,14 +703,15 @@ test('the truck carries a circle for the whole speed bonus and keeps its own vie
  assert.ok(Math.abs(cooldownLeft(r)-60)<1e-9)
 })
 
-test('a CPU truck blinds the player even from behind, but a wreck or finish clears the view',()=>{
- const {r,p,c}=rival(truck,{s:5,phase:5})
+test('a rival truck blinds the player even from behind, but a wreck or finish clears the view',()=>{
+ const {r,p,c}=rival(truck,{s:5})
  seat(p,turtle)
- step(r,0,1/120)
- assert.ok(!circleOwner(r,'bloom'))
- c.s=p.s-8
+ activateUltimate(r,c)
  step(r,0,1/120)
  const covered=()=>inBloom(r,p)
+ assert.ok(circleOwner(r,'bloom')===c&&!covered())
+ c.s=p.s-8
+ step(r,0,1/120)
  assert.ok(covered())
  for(const car of [c,p]){
   car.respawnAt=r.time+2
@@ -751,15 +743,6 @@ test('flowers cannot touch the cloud car while it is a ghost, whoever goes first
   step(r,0,1/120)
   assert.ok(!ghost.ghost&&inBloom(r,ghost)===(first===cloud))
  }
- // A CPU truck does not waste its flowers on a ghost.
- const {r,p,c}=rival(truck,{s:25,v:40})
- seat(p,cloud)
- activateUltimate(r)
- step(r,0,1/120)
- assert.ok(!c.ultimateEnd)
- p.ghost=false
- step(r,0,1/120)
- assert.ok(c.ultimateEnd)
 })
 
 test('flowers do nothing to the violet car on autopilot, until it hands back the wheel',()=>{
@@ -779,12 +762,6 @@ test('flowers do nothing to the violet car on autopilot, until it hands back the
   step(r,0,1/120)
   assert.ok(!onAutopilot(violet)&&inBloom(r,violet)===(first===raider))
  }
- // A CPU truck does not waste its flowers on one either.
- const {r,p,c}=rival(truck,{s:29,v:40})
- seat(p,raider)
- activateUltimate(r)
- step(r,0,1/120)
- assert.ok(!c.ultimateEnd)
 })
 
 test('flowers fade in and out of the view of everybody that they reach',()=>{
@@ -836,23 +813,6 @@ test('once the sword is in its roof the truck gets its own flowers, and they lea
   for(let i=0;i<84;i++){me.s=q.s-6;step(r,0,1/120)}
   assert.ok(q.petals===0&&me.petals===1)
  }
-})
-
-test('flowers hide distant traffic from CPU drivers only while they are inside the circle',()=>{
- const {r,p,c}=rival(coupe,{s:10,phase:Math.PI})
- p.x=4
- // The burning coupe sees the truck ahead and turns right to chase it.
- activateUltimate(r,c)
- step(r,0,1/120)
- assert.ok(c.command>0)
- activateUltimate(r)
- c.think=0
- step(r,0,1/120)
- assert.ok(inBloom(r,c)&&c.command<0)
- // As soon as the truck pulls clear the coupe can see it again.
- p.s+=8;c.think=0
- step(r,0,1/120)
- assert.ok(!inBloom(r,c)&&c.command>0)
 })
 
 test('the cardboard circle takes five seconds per rival per second to extend its own ultimate',()=>{
@@ -919,7 +879,7 @@ test('the colours drain away and come back gently, for those inside the brown ci
 test('with the sword in it, the box car loses five seconds for every chunk it would have gained',()=>{
  for(const rivals of [1,2]){
   const it=stab(box),{r,me,q}=it,extra=solo(q.s+4).player
-  if(rivals>1){seat(extra,coupe);Object.assign(extra,{phase:1,command:0,think:1e9,ultimateAt:1e9});r.cars.push(extra);r.rivals.push(extra)}
+  if(rivals>1){seat(extra,coupe);Object.assign(extra,{ultimateAt:1e9});r.cars.push(extra);r.rivals.push(extra)}
   extra.ultimateAt=0
   answer(it)
   const start=q.ultimateEnd,mine=me.ultimateEnd,ready=extra.ultimateAt
@@ -938,13 +898,12 @@ test('with the sword in it, the box car loses five seconds for every chunk it wo
  }
 })
 
-test('a CPU box catches a ready player from behind and clears the effect outside the circle',()=>{
- const {r,p,c}=rival(box,{s:5,phase:5})
+test('a rival box catches a ready player from behind and clears the effect outside the circle',()=>{
+ const {r,p,c}=rival(box,{s:5})
  p.ultimateAt=10
  step(r,0,1/120)
- assert.ok(!c.ultimateEnd)
  c.s=p.s-9
- step(r,0,1/120)
+ activateUltimate(r,c)
  assert.ok(inDrain(r,p)&&!inDrain(r,c))
  drive(r,1)
  assert.ok(Math.abs(cooldownLeft(r)-5)<1e-9&&!activateUltimate(r))
@@ -967,7 +926,7 @@ test('a CPU box catches a ready player from behind and clears the effect outside
 })
 
 test('ten active seconds become four after one second inside, with no further drain',()=>{
- const {r,p,c}=rival(box,{s:28,think:10})
+ const {r,p,c}=rival(box,{s:28})
  activateUltimate(r)
  r.time+=5
  activateUltimate(r,c)
@@ -982,7 +941,7 @@ test('ten active seconds become four after one second inside, with no further dr
 
 test('drain requires strictly more than five seconds at the tick, active or stored',()=>{
  for(const active of [true,false])for(const amount of [4,5,5.1]){
-  const {r,p,c}=rival(box,{s:26,think:10})
+  const {r,p,c}=rival(box,{s:26})
   if(active){
    activateUltimate(r)
    r.time=p.ultimateEnd-1-amount
@@ -1018,7 +977,7 @@ test('leaving the circle resets each rival’s one-second timer independently',(
 })
 
 test('a shield blocks the brown circle and a partial second cannot extend it',()=>{
- const {r,p,c}=rival(box,{s:28,think:10})
+ const {r,p,c}=rival(box,{s:28})
  seat(p,turtle)
  activateUltimate(r)
  r.time+=.5
@@ -1051,7 +1010,7 @@ test('ignition catches every touching rival, including lapped traffic, without h
 test('a rear impact during fire takes the attacker out of play for exactly one second',()=>{
  const r=traffic(10),c=r.rivals[0]
  Object.assign(c,{s:r.player.s-4.5,v:55})
- const {model,phase}=c
+ const {model,hitbox,ultimate}=c
  activateUltimate(r)
  assert.ok(!c.respawnAt)
  step(r,0,1/120)
@@ -1067,8 +1026,7 @@ test('a rear impact during fire takes the attacker out of play for exactly one s
  assert.ok(c.respawnAt&&c.s===s&&c.x===x&&c.v===0)
  step(r,0,1/120)
  assert.ok(!c.respawnAt&&c.s===s&&c.x===x)
- assert.equal(c.model,model)
- assert.equal(c.phase,phase)
+ assert.ok(c.model===model&&c.hitbox===hitbox&&c.ultimate===ultimate)
  drive(r,.1)
  assert.ok(c.v>0&&c.s>s)
 })
@@ -1266,7 +1224,7 @@ test('oil that a car already has comes off as it turns into a ghost or raises a 
   assert.ok(p.holder===c&&steered(c,1,r.time)===-1)
   if(sword){
    const by=solo(700).player
-   seat(by,clock);Object.assign(by,{ultimateEnd:90,phase:1,command:0,think:1e9})
+   seat(by,clock);Object.assign(by,{ultimateEnd:90})
    r.cars.push(by);r.rivals.push(by)
    r.sword={by,s:c.s,x:c.x,turn:0,born:r.time-2,holder:c,takenAt:r.time-1,stuck:true,spent:false,goneAt:0,across:0,along:0}
    assert.ok(pierced(r,c))
@@ -1455,26 +1413,11 @@ test('the black car blows up if it teleports into the burning coupe, but destroy
  }
  // The sword in its roof can send it back into the fire just the same.
  const it=stab(halo,{s:400}),{r,q}=it,red=solo(q.s-30,q.x,q.v).player
- seat(red,coupe);Object.assign(red,{phase:1,command:0,think:1e9,ultimateAt:0})
+ seat(red,coupe);Object.assign(red,{ultimateAt:0})
  r.cars.push(red);r.rivals.push(red)
  activateUltimate(r,red)
  assert.equal(answer(it),'backfire')
  assert.ok(q.respawnAt&&!red.respawnAt)
-})
-
-test('a CPU black car does not warp right into a fire or a shield while it has time left',()=>{
- for(const model of [coupe,turtle])for(const [left,warps] of [[10,false],[2.5,true]]){
-  const {r,p,c}=rival(halo,{s:100,v:0})
-  seat(p,model)
-  place(p,130,0,0)
-  activateUltimate(r);p.ultimateEnd=90
-  activateUltimate(r,c)
-  r.time=c.ultimateEnd-left
-  step(r,0,1/120)
-  assert.equal(!c.canTeleport,warps)
-  assert.equal(!!c.respawnAt,warps)
-  assert.ok(!p.respawnAt)
- }
 })
 
 // The black car, ready to teleport to S on the straight, and one other car.
@@ -1520,7 +1463,7 @@ test('the black car destroys any car that it teleports into, except a shield, a 
 
 test('the black car blows up if it teleports into a missile in flight, but not one still high above the road',()=>{
  for(const player of [true,false])for(const wait of [1.4,1.8,2.2]){
-  const {r,black,q}=jump(hotrod,{player}),far=Object.assign(solo(900,0,40).player,{phase:1,command:0,think:1e9,ultimateAt:1e9})
+  const {r,black,q}=jump(hotrod,{player}),far=Object.assign(solo(900,0,40).player,{ultimateAt:1e9})
   seat(far,truck);r.cars.push(far);r.rivals.push(far)
   place(q,300,0,40);q.ultimateAt=0
   place(black,1500,0,40)
@@ -1619,27 +1562,14 @@ test('the burning coupe destroys a missile that reaches it, and drives on',()=>{
   chase(r,1)
   assert.ok(r.missiles.length===0&&r.cars.every(c=>!c.respawnAt))
  }
- // CPU drivers do not waste one on the fire.
- const {r,p,c}=rival(hotrod,{s:0})
- seat(p,coupe);place(p,80,0)
- activateUltimate(r)
- drive(r,.5)
- assert.ok(!c.ultimateEnd)
- // Nor if the fire starts after their first tap, until their time runs out.
- c.phase=0
- drive(r,.02)
- assert.ok(c.ultimateEnd&&c.armed)
- p.ultimateEnd=r.time+30
- until(r,()=>{place(p,c.s+80,0,c.v);return !c.armed},20)
- assert.ok(Math.abs(c.ultimateEnd-r.time-3)<.02&&r.missiles.length===1)
 })
 
-// A rival with a charged ultimate and nothing on its mind but driving.
+// A rival with a charged ultimate that drives straight on. Nobody is behind the wheel.
 function rival(model,spot){
  const r=traffic(),c=r.rivals[0]
  r.cars.length=2;r.rivals.length=1
  seat(r.player,truck);seat(c,model)
- Object.assign(c,{s:r.player.s-20,v:40,think:0,phase:3,ultimateAt:60},spot)
+ Object.assign(c,{s:r.player.s-20,v:40,ultimateAt:60},spot)
  return {r,p:r.player,c}
 }
 
@@ -1902,7 +1832,7 @@ function chase(r,seconds,each=()=>{}){
   r.cars.forEach((c,j)=>{
    if(c.respawnAt)return
    const angle=road(c.s).angle
-   Object.assign(c,{x:lanes[j][0],v:lanes[j][1],heading:angle,course:angle,command:0,think:10})
+   Object.assign(c,{x:lanes[j][0],v:lanes[j][1],heading:angle,course:angle})
   })
   step(r,0,1/120)
   if(each(r)===false)return
@@ -1969,7 +1899,7 @@ test('the missile seeks heat: it follows a car that swerves, brakes or races awa
   const r=hunt([35,300,400]),q=r.rivals[0],m=shoot(r)
   for(let i=0;i<600&&!q.respawnAt;i++){
    const t=i/120,angle=road(q.s).angle
-   Object.assign(q,{x:Math.max(-4,lane(t)),v:speed(t),heading:angle,course:angle,command:0,think:10})
+   Object.assign(q,{x:Math.max(-4,lane(t)),v:speed(t),heading:angle,course:angle})
    step(r,0,1/120)
   }
   assert.ok(q.respawnAt>0&&Math.abs(m.x-q.x)<.6)
@@ -2073,7 +2003,7 @@ test('the missile bursts 15 seconds after its launch and hurts nobody',()=>{
   while(!m.burst&&r.time<end+1){
    // Hold it off, right behind the car.
    Object.assign(m,{since:r.time,s:q.s-9});m.seen=q.s
-   q.heading=q.course=road(q.s).angle;q.command=0;q.think=10;q.ultimateAt=1e9
+   q.heading=q.course=road(q.s).angle;q.ultimateAt=1e9
    last=r.time
    step(r,0,1/hz)
   }
@@ -2091,92 +2021,22 @@ test('the missile bursts 15 seconds after its launch and hurts nobody',()=>{
  assert.ok(Math.abs(m.end-r.time-15)<1e-9&&m.end>p.ultimateEnd+9)
 })
 
-test('a CPU missile hunts the player, who sees the warning from the launch to the hit',()=>{
- const {r,p,c}=rival(hotrod,{phase:6})
- step(r,0,1/120)
- assert.ok(c.ultimateEnd>0&&c.armed&&!r.missiles.length)
- // It takes a second for the second tap.
- until(r,()=>r.missiles.length,2)
+test('a rival’s missile hunts the player, who sees the warning from the launch to the hit',()=>{
+ const {r,p,c}=rival(hotrod,{})
+ shoot(r,c)
  const start=r.time
- assert.ok(!c.armed&&r.missiles[0].target===p&&start-60>1&&start-60<1.05)
+ assert.equal(r.missiles[0].target,p)
  for(let i=0;i<4*120&&!p.respawnAt;i++)step(r,0,1/120)
  assert.ok(p.respawnAt>0&&p.wreckedAt>start+.6&&p.wreckedAt<start+3)
- // It does not waste one on a shield, unless its patience runs out.
- const hold=rival(hotrod,{phase:6})
- seat(hold.p,turtle);activateUltimate(hold.r)
- step(hold.r,0,1/120)
- assert.ok(!hold.c.ultimateEnd)
  // The glow asks for a missile with the player in its sights.
  assert.match(html,/r\.missiles\.find\(m=>m\.target===p&&!m\.burst\)/)
 })
 
-test('CPU drivers hold an ultimate until 60 seconds, then wait for a good moment',()=>{
- const used=c=>c.ultimateEnd>0
- // Nobody around: each waits as long as its own patience lasts.
- for(const model of [coupe,halo,cloud,raider,gray,truck,turtle,box,hotrod]){
-  const {r,p,c}=rival(model,{phase:4})
-  r.time=58;p.s=c.s-300;p.v=0
-  drive(r,2+6-.05,0,120,true)
-  assert.ok(!used(c))
-  drive(r,.1,0,120,true)
-  assert.ok(used(c)&&c.v>40)
- }
- // The coupe strikes with a car in reach ahead, not behind.
- const strike=rival(coupe,{phase:6})
- step(strike.r,0,1/120)
- assert.ok(onFire(strike.r,strike.c))
- const hold=rival(coupe,{phase:6,s:80})
- step(hold.r,0,1/120)
- assert.ok(!used(hold.c))
- // The cloud car escapes from a fire that gets close.
- const flee=rival(cloud,{phase:6,s:80})
- seat(flee.p,coupe)
- step(flee.r,0,1/120)
- assert.ok(!used(flee.c))
- activateUltimate(flee.r)
- flee.c.s=flee.p.s+30
- step(flee.r,0,1/120)
- assert.ok(flee.c.ghost)
- // The gray car leaks with somebody behind it, not ahead.
- const lead=rival(gray,{phase:6})
- lead.c.s=lead.p.s+30
- step(lead.r,0,1/120)
- assert.ok(used(lead.c)&&lead.r.puddles.length===1)
- const wait=rival(gray,{phase:6})
- step(wait.r,0,1/120)
- assert.ok(!used(wait.c))
-})
-
-test('a CPU hoop-wing car warps past the next car once, and always before time runs out',()=>{
- const {r,p,c}=rival(halo,{phase:0,s:30})
- p.s=45
- step(r,0,1/120)
- assert.ok(c.ultimateEnd&&c.canTeleport&&c.s<p.s,'not both in one tap')
- while(c.canTeleport&&r.time<63)step(r,0,1/120)
- assert.ok(!c.canTeleport&&c.s>p.s&&r.time>=61&&c.bump===0)
- const alone=rival(halo,{phase:0,s:300})
- drive(alone.r,11.9)
- assert.ok(alone.c.canTeleport)
- drive(alone.r,.3)
- assert.ok(alone.c.ultimateEnd&&!alone.c.canTeleport)
-})
-
-test('a burning rival steers for the car ahead, on either side',()=>{
- function chase(x,ultimateAt){
-  const {r,p,c}=rival(coupe,{phase:0,ultimateAt})
-  for(let i=0;i<240;i++){Object.assign(p,{s:c.s+15,x,v:c.v});step(r,0,1/120)}
-  return Math.abs(c.x-x)
- }
- for(const x of [-3.5,3.5])assert.ok(chase(x,60)<1.2)
- // Without the fire it keeps to its own line, which cannot be near both.
- assert.ok(Math.max(chase(-3.5,Infinity),chase(3.5,Infinity))>2.5)
-})
-
-// A violet car with a charged ultimate among three moving rivals.
+// A violet car with a charged ultimate among three rivals who think for themselves.
 function convoy(run,spot={}){
  let seed=run*7919+17
  const random=()=>(seed=seed*16807%2147483647)/2147483647
- const r=newRace(),start=random()*lapLength,others=[coupe,halo,truck,turtle,cloud].sort(()=>random()-.5)
+ const r=newRace(run+1),start=random()*lapLength,others=[coupe,halo,truck,turtle,cloud].sort(()=>random()-.5)
  r.time=60
  r.splits=[2]
  r.cars.forEach((c,i)=>{
@@ -2184,7 +2044,6 @@ function convoy(run,spot={}){
   // Nobody starts within five metres of anyone else.
   const s=start+(i?[-22,16,45][i-1]+8*random():0),angle=road(s).angle
   Object.assign(c,{s,x:random()*8-4,v:45+random()*15,heading:angle,course:angle,view:angle,ultimateAt:i?60+random()*12:0})
-  if(i)c.phase=random()*2*Math.PI
  })
  Object.assign(r.player,spot)
  return r
@@ -2259,30 +2118,64 @@ test('a boost the autopilot started carries on only if the player holds the butt
  }
 })
 
-test('the autopilot never touches a car or the rail, nor leaves the road, in any part of the lap',()=>{
+// Steer car C along LANE without any thought for the others.
+function keepTo(c,lane){
+ const v=Math.max(c.v,5),t=road(c.s),k=road(c.s+.25*v).k,swing=Math.min(v/11,1.3-.66*v/60)
+ const want=t.angle+Math.max(-.12,Math.min(.12,(lane-c.x)/(1.4*v))),off=want-c.course
+ return Math.max(-1,Math.min(1,k*v/swing+5*Math.atan2(Math.sin(off),Math.cos(off))-.2*(c.yaw-t.k*v)))
+}
+// The violet car drives itself through a convoy. Returns what became of it.
+function escort(r,each=()=>{}){
+ const p=r.player,met=new Set(),behind=new Set(),told={met,passed:0,touched:false,scraped:false,wide:false,wrecked:false}
+ activateUltimate(r)
+ while(onAutopilot(p)){
+  each()
+  step(r,0,1/120)
+  if([1,2,3].some(key=>r.contacts[key]>0))told.touched=true
+  if(p.blocked||p.bump&&!told.touched)told.scraped=true
+  if(Math.abs(p.x)>=6.6)told.wide=true
+  if(p.respawnAt){told.wrecked=true;break}
+  r.rivals.forEach((c,i)=>{
+   if(Math.abs(gap(c,p))<6&&!c.respawnAt)met.add(c.model)
+   if(gap(c,p)>4.5)behind.add(i)
+   else if(gap(c,p)<-4.5&&behind.delete(i))told.passed++
+  })
+ }
+ return told
+}
+
+const convoys=[...Array(12).keys(),42,118]
+test('the autopilot never touches a car that keeps its lane, nor the rail, nor leaves the road, in any part of the lap',()=>{
+ // Over many more convoys than these, one in eighty ends in a light touch, when the
+ // car is still sliding as the gap closes.
  const met=new Set()
  let passed=0
- // In the last two, a coupe catches fire the moment the car has passed it.
- for(const run of [...Array(12).keys(),42,118]){
-  const r=convoy(run),p=r.player
-  activateUltimate(r)
-  const behind=new Set()
-  while(onAutopilot(p)){
-   step(r,0,1/120)
-   const where=`run ${run} at ${(r.time-60).toFixed(2)}`
-   for(const key of [1,2,3])assert.ok(!(r.contacts[key]>0),where)
-   assert.ok(!p.blocked&&!p.bump&&!p.respawnAt&&Math.abs(p.x)<6.6,where)
-   r.rivals.forEach((c,i)=>{
-    if(Math.abs(gap(c,p))<6&&!c.respawnAt)met.add(c.model)
-    if(gap(c,p)>4.5)behind.add(i)
-    else if(gap(c,p)<-4.5&&behind.delete(i))passed++
-   })
-  }
+ for(const run of convoys){
+  const r=convoy(run),p=r.player,lanes=r.rivals.map(c=>c.x)
+  r.rivals.forEach(c=>{script(c);c.ultimateAt=1e9})
+  const told=escort(r,()=>r.rivals.forEach((c,i)=>{c.input.turn=keepTo(c,lanes[i])}))
+  assert.ok(!told.touched&&!told.scraped&&!told.wide&&!told.wrecked,`run ${run}: ${JSON.stringify(told)}`)
   // The driver gets the car back in the middle of the road, pointing along it.
   assert.ok(Math.abs(p.x)<4&&Math.abs(p.course-road(p.s).angle)<.15,`run ${run} hands over`)
+  for(const model of told.met)met.add(model)
+  passed+=told.passed
  }
  assert.deepEqual(met,new Set([coupe,halo,truck,turtle,cloud]))
- assert.ok(passed>14)
+ assert.ok(passed>14,`passed ${passed}`)
+})
+
+test('the autopilot finds its way through rivals that change their minds, and rarely brushes one',()=>{
+ // It can see where they are going, but never what they are about to do. In the last
+ // two, a coupe catches fire the moment the car has passed it.
+ let touched=0,scraped=0,passed=0
+ for(const run of convoys){
+  const told=escort(convoy(run))
+  touched+=told.touched;scraped+=told.scraped;passed+=told.passed
+  assert.ok(!told.wide||told.touched,`run ${run} leaves the road`)
+ }
+ assert.ok(touched<=2,`touched somebody in ${touched} of ${convoys.length}`)
+ assert.ok(scraped<=1,`scraped along in ${scraped} of ${convoys.length}`)
+ assert.ok(passed>14,`passed ${passed}`)
 })
 
 test('the autopilot outruns a burning coupe on its tail',()=>{
@@ -2309,7 +2202,6 @@ test('the autopilot dodges the missile, which drops back, comes again and catche
   seat(violet,raider);seat(blue,hotrod);seat(front,truck);seat(spare,gray)
   for(const [c,at,x] of [[violet,s,1],[blue,s-away,-1],[front,s+130,-3],[spare,s-400,0]]){
    place(c,at,x,55);c.ultimateAt=1e9
-   if(c.phase!==undefined)Object.assign(c,{phase:1,command:0,think:0})
   }
   violet.ultimateAt=blue.ultimateAt=0
   activateUltimate(r,violet)
@@ -2336,7 +2228,7 @@ test('the autopilot dodges the missile, which drops back, comes again and catche
 
 test('a missile that has missed hits the car as soon as its autopilot is off',()=>{
  const r=hunt([40,-900,-950],raider),[q]=r.rivals
- Object.assign(q,{ultimateAt:0,phase:1,command:0,think:0});activateUltimate(r,q)
+ Object.assign(q,{ultimateAt:0});activateUltimate(r,q)
  const m=shoot(r)
  until(r,()=>m.misses>0,10)
  assert.ok(onAutopilot(q)&&!q.respawnAt)
@@ -2349,7 +2241,7 @@ test('the autopilot sees neither a teleport coming nor a ghost, and both can des
  // It drives just as it would if the other car were not there at all.
  const path=setup=>{
   const r=newRace(),p=r.player,[q]=r.rivals
-  r.time=60;r.cars.length=2;r.rivals.length=1
+  r.time=60;r.cars.length=2;r.rivals.length=1;script(q)
   seat(p,raider);place(p,1500,1,60);p.ultimateAt=0
   setup(r,p,q)
   activateUltimate(r)
@@ -2361,9 +2253,8 @@ test('the autopilot sees neither a teleport coming nor a ghost, and both can des
  // This one is about to land right on top of it.
  const jump=path((r,p,q)=>{
   seat(q,halo);place(q,p.s-teleportDistance,p.x,p.v)
-  Object.assign(q,{ultimateAt:0,phase:1,command:0,think:1e9})
+  q.ultimateAt=0
   activateUltimate(r,q);q.ultimateStart=r.time-.4
-  q.think=1e9
  })
  assert.deepEqual(jump.seen,alone)
  assert.ok(jump.q.canTeleport)
@@ -2374,7 +2265,6 @@ test('the autopilot sees neither a teleport coming nor a ghost, and both can des
  const spook=path((r,p,q)=>{
   seat(q,cloud);place(q,p.s+3,p.x,p.v)
   q.ultimateAt=0;activateUltimate(r,q);q.ultimateEnd=r.time+.7
-  Object.assign(q,{phase:1,command:0,think:1e9})
  })
  assert.deepEqual(spook.seen,alone)
  while(spook.q.ghost){place(spook.q,spook.p.s+1,spook.p.x,spook.p.v);step(spook.r,0,1/120)}
@@ -2393,6 +2283,27 @@ test('the sword ends an autopilot whether it lands before or after it starts',()
   until(r,()=>r.sword.stuck)
   assert.equal(r.sword.holder,q)
   assert.ok(!onAutopilot(q)&&!q.ultimateEnd&&!q.respawnAt&&Math.abs(cooldownLeft(r,q)-60)<1e-9)
+ }
+})
+
+test('the plans of the autopilot change nothing for real, not even through a sword in a roof far away',()=>{
+ // The violet car has traffic to think about. A long way off, a sword is about to go
+ // through the roof of the black car, the coupe, the box car, the gray car or the hot rod.
+ for(const model of [halo,coupe,box,gray,hotrod]){
+  const r=traffic(50),[p,near,holder,by]=r.cars
+  seat(p,raider);seat(near,truck);seat(holder,model);seat(by,clock)
+  for(const c of [p,holder,by])c.ultimateAt=60
+  place(p,300,0,50);place(near,314,0,50);place(holder,1200,0,50);place(by,1250,0,50)
+  for(const c of [p,holder,by])activateUltimate(r,c)
+  r.sword={by,s:holder.s,x:holder.x,turn:0,born:r.time-1,holder,takenAt:r.time,stuck:false,spent:false,goneAt:0,across:0,along:0}
+  const from=holder.s
+  for(let i=0;i<120&&!holder.respawnAt;i++){
+   const {s,v,ultimateEnd}=holder,struck=r.sword?.stuck
+   step(r,0,1/120)
+   if(!struck&&!r.sword?.stuck)assert.ok(Math.abs(holder.s-s-v/120)<.05&&holder.ultimateEnd===ultimateEnd,garage[model].name)
+  }
+  // The real sword does its work exactly once.
+  if(model===halo)assert.ok(holder.s-from>15&&holder.s-from<45,`${holder.s-from}`)
  }
 })
 
@@ -2429,7 +2340,7 @@ test('a wreck on autopilot respawns and drives itself again',()=>{
 function spill(model=truck){
  const r=solo(100,0,50),c=solo(1800).player
  seat(r.player,gray);seat(c,model)
- Object.assign(c,{command:0,think:1e9,phase:1,ultimateAt:Infinity})
+ Object.assign(c,{ultimateAt:Infinity})
  r.cars.push(c);r.rivals.push(c)
  r.time=60
  assert.equal(activateUltimate(r),'boost')
@@ -2505,7 +2416,7 @@ test('the first car on a puddle takes it along and steers the wrong way for exac
  let last=0
  for(let i=0;i<700;i++){
   // Keep it off the rail, where a CPU driver would steer back out.
-  Object.assign(c,{x:0,command:.3,heading:road(c.s).angle,course:road(c.s).angle})
+  Object.assign(c,{x:0,input:{turn:.3},heading:road(c.s).angle,course:road(c.s).angle})
   step(r,0,1/120)
   if(Math.abs(c.lock+.3)<1e-9)last=i
   if(i>90&&i<590){
@@ -2531,7 +2442,7 @@ test('oil swaps left and right for the player, and changes nothing else about th
  }
  for(const turn of [-1,1])assert.deepEqual(run(65,turn),run(0,-turn))
  // A CPU gray car catches the player just the same.
- const {r,p,c}=rival(gray,{phase:0})
+ const {r,p,c}=rival(gray,{})
  c.s=p.s+30
  activateUltimate(r,c)
  const [q]=r.puddles
@@ -2720,7 +2631,7 @@ test('oil spares the gray car and ghosts, and burns away with a wreck',()=>{
  // A burning car hits the one with the oil.
  const blaze=solo(0).player
  seat(blaze,coupe)
- Object.assign(blaze,{phase:1,command:0,think:1e9,ultimateEnd:90,s:spook.c.s-nose(coupe)-tail(cloud)-.005,x:spook.c.x})
+ Object.assign(blaze,{ultimateEnd:90,s:spook.c.s-nose(coupe)-tail(cloud)-.005,x:spook.c.x})
  spook.r.cars.push(blaze);spook.r.rivals.push(blaze)
  step(spook.r,0,1/120)
  assert.ok(spook.c.respawnAt&&!spook.c.slick&&!spook.r.puddles.includes(puddle))
@@ -2748,7 +2659,7 @@ test('the autopilot goes round oil, and is not fooled by any that it already has
   for(const soon of [false,true]){
    const start=run%2&&!soon?1300:60,r=solo(start,run%3*2-2,60),p=r.player,c=solo(start+(soon?45:125),p.x,60).player
    seat(p,raider);seat(c,gray)
-   Object.assign(c,{phase:run,ultimateAt:0})
+   c.ultimateAt=0
    r.cars.push(c);r.rivals.push(c)
    r.time=60
    activateUltimate(r);activateUltimate(r,c)
@@ -2774,7 +2685,7 @@ test('the autopilot goes round oil, and is not fooled by any that it already has
 function duel(other,{s=20,ahead=25,v=40}={}){
  const r=solo(s,0,v),me=r.player,q=solo(s+ahead,0,v).player
  seat(me,clock);seat(q,other)
- Object.assign(q,{phase:1,command:0,think:1e9,ultimateAt:1e9})
+ Object.assign(q,{ultimateAt:1e9})
  r.cars.push(q);r.rivals.push(q)
  r.time=100
  return {r,me,q}
@@ -2814,7 +2725,7 @@ test('the sword is straight, the same on both sides, and fits every roof',()=>{
 
 test('the yellow circle rides ahead of the next racer, and one more tap plants the sword in it',()=>{
  const {r,me,q}=duel(gray),far=solo(120,2,40).player
- seat(far,truck);Object.assign(far,{phase:1,command:0,think:1e9,ultimateAt:1e9});r.cars.push(far);r.rivals.push(far)
+ seat(far,truck);Object.assign(far,{ultimateAt:1e9});r.cars.push(far);r.rivals.push(far)
  assert.equal(activateUltimate(r),'boost')
  assert.ok(me.canPlant&&!r.sword)
  drive(r,.5)
@@ -2913,7 +2824,7 @@ test('with the sword in its roof the red coupe blows itself up, and so does the 
  assert.ok(!kept.q.armed&&!kept.q.ultimateEnd&&!kept.r.missiles.length&&!kept.me.respawnAt)
  // One that is on its way burns out before it gets there.
  const late=duel(hotrod),away=solo(late.q.s+80,0,40).player
- seat(away,truck);Object.assign(away,{phase:1,command:0,think:1e9,ultimateAt:1e9})
+ seat(away,truck);Object.assign(away,{ultimateAt:1e9})
  late.r.cars.push(away);late.r.rivals.push(away);plant(late)
  until(late.r,()=>late.r.sword.takenAt&&late.r.sword.holder&&late.r.time-late.r.sword.takenAt>pull-.3)
  assert.equal(answer(late),'boost')
@@ -2987,7 +2898,7 @@ test('a wreck loses the sword, and the clock car keeps its circle through one',(
  const {r,q}=stab(gray)
  const blaze=solo(0,q.x,60).player
  seat(blaze,coupe)
- Object.assign(blaze,{phase:1,command:0,think:1e9,ultimateEnd:r.time+9,s:q.s-nose(coupe)-tail(gray)-.005})
+ Object.assign(blaze,{ultimateEnd:r.time+9,s:q.s-nose(coupe)-tail(gray)-.005})
  r.cars.push(blaze);r.rivals.push(blaze)
  step(r,0,1/120)
  assert.ok(q.respawnAt&&r.sword.goneAt)
@@ -2999,32 +2910,16 @@ test('a wreck loses the sword, and the clock car keeps its circle through one',(
  assert.equal(activateUltimate(own.r),'sword')
 })
 
-test('the violet car swerves round the sword, and other CPU cars usually do not',()=>{
- let hits=0,taken=0
- for(let i=0;i<8;i++)for(const other of [raider,gray]){
-  const {r,me,q}=duel(other,{s:300+390*i,v:60})
-  Object.assign(q,{think:0,phase:i,x:i%4-1.5})
+test('the violet car swerves round the sword',()=>{
+ for(let i=0;i<8;i++){
+  const {r,me,q}=duel(raider,{s:300+390*i,v:60})
+  q.x=i%4-1.5
   for(const c of r.cars)c.heading=c.course=road(c.s).angle
-  if(other===raider)answer({r,q})
+  answer({r,q})
   for(let k=0;k<60;k++){step(r,0,1/60);me.s=q.s-25;me.x=0;me.heading=me.course=road(me.s).angle}
   activateUltimate(r);activateUltimate(r)
   for(let k=0;k<50;k++)step(r,0,1/60)
-  if(r.sword.holder)other===raider?hits++:taken++
- }
- assert.equal(hits,0)
- assert.ok(taken>=6,`took ${taken} of 8`)
-})
-
-test('a CPU clock car shows its circle first and always plants its sword in time',()=>{
- for(const ahead of [30,-40]){
-  const {r,me,q}=duel(gray,{ahead:-ahead})
-  Object.assign(q,{ultimateAt:1e9});seat(q,clock);seat(me,gray)
-  Object.assign(q,{ultimateAt:0,phase:0});me.ultimateAt=1e9
-  until(r,()=>q.ultimateEnd)
-  const at=r.time
-  until(r,()=>r.sword,12)
-  assert.ok(r.time-at>1.15&&r.sword.by===q)
-  assert.equal(r.sword.holder,ahead>0?null:q)
+  assert.ok(!r.sword.holder)
  }
 })
 
@@ -3213,7 +3108,6 @@ test('a bend cannot turn or brake the player, even near the edge',()=>{
 
 test('hands off from the grid cannot carry the player around the first bend',()=>{
  const r=newRace()
- r.rivals.forEach((c,i)=>c.phase=i*2)
  const p=drive(r,16)
  assert.ok(p.s>172&&p.s<340)
  assert.equal(p.blocked,-1)
@@ -3234,7 +3128,6 @@ test('the same steering input gives the same lock anywhere on track',()=>{
 test('equal-mass bumper contact transfers speed across the lap seam',()=>{
  const r=solo(-2,0,40)
  const other=solo(lapLength+2.3,0,20).player
- other.phase=0
  r.cars.push(other)
  step(r,0,1/120)
  assert.ok(r.player.v<30&&other.v>30)
@@ -3246,8 +3139,6 @@ test('a sideswipe transfers lateral momentum without steering the wheels',()=>{
  const left=r.player,right=solo(0,1.1,40).player
  left.heading=left.course=.1
  right.heading=right.course=-.1
- right.command=0
- right.think=3
  r.cars.push(right)
  step(r,0,1/120)
  assert.ok(left.course<0&&right.course>0)
@@ -3283,15 +3174,21 @@ test('four-car races with every ultimate record three laps and finish with steer
  // Races with the gray car run over three sets of puddles. The last was picked for
  // a car that gets wedged between the rail and one that slid on oil.
  for(const [run,lineup] of lineups.entries())for(const puddles of lineup.some(k=>k%garage.length===gray)?[1,2,4]:[1])pour(puddles,()=>{
-  const r=newRace(),straight=r.cars.map(()=>0)
+  const r=newRace(run+1),straight=r.cars.map(()=>0),fastest=r.cars.map(()=>0)
+  brief(r,run%4)
   r.cars.forEach((c,i)=>seat(c,lineup[i]))
-  r.rivals.forEach((c,i)=>c.phase=(i*2+.7*run)%(2*Math.PI))
   for(let i=0;i<300*120&&!r.done;i++){
-   const p=r.player,out=r.cars.map(c=>c.respawnAt)
+   const p=r.player,out=r.cars.map(c=>c.respawnAt),powered=r.cars.map(c=>!!c.ultimateEnd)
    const drift=p.x+.5*p.v*Math.sin(p.course-road(p.s).angle)
    step(r,Math.abs(drift)>1?-Math.sign(drift):0,1/120)
    r.cars.forEach((c,j)=>{
-    assert.ok(c.v>=0&&c.v<=topSpeed*(onAutopilot(c)?1.15:1.1)+1e-9&&Math.abs(c.x)<wall-.9)
+    // Boost and the ultimate stack for a rival exactly as they do for the player. The
+    // speed that is left over when either ends runs off at the usual rate. An ultimate
+    // that starts takes the speed the car has at that moment up with it.
+    const bonus=c.ultimateEnd?1.1:1,most=onAutopilot(c)?topSpeed*1.15:(c.boost?boosted:topSpeed)*bonus
+    if(c.ultimateEnd&&!powered[j])fastest[j]*=1.1
+    fastest[j]=Math.max(most,fastest[j]-6*bonus/120)
+    assert.ok(c.v>=0&&c.v<=fastest[j]+1e-9&&fastest[j]<=topSpeed*1.155+1e-9&&Math.abs(c.x)<wall-.9)
     // Oil sends a CPU car the wrong way, into the rail. It gets back out by itself.
     // A car that runs into another can be knocked round too, but only for a moment.
     if(c.slick>r.time)caught++
@@ -3319,7 +3216,7 @@ test('four-car races with every ultimate record three laps and finish with steer
 
 test('Kumo closes at 3.6 km with a full vertical loop and separate entry and exit',()=>{
  const {loopStart,loopEnd}=game
- game.newRace('kumo')
+ game.newRace({circuit:'kumo'})
  const start=road(0),a=road(loopStart),b=road(loopEnd),top=road((loopStart+loopEnd)/2)
  assert.equal(lapLength/topSpeed,60)
  let length=0
@@ -3343,7 +3240,7 @@ test('Kumo closes at 3.6 km with a full vertical loop and separate entry and exi
 })
 
 test('on vertical pavement cars and their abilities stay separated along the surface',()=>{
- const r=game.newRace('kumo'),p=r.player,q=r.rivals[0]
+ const r=game.newRace({circuit:'kumo'}),p=r.player,q=r.rivals[0]
  for(const c of r.cars)seat(c,coupe)
  r.time=0
  const s=game.loopStart+90
@@ -3360,8 +3257,8 @@ test('on vertical pavement cars and their abilities stay separated along the sur
 })
 
 test('Kumo takes about a minute per clean lap and CPUs drive through the loop on all three laps',()=>{
- const r=game.newRace('kumo'),p=r.player
- r.cars.forEach((c,i)=>{seat(c,coupe);c.phase=i*1.3;c.ultimate=null})
+ const r=game.newRace({circuit:'kumo'}),p=r.player
+ r.cars.forEach(c=>{seat(c,coupe);c.ultimate=null})
  // Follow the centre without boost and let the rivals choose their own lines.
  for(let i=0;i<210*120&&!r.done;i++){
   const t=road(p.s),ahead=road(p.s+.25*p.v)

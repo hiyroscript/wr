@@ -1,0 +1,176 @@
+// Run with node tests/browser.cjs [folder for pictures]. This needs Playwright and its
+// Chromium, so node --test leaves it alone. It checks in a real browser what a stub page
+// cannot show: layout, colours, real touches, the focus ring and the way back to Home.
+const assert=require('node:assert/strict')
+const {mkdirSync}=require('node:fs')
+const {join,resolve}=require('node:path')
+const {pathToFileURL}=require('node:url')
+const {chromium}=require('playwright')
+
+const page=pathToFileURL(join(__dirname,'../index.html')).href,folder=process.argv[2]
+const screens={
+ desktop:{width:1280,height:720},'large desktop':{width:1920,height:1080},
+ portrait:{width:390,height:844,touch:true},'small portrait':{width:320,height:568,touch:true},
+ landscape:{width:844,height:390,touch:true},'short landscape':{width:568,height:320,touch:true},
+ tablet:{width:820,height:1180,touch:true}
+}
+const levels=['Easy','Medium','Hard','Brutal']
+if(folder)mkdirSync(folder,{recursive:true})
+
+async function open(browser,{width,height,touch=false},options={}){
+ const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:2,hasTouch:touch,isMobile:touch,...options})
+ const p=await context.newPage(),wrong=[]
+ p.on('pageerror',e=>wrong.push(e.message));p.on('console',m=>{if(m.type()==='error')wrong.push(m.text())})
+ await p.goto(page)
+ await p.waitForFunction(()=>!document.getElementById('modes').hidden)
+ await p.evaluate(()=>document.fonts.ready);await p.waitForTimeout(450)
+ return {p,wrong,close:()=>{assert.deepEqual(wrong,[]);return context.close()}}
+}
+// Where everything is, and what the player reads.
+const look=p=>p.evaluate(()=>{
+ const box=e=>{const {left,top,right,bottom}=e.getBoundingClientRect();return {left,top,right,bottom,x:(left+right)/2,y:(top+bottom)/2}}
+ const id=name=>document.getElementById(name),style=getComputedStyle
+ return {online:box(id('online')),classic:box(id('classic')),tracks:!id('tracks').hidden,city:box(id('city')),kumo:box(id('kumo')),level:box(id('level')),dial:box(id('dial')),rail:box(id('rail')),tools:box(id('tools')),
+  stops:[...document.querySelectorAll('.stop')].map(e=>({...box(e),colour:style(e).backgroundColor,chosen:e.classList.contains('chosen')})),
+  names:[...document.querySelectorAll('#names span')].map(e=>({...box(e),text:e.textContent})),
+  name:id('levelName').textContent,value:id('range').value,spoken:id('range').getAttribute('aria-valuetext'),
+  focused:document.activeElement.id,ring:style(id('level')).outlineStyle,home:id('game').classList.contains('home'),
+  scrolls:document.documentElement.scrollHeight>innerHeight||document.documentElement.scrollWidth>innerWidth,
+  theme:document.querySelector('meta[name=theme-color]').content,drawn:id('drawn').textContent,clock:id('clock').textContent}
+})
+const near=(a,b,by=1)=>assert.ok(Math.abs(a-b)<=by,`${a} and ${b}`)
+const apart=(a,b,by=0)=>a.right+by<=b.left||b.right+by<=a.left||a.bottom+by<=b.top||b.bottom+by<=a.top
+const picture=async(p,name)=>{if(folder)await p.screenshot({path:join(resolve(folder),name.replace(/ /g,'-')+'.png')})}
+// Through Classic Race and the track picker to the race, with a click or a finger.
+async function start(p,press,track='city'){
+ let v=await look(p)
+ await press(v.classic.x,v.classic.y);await p.waitForTimeout(350)
+ v=await look(p);assert.ok(v.home&&v.tracks)
+ await press(v[track].x,v[track].y);await p.waitForTimeout(200)
+ assert.ok(!(await look(p)).home)
+}
+const chose=(v,i)=>{
+ assert.equal(v.name,levels[i]);assert.equal(v.spoken,levels[i]);assert.equal(v.value,String(i))
+ assert.deepEqual(v.stops.map(s=>s.chosen),levels.map((_,k)=>k===i))
+}
+
+const checks={
+ async 'layout, colours and names on every screen'(browser){
+  for(const [name,screen] of Object.entries(screens)){
+   const {p,close}=await open(browser,screen),v=await look(p)
+   chose(v,0)
+   // The cards keep their size and their tops. The selector follows the right one.
+   near(v.online.top,v.classic.top);near(v.online.bottom,v.classic.bottom);near(v.online.right-v.online.left,v.classic.right-v.classic.left)
+   near(v.level.left,v.classic.left);near(v.level.right,v.classic.right);assert.ok(v.level.top>v.classic.bottom)
+   near(v.rail.x,v.classic.x)
+   v.stops.forEach((s,i)=>{near(s.x,v.rail.left+(v.rail.right-v.rail.left)*i/3,.6);near(s.y,v.rail.y,.6);near(v.names[i].x,s.x,.6)})
+   assert.equal(v.stops[3].colour,'rgb(0, 0, 0)')
+   // Everything is on the screen, clear of the sound buttons and of each other.
+   for(const b of [v.online,v.classic,v.level,...v.names])assert.ok(b.left>=0&&b.top>=0&&b.right<=screen.width&&b.bottom<=screen.height,name)
+   for(const b of [v.classic,v.level])assert.ok(apart(b,v.tools,4),name)
+   v.names.forEach((n,i)=>i&&assert.ok(n.left-v.names[i-1].right>=3,`${name}: ${n.text}`))
+   assert.ok(!v.scrolls&&v.dial.bottom-v.dial.top>=44,name)
+   await picture(p,`home ${name}`)
+   await close()
+  }
+ },
+ async 'mouse, dragging and the way it lights up'(browser){
+  const {p,close}=await open(browser,screens.desktop);let v=await look(p)
+  for(const i of [3,1,2,0]){await p.mouse.click(v.stops[i].x,v.stops[i].y);chose(await look(p),i)}
+  // Anywhere on the rail, and on a name.
+  await p.mouse.click(v.stops[1].x+40,v.rail.y);chose(await look(p),1)
+  await p.mouse.click(v.names[3].x,v.names[3].y);chose(await look(p),3)
+  v=await look(p);assert.ok(v.focused==='range'&&v.ring==='none','a click shows no focus ring')
+  await p.mouse.move(v.stops[3].x,v.rail.y);await p.mouse.down()
+  for(const [x,y,i] of [[v.stops[2].x+9,300,2],[v.stops[1].x-9,700,1],[5,10,0],[1275,5,3],[v.stops[2].x,v.rail.y,2]]){await p.mouse.move(x,y,{steps:4});chose(await look(p),i)}
+  await p.mouse.up();await p.mouse.move(v.stops[0].x,v.rail.y);v=await look(p);chose(v,2)
+  assert.ok(v.home&&v.drawn===''&&v.clock==='00:00.00')
+  await picture(p,'home hard')
+  await close()
+ },
+ async 'the keyboard'(browser){
+  const {p,close}=await open(browser,screens.desktop);let v=await look(p)
+  while(v.focused!=='range'){await p.keyboard.press('Tab');v=await look(p)}
+  assert.equal(v.ring,'solid')
+  await picture(p,'home focus')
+  for(const [k,i] of [['ArrowRight',1],['ArrowRight',2],['ArrowUp',3],['ArrowRight',3],['ArrowLeft',2],['ArrowDown',1],['Home',0],['ArrowLeft',0],['End',3]]){await p.keyboard.press(k);chose(await look(p),i)}
+  for(const k of ['Enter','Space','Escape','KeyR','KeyP'])await p.keyboard.press(k)
+  await p.waitForTimeout(300);v=await look(p)
+  assert.ok(v.home&&v.drawn==='');chose(v,3)
+  const tree=await p.getByRole('slider',{name:'CPU Intelligence'}).getAttribute('aria-valuetext')
+  assert.equal(tree,'Brutal')
+  await p.keyboard.press('Shift+Tab');await p.keyboard.press('Enter')
+  await p.waitForTimeout(300);v=await look(p);assert.ok(v.home&&v.tracks&&v.focused==='city')
+  await p.keyboard.press('Enter')
+  await p.waitForTimeout(200);assert.ok(!(await look(p)).home)
+  assert.equal(await p.getByRole('slider').count(),0)
+  await close()
+ },
+ async 'fingers'(browser){
+  for(const name of ['portrait','short landscape']){
+   const {p,close}=await open(browser,screens[name]);let v=await look(p)
+   for(const i of [2,3,0,1]){await p.touchscreen.tap(v.stops[i].x,v.stops[i].y+12);chose(await look(p),i)}
+   const cdp=await p.context().newCDPSession(p),touch=(type,...at)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:at.map(([x,y],id)=>({x,y,id}))})
+   await touch('touchStart',[v.stops[1].x,v.rail.y])
+   for(const [x,y,i] of [[v.stops[2].x,v.rail.y+60,2],[screens[name].width-2,20,3],[2,screens[name].height-2,0],[v.stops[3].x-6,v.rail.y,3]]){await touch('touchMove',[x,y]);await p.waitForTimeout(40);chose(await look(p),i)}
+   await touch('touchEnd');await p.waitForTimeout(120);chose(await look(p),3)
+   await touch('touchStart',[v.stops[0].x,v.rail.y]);await touch('touchCancel');await p.waitForTimeout(120);chose(await look(p),0)
+   await p.touchscreen.tap(v.stops[2].x,v.stops[2].y);chose(await look(p),2)
+   v=await look(p);assert.ok(v.home&&!v.scrolls)
+   await start(p,(x,y)=>p.touchscreen.tap(x,y))
+   await close()
+  }
+ },
+ async 'race, result, both ways back from it and race again'(browser){
+  // A copy of the page whose race the test can reach. Nothing else about it differs.
+  const {p,close}=await open(browser,screens.portrait,{serviceWorkers:'block'})
+  await p.route(page,async route=>{
+   const response=await route.fetch().catch(()=>null),text=response?await response.text():require('node:fs').readFileSync(join(__dirname,'../index.html'),'utf8')
+   await route.fulfill({contentType:'text/html',body:text.replace('requestAnimationFrame(frame)\n\nreturn {}','requestAnimationFrame(frame)\nwindow.peek=()=>race\nreturn {}')})
+  })
+  await p.goto(page);await p.waitForFunction(()=>window.peek&&!document.getElementById('modes').hidden)
+  await p.waitForTimeout(450)
+  const minds=()=>p.evaluate(()=>window.peek().rivals.map(c=>c.mind.units)),tap=(x,y)=>p.touchscreen.tap(x,y),circuit=()=>p.evaluate(()=>window.peek().circuit)
+  let v=await look(p)
+  await p.touchscreen.tap(v.stops[3].x,v.stops[3].y);await start(p,tap,'kumo')
+  await p.waitForFunction(()=>window.peek().time>.5,null,{timeout:60000})
+  assert.deepEqual(await minds(),[1331,1331,1331])
+  assert.equal(await circuit(),'kumo')
+  await picture(p,'race brutal')
+  const end=async()=>{
+   await p.evaluate(()=>window.peek().cars.forEach((c,i)=>c.s=3*3600-60-15*i))
+   await p.waitForFunction(()=>window.peek().done,null,{timeout:60000});await p.waitForTimeout(600)
+  }
+  await end();await picture(p,'result')
+  const change=p.getByRole('button',{name:'Change difficulty'})
+  const other=p.getByRole('button',{name:'Change track'})
+  for(const [width,height] of [[844,390],[320,568],[390,844]]){
+   await p.setViewportSize({width,height});await p.waitForTimeout(100)
+   const [b,q]=[await change.boundingBox(),await other.boundingBox()]
+   for(const v of [b,q])assert.ok(v.height>=44&&v.x>=0&&v.y>=0&&v.x+v.width<=width&&v.y+v.height<=height,`${width}`)
+   assert.ok(b.x+b.width<q.x&&Math.abs(b.y-q.y)<1)
+  }
+  await change.tap();await p.waitForTimeout(200)
+  v=await look(p);chose(v,3)
+  assert.ok(v.home&&!v.tracks&&v.theme==='#5a37b6'&&v.focused==='range')
+  await picture(p,'home again')
+  await p.touchscreen.tap(v.stops[0].x,v.stops[0].y);await start(p,tap)
+  await p.waitForFunction(()=>window.peek().time>.5,null,{timeout:60000})
+  assert.deepEqual(await minds(),[1000,1000,1000])
+  // A tap anywhere else on the result still starts the next race on the same level.
+  await end();await p.touchscreen.tap(195,700);await p.waitForTimeout(200)
+  v=await look(p);assert.ok(!v.home&&!await p.evaluate(()=>window.peek().done));assert.deepEqual(await minds(),[1000,1000,1000])
+  // The other button keeps the level too.
+  await p.waitForFunction(()=>window.peek().time>.5,null,{timeout:60000});await end();await other.tap();await p.waitForTimeout(350)
+  v=await look(p);assert.ok(v.home&&v.tracks);await tap(v.kumo.x,v.kumo.y);await p.waitForTimeout(200)
+  assert.ok(!(await look(p)).home&&await circuit()==='kumo');assert.deepEqual(await minds(),[1000,1000,1000])
+  await close()
+ }
+}
+;(async()=>{
+ const browser=await chromium.launch();let bad=0
+ await Promise.all(Object.entries(checks).map(async([name,check])=>{
+  try{await check(browser);console.log('ok   ',name)}catch(error){bad++;console.log('FAIL ',name,'\n',error.stack)}
+ }))
+ await browser.close();process.exitCode=bad?1:0
+})()
