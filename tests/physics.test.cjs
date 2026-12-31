@@ -608,6 +608,110 @@ test('a CPU truck blinds the player even from behind, but a wreck or finish clea
  assert.ok(!covered())
 })
 
+test('flowers cannot touch the cloud car while it is a ghost, whoever goes first',()=>{
+ for(const player of [true,false])for(const first of [cloud,truck]){
+  const {r,p,c}=rival(truck,{}),[ghost,pink]=player?[p,c]:[c,p]
+  seat(ghost,cloud);seat(pink,truck)
+  ghost.ultimateAt=pink.ultimateAt=60
+  pink.s=ghost.s+5
+  activateUltimate(r,first===truck?pink:ghost)
+  assert.equal(inBloom(r,ghost),first===truck)
+  r.time++
+  activateUltimate(r,first===truck?ghost:pink)
+  assert.ok(ghost.ghost&&circleOwner(r,'bloom')===pink&&!inBloom(r,ghost))
+  // They catch it as soon as it is solid again, if they are still there.
+  r.time=ghost.ultimateEnd-.5/120
+  pink.s=ghost.s+8;pink.v=ghost.v
+  step(r,0,1/120)
+  assert.ok(!ghost.ghost&&inBloom(r,ghost)===(first===cloud))
+ }
+ // A CPU truck does not waste its flowers on a ghost.
+ const {r,p,c}=rival(truck,{s:25,v:40})
+ seat(p,cloud)
+ activateUltimate(r)
+ step(r,0,1/120)
+ assert.ok(!c.ultimateEnd)
+ p.ghost=false
+ step(r,0,1/120)
+ assert.ok(c.ultimateEnd)
+})
+
+test('flowers do nothing to the violet car on autopilot, until it hands back the wheel',()=>{
+ for(const player of [true,false])for(const first of [raider,truck]){
+  const {r,p,c}=rival(truck,{}),[violet,pink]=player?[p,c]:[c,p]
+  seat(violet,raider);seat(pink,truck)
+  violet.ultimateAt=pink.ultimateAt=60
+  pink.s=violet.s+9
+  activateUltimate(r,first===truck?pink:violet)
+  assert.equal(inBloom(r,violet),first===truck)
+  r.time++
+  activateUltimate(r,first===truck?violet:pink)
+  assert.ok(onAutopilot(violet)&&circleOwner(r,'bloom')===pink&&!inBloom(r,violet))
+  for(let i=0;i<120;i++){place(pink,violet.s+9,-4,violet.v);step(r,0,1/120);assert.ok(!inBloom(r,violet)&&!violet.petals)}
+  r.time=violet.ultimateEnd-.5/120
+  place(pink,violet.s+9,-4,violet.v)
+  step(r,0,1/120)
+  assert.ok(!onAutopilot(violet)&&inBloom(r,violet)===(first===raider))
+ }
+ // A CPU truck does not waste its flowers on one either.
+ const {r,p,c}=rival(truck,{s:29,v:40})
+ seat(p,raider)
+ activateUltimate(r)
+ step(r,0,1/120)
+ assert.ok(!c.ultimateEnd)
+})
+
+test('flowers fade in and out of the view of everybody that they reach',()=>{
+ for(const player of [true,false])for(const hz of [30,120]){
+  const {r,p,c}=rival(truck,{}),[pink,q]=player?[c,p]:[p,c]
+  seat(pink,truck);seat(q,coupe)
+  pink.ultimateAt=q.ultimateAt=1e9
+  const seen=[],run=(seconds,away)=>{for(let i=0;i<Math.round(seconds*hz);i++){place(q,300,0,0);place(pink,300+away,0,0);step(r,0,1/hz);seen.push(q.petals)}}
+  run(1/hz,5)
+  assert.equal(q.petals,0)
+  pink.ultimateAt=60
+  activateUltimate(r,pink)
+  assert.equal(q.petals,0)
+  run(.2,5)
+  assert.ok(inBloom(r,q)&&q.petals>.3&&q.petals<.6&&pink.petals===0)
+  run(.4,5)
+  assert.equal(q.petals,1)
+  // It drives out of the circle, and back in before they are gone.
+  run(.3,20)
+  assert.ok(!inBloom(r,q)&&q.petals>.3&&q.petals<.7)
+  run(.4,5)
+  assert.equal(q.petals,1)
+  // They wilt just as gently when the ultimate is over.
+  r.time=pink.ultimateEnd-1.5/hz
+  run(2/hz,5)
+  assert.ok(!circleOwner(r,'bloom')&&q.petals>.8&&q.petals<1)
+  run(.7,5)
+  assert.equal(q.petals,0)
+  assert.ok(seen.every((v,i)=>!i||Math.abs(v-seen[i-1])<=1/hz/.45+1e-9),'no jumps')
+ }
+ // The view is drawn by that level alone, and the names of the rivals make way.
+ assert.match(html,/flowers=cam\.inspect\?0:ease\(p\.petals\)/)
+ assert.match(html,/if\(flowers\)windscreen\(g,w,h,r\.time,flowers\)/)
+ assert.match(html,/style\.opacity=String\(1-petals\)/)
+})
+
+test('once the sword is in its roof the truck gets its own flowers, and they leave the others',()=>{
+ for(const late of [true,false]){
+  // It takes the sword while the flowers are out, or picks them while it has the sword.
+  const it=late?duel(truck):stab(truck),{r,me,q}=it
+  if(late){answer(it);me.s=q.s-6;drive(r,.6);assert.ok(me.petals===1&&!q.petals);me.s=q.s-25;plant(it);until(r,()=>r.sword.stuck)}
+  else answer(it)
+  assert.ok(inBloom(r,q)&&!inBloom(r,me))
+  for(let i=0;i<84;i++){me.s=q.s-6;step(r,0,1/120)}
+  assert.ok(q.petals===1&&me.petals===0)
+  // The others get them back when the sword is gone.
+  r.time=me.ultimateEnd-1/240
+  if(q.ultimateEnd<r.time+1)q.ultimateEnd=r.time+5
+  for(let i=0;i<84;i++){me.s=q.s-6;step(r,0,1/120)}
+  assert.ok(q.petals===0&&me.petals===1)
+ }
+})
+
 test('flowers hide distant traffic from CPU drivers only while they are inside the circle',()=>{
  const {r,p,c}=rival(coupe,{s:10,phase:Math.PI})
  p.x=4
