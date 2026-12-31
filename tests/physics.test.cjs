@@ -1518,8 +1518,8 @@ test('the black car destroys any car that it teleports into, except a shield, a 
  }
 })
 
-test('the black car blows up if it teleports into a missile in flight, but not one still in the blue car',()=>{
- for(const player of [true,false])for(const wait of [.35,.6,1]){
+test('the black car blows up if it teleports into a missile in flight, but not one still high above the road',()=>{
+ for(const player of [true,false])for(const wait of [1.4,1.8,2.2]){
   const {r,black,q}=jump(hotrod,{player}),far=Object.assign(solo(900,0,40).player,{phase:1,command:0,think:1e9,ultimateAt:1e9})
   seat(far,truck);r.cars.push(far);r.rivals.push(far)
   place(q,300,0,40);q.ultimateAt=0
@@ -1527,24 +1527,30 @@ test('the black car blows up if it teleports into a missile in flight, but not o
   far.s=600;black.s=100
   const m=shoot(r,q)
   assert.equal(m.target,far)
-  until(r,()=>r.time-60>wait)
-  assert.ok(m.flown>1.5)
+  until(r,()=>r.time-60>wait,3)
+  assert.ok(m.y<3)
   // Clear of the blue car, but right on the missile.
   place(q,2000,0,40);place(black,m.s-30,m.x+.4,40)
   assert.equal(activateUltimate(r,black),'teleport')
   assert.ok(black.respawnAt===r.time+1&&!r.missiles.length&&!q.respawnAt&&!far.respawnAt)
  }
+ // Right under one that has just been called in.
+ const under=jump(hotrod)
+ place(under.q,300,0,40);under.q.ultimateAt=0
+ const above=shoot(under.r,under.q)
+ place(under.black,above.s-30,0,40)
+ activateUltimate(under.r)
+ assert.ok(above.y>5&&!under.black.respawnAt&&under.r.missiles.includes(above))
  const near=jump(hotrod)
  place(near.q,130,0,40);near.q.ultimateAt=0
  shoot(near.r,near.q)
- assert.ok(near.r.missiles[0].flown===0)
  activateUltimate(near.r)
  assert.ok(near.q.respawnAt&&!near.black.respawnAt&&near.r.missiles.length===1)
  // One that flies past beside the spot does nothing.
  const beside=jump(hotrod)
  place(beside.q,60,0,40);beside.q.ultimateAt=0
  const m=shoot(beside.r,beside.q)
- Object.assign(m,{flown:20,s:130,x:wide(halo)+.5})
+ Object.assign(m,{y:1,s:130,x:wide(halo)+.5})
  activateUltimate(beside.r)
  assert.ok(!beside.black.respawnAt&&beside.r.missiles.includes(m))
 })
@@ -1907,18 +1913,21 @@ test('the missile locks on to the next car ahead and destroys only that one',()=
  const r=hunt([90,40,-15]),[far,near,behind]=r.rivals,p=r.player,v=p.v
  const m=shoot(r)
  assert.equal(p.v,v*1.1)
- // It starts inside the car, nose first.
- assert.ok(m.target===near&&m.way===1&&Math.abs(gap(m,p))<nose(hotrod)&&m.x===p.x&&m.y>.3&&m.y<garage[hotrod].height)
- let last=Infinity,top=0,at
+ // It starts behind the camera, high above the car and nose down.
+ assert.ok(m.target===near&&m.way===1&&gap(p,m)===8&&m.x===p.x&&m.y>7&&m.y<9&&m.pitch<0)
+ let last=Infinity,top=Infinity,roof=0,at
  chase(r,5,()=>{
   if(!r.missiles.length){at=r.time;return false}
   const left=gap(near,m)
-  assert.ok(left<last+1e-9&&m.y>.25&&Math.abs(m.x)<wall-.4&&Math.abs(m.pitch)<.4)
-  last=left;top=Math.max(top,m.y)
+  // It only ever comes down, and passes well over the roof of the car.
+  assert.ok(left<last+1e-9&&m.y<=top&&m.y>.25&&Math.abs(m.x)<wall-.4&&Math.abs(m.pitch)<.6)
+  if(Math.abs(gap(m,p))<.5)roof=m.y
+  last=left;top=m.y
  })
- // It arrives at the bumper, in the lane of its target, after flying over the traffic.
+ assert.ok(roof>garage[hotrod].height+3&&roof<8)
+ // It arrives at the bumper, in the lane of its target.
  assert.ok(at>61&&at<64&&near.respawnAt===near.wreckedAt+1&&near.wreckedAt===at)
- assert.ok(last>tail(coupe)&&last<tail(garage.indexOf(garage[near.model]))+2.5&&Math.abs(m.x-near.x)<.4&&top>1.4)
+ assert.ok(last>tail(coupe)&&last<tail(garage.indexOf(garage[near.model]))+2.5&&Math.abs(m.x-near.x)<.4&&top<1.1)
  assert.ok(!far.respawnAt&&!behind.respawnAt&&!p.respawnAt)
  chase(r,1.1)
  assert.ok(!near.respawnAt&&solidAgain(near)&&r.missiles.length===0)
@@ -1942,6 +1951,8 @@ test('with nobody in front the missile turns on the first car behind',()=>{
    assert.ok((m.s-s)*way>0&&Math.cos(m.heading-road(m.s).angle)*way>.8)
    s=m.s
   })
+  // It is down in time, however fast they close in on each other.
+  assert.ok(m.y<2.2,String(m.y))
   assert.ok(q.respawnAt>0&&still.cars.every(c=>c===q||!c.respawnAt))
  }
  // Race position decides, not who happens to drive nearby. The leader is almost
@@ -1963,13 +1974,14 @@ test('the missile seeks heat: it follows a car that swerves, brakes or races awa
   }
   assert.ok(q.respawnAt>0&&Math.abs(m.x-q.x)<.6)
  }
- // A car right alongside: the missile still comes out first.
+ // A car right alongside: the missile comes down on it first.
  const beside=hunt([.5,300,400]),q=beside.rivals[0]
  shoot(beside)
  chase(beside,.2)
  assert.ok(!q.respawnAt&&beside.missiles.length===1)
- chase(beside,2,()=>beside.missiles.length>0)
- assert.ok(q.respawnAt>0&&!beside.player.respawnAt)
+ let low
+ chase(beside,2,()=>{low=beside.missiles[0]?.y??low;return beside.missiles.length>0})
+ assert.ok(q.respawnAt>0&&!beside.player.respawnAt&&low<2)
  // From half a lap away, across the finish line and at any frame rate.
  const times=[30,60,144].map(hz=>{
   const r=hunt([1700,-1700,-1750],coupe,{s:2600}),q=r.rivals[0]
