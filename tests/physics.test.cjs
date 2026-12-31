@@ -817,7 +817,7 @@ test('flowers fade in and out of the view of everybody that they reach',()=>{
  }
  // The view is drawn by that level alone, and the names of the rivals make way.
  assert.match(html,/flowers=cam\.inspect\?0:ease\(p\.petals\)/)
- assert.match(html,/if\(flowers\)windscreen\(g,w,h,r\.time,flowers\)/)
+ assert.match(html,/if\(flowers\)both\(\(\)=>windscreen\(g,w,h,r\.time,flowers\)\)/)
  assert.match(html,/style\.opacity=String\(1-petals\)/)
 })
 
@@ -880,6 +880,61 @@ test('the cardboard circle takes five seconds per rival per second to extend its
   r.time=85-1/hz
   step(r,0,1/hz)
   assert.ok(!circleOwner(r,'drain')&&Math.abs(cooldownLeft(r)-60)<1e-9)
+ }
+})
+
+test('the colours drain away and come back gently, for those inside the brown circle only',()=>{
+ for(const player of [true,false])for(const hz of [30,120]){
+  const r=traffic(),[q,other]=r.rivals,[victim,brown]=player?[r.player,q]:[q,r.player]
+  seat(brown,box);seat(victim,coupe);seat(other,gray)
+  for(const c of r.cars)c.ultimateAt=1e9
+  let away=6
+  const seen=[],hold=seconds=>{for(let i=0;i<Math.round(seconds*hz);i++){
+   place(brown,500,0,0);place(victim,500+away,0,0);place(other,700,0,0);step(r,0,1/hz)
+   seen.push(victim.pallor);assert.ok(brown.pallor===0&&other.pallor===0)
+  }}
+  hold(.2)
+  assert.equal(victim.pallor,0)
+  brown.ultimateAt=0;activateUltimate(r,brown)
+  hold(.2)
+  assert.ok(victim.pallor>.3&&victim.pallor<.6)
+  hold(.4)
+  assert.equal(victim.pallor,1)
+  away=60;hold(.3)
+  assert.ok(victim.pallor>.3&&victim.pallor<.6)
+  hold(.4)
+  assert.equal(victim.pallor,0)
+  assert.ok(seen.every((v,i)=>!i||Math.abs(v-seen[i-1])<=1/hz/.45+1e-9),'no jumps')
+ }
+ // Only the player's own car cuts a hole in the grey. Rivals, the sword and missiles
+ // close it again where they are in front.
+ assert.match(html,/layers=rivals\.map\(q=>\(\{at:q\.delta,car:q\.car,q,dull:true\}\)\)/)
+ assert.match(html,/layers\.push\(\{at:0,car:player\}\)/)
+ const stamp=Function(/function stamp\([\s\S]*?\n\}/.exec(html)[0].replace('sqrt','Math.sqrt')+';return stamp')(),log=[]
+ const mask={save(){},restore(){}},paint=()=>log.push(mask.globalCompositeOperation,mask.globalAlpha)
+ stamp(mask,1,false,paint);stamp(mask,.25,false,paint);stamp(mask,.25,true,paint)
+ assert.deepEqual(log,['destination-out',1,'destination-out',.5,'source-over',1])
+})
+
+test('with the sword in it, the box car loses five seconds for every chunk it would have gained',()=>{
+ for(const rivals of [1,2]){
+  const it=stab(box),{r,me,q}=it,extra=solo(q.s+4).player
+  if(rivals>1){seat(extra,coupe);Object.assign(extra,{phase:1,command:0,think:1e9,ultimateAt:1e9});r.cars.push(extra);r.rivals.push(extra)}
+  extra.ultimateAt=0
+  answer(it)
+  const start=q.ultimateEnd,mine=me.ultimateEnd,ready=extra.ultimateAt
+  const hold=()=>{place(me,q.s-6,q.x,q.v);if(rivals>1)place(extra,q.s+6,q.x,q.v);step(r,0,1/120)}
+  assert.ok(Math.abs(start-r.time-15)<1e-9)
+  let last=start
+  const drops=[]
+  while(q.ultimateEnd){
+   hold()
+   if(q.ultimateEnd&&q.ultimateEnd!==last){drops.push(last-q.ultimateEnd);last=q.ultimateEnd}
+   assert.ok(q.ultimateEnd<=start)
+  }
+  assert.ok(drops.length&&Math.abs(drops[0]-5*rivals)<1e-9,String(drops))
+  // Nobody else loses a second.
+  assert.ok(me.ultimateEnd===mine&&extra.ultimateAt===ready)
  }
 })
 
