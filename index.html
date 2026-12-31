@@ -387,7 +387,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 </style>
 </head>
 <body>
-<main id="game" aria-label="City Grand Prix. Three laps. Four racers. A box draws your car at random before the countdown, and no two racers share a car. You drive the car nearest the camera. Your opponents are marked CPU 1, CPU 2 and CPU 3. Hold the left or right half of the screen, the arrow keys, or A and D to steer. Press either brake pedal, the down arrow or S to brake, and brake in a turn to powerslide. Hold the flame button, the up arrow or W to boost. Emptying the boost bar locks it until it refills. Every car charges its ultimate in 60 seconds. Tap ULT or press E for 10% extra speed for 15 seconds. The red coupe catches fire immediately. Its fire bursts missiles and burns off oil. The cloud car fades until it is half transparent, and no car can hit it or be hit by it. Flowers, the brown circle, oil, missiles and the sword pass it by as well. It fades back in just before it turns solid again. Cars explode if they touch the burning coupe, or if the cloud car is inside them when it turns solid again. They respawn one second later and blink for three seconds, in which nothing can hurt them. If one of them is still inside another car after that, the other car explodes. In the black car, tap again while active to teleport forward once. Any car that it lands in explodes, but a raised green shield, the burning coupe or a missile destroys the black car instead. The flower monster truck carries a large pink circle. Pink flowers block the view of other drivers and Monster Luau takes over their music while they are inside, unless they have a green shield up, are a ghost or drive on autopilot. The cardboard box car carries a brown circle. Rivals inside see everything but their own car in grayscale. Every second, each rival with more than 5 seconds of active ultimate time or stored charge loses 5 seconds. The box car adds that time to its active ultimate. The turtle car raises a green shield that rivals bounce off. Fire, flowers, drain, oil, missiles and the sword cannot harm it. The shield blinks for its last three seconds and still protects. A cloud car that turns solid inside the shield or the burning coupe explodes instead. The violet car drives itself until its ultimate ends. It avoids every car, barrier, puddle and sword, except for a ghost and a black car that teleports into it. It dodges missiles as well, but they keep coming back and can catch up with it. It boosts whenever it can, for 15% extra speed, but ignores your controls. The gray car leaks a puddle of oil behind it right away, with 10 seconds left and with 5 seconds left. Whoever drives on one drags it along, and for 5 seconds left and right are swapped for them and their boost stays empty. The blue hot rod launches a missile. It locks on to the next car ahead and blows it up, or the first car behind if nobody is ahead. Only a green shield or the burning coupe stops it. A blue and yellow glow at the bottom of the screen means that a missile is after you. In the flying clock car, a yellow circle appears on the road just ahead of the next racer. Tap again to plant a sword in it. The first rival to drive through picks it up, and it ends in the roof of their car until the clock car's ultimate is over. It turns their own ultimate around: the red coupe explodes, the missile goes off inside the blue hot rod, the black car jumps backwards, the truck is caught in its own flowers, the box car loses the seconds that it has gained and would gain, the gray car slides on its own oil and the violet autopilot shuts down. A shield or a ghost makes the sword disappear. With nobody in front, it goes through the clock car's own roof and makes its ultimate last 15 seconds longer. CPU cars use their ultimates too, and can blow you up. Only acceleration is automatic. Steer through every bend and away from barriers.">
+<main id="game" aria-label="City Grand Prix. Three laps. Four racers. A box draws your car at random before the countdown, and no two racers share a car. You drive the car nearest the camera. Your opponents are marked CPU 1, CPU 2 and CPU 3. Hold the left or right half of the screen, the arrow keys, or A and D to steer. Press either brake pedal, the down arrow or S to brake, and brake in a turn to powerslide. Hold the flame button, the up arrow or W to boost. Emptying the boost bar locks it until it refills. Every car charges its ultimate in 60 seconds. Tap ULT or press E for 10% extra speed for 15 seconds. The red coupe catches fire immediately. Its fire bursts missiles and burns off oil. The cloud car fades until it is half transparent, and no car can hit it or be hit by it. Flowers, the brown circle, oil, missiles and the sword pass it by as well. It fades back in just before it turns solid again. Cars explode if they touch the burning coupe, or if the cloud car is inside them when it turns solid again. They respawn one second later and blink for three seconds, in which nothing can hurt them. If one of them is still inside another car after that, the other car explodes. In the black car, tap again while active to teleport forward once. Any car that it lands in explodes, but a raised green shield, the burning coupe or a missile destroys the black car instead. The flower monster truck carries a large pink circle. Pink flowers block the view of other drivers and Monster Luau takes over their music while they are inside, unless they have a green shield up, are a ghost or drive on autopilot. The cardboard box car carries a brown circle. Rivals inside see everything but their own car in grayscale. Every second, each rival with more than 5 seconds of active ultimate time or stored charge loses 5 seconds. The box car adds that time to its active ultimate. The turtle car raises a green shield that rivals bounce off. Fire, flowers, drain, oil, missiles and the sword cannot harm it. The shield blinks for its last three seconds and still protects. A cloud car that turns solid inside the shield or the burning coupe explodes instead. The violet car drives itself until its ultimate ends. It avoids every car, barrier, puddle and sword, except for a ghost and a black car that teleports into it. It dodges missiles as well, but they keep coming back and can catch up with it. It boosts whenever it can, for 15% extra speed, but ignores your controls. The gray car leaks a puddle of oil behind it right away, with 10 seconds left and with 5 seconds left. Whoever drives on one drags it along, and for 5 seconds left and right are swapped for them and their boost stays empty. In the blue hot rod, tap again while active to launch a missile. It locks on to the next car ahead and blows it up, or the first car behind if nobody is ahead. If it loses that car, or after 15 seconds, it explodes without hurting anyone. A green shield or the burning coupe stops it as well. A blue and yellow glow at the bottom of the screen means that a missile is after you. In the flying clock car, a yellow circle appears on the road just ahead of the next racer. Tap again to plant a sword in it. The first rival to drive through picks it up, and it ends in the roof of their car until the clock car's ultimate is over. It turns their own ultimate around: the red coupe explodes, the missile goes off inside the blue hot rod, the black car jumps backwards, the truck is caught in its own flowers, the box car loses the seconds that it has gained and would gain, the gray car slides on its own oil and the violet autopilot shuts down. A shield or a ghost makes the sword disappear. With nobody in front, it goes through the clock car's own roof and makes its ultimate last 15 seconds longer. CPU cars use their ultimates too, and can blow you up. Only acceleration is automatic. Steer through every bend and away from barriers.">
   <canvas id="world" aria-hidden="true"></canvas>
   <div class="vignette"></div>
   <div id="position" class="display">
@@ -5800,20 +5800,19 @@ function leak(r){
 // The blue car's missile locks on to the next car up in the race, or to the first
 // one behind if nobody is left ahead. A ghost, a wreck, a blinking car and one
 // that has finished cannot be hit, so it looks past them.
-// FROM is the car to count from, if that is not the blue car itself.
-function quarry(r,c,from=c){
- const others=r.cars.filter(q=>q!==c&&solid(q)),ahead=others.filter(q=>q.s>from.s)
- return (ahead.length?ahead:others).sort((a,b)=>Math.abs(a.s-from.s)-Math.abs(b.s-from.s))[0]
+function quarry(r,c){
+ const others=r.cars.filter(q=>q!==c&&solid(q)),ahead=others.filter(q=>q.s>c.s)
+ return (ahead.length?ahead:others).sort((a,b)=>Math.abs(a.s-c.s)-Math.abs(b.s-c.s))[0]
 }
 // It starts out inside the car, pointing at its target, and slides out of the
-// bonnet or the tail. With nobody to lock on to, it stays in until there is.
+// bonnet or the tail. With nobody to lock on to, it stays in for another tap.
 function launch(r,c){
- if(!c.armed||c.respawnAt||c.finishTime!==null)return
  const target=quarry(r,c)
  if(!target)return
  const way=gap(target,c)<0?-1:1
  c.armed=false
- r.missiles.push({owner:c,target,way,seen:target.s,s:c.s+.5*way,x:c.x,y:.62,v:c.v,heading:c.heading+(way<0?pi:0),pitch:0,flown:0,since:r.time,burst:0,home:c.s,line:null,misses:0})
+ r.missiles.push({owner:c,target,way,seen:target.s,s:c.s+.5*way,x:c.x,y:.62,v:c.v,heading:c.heading+(way<0?pi:0),pitch:0,flown:0,since:r.time,end:r.time+fuse,burst:0,home:c.s,line:null,misses:0})
+ return 'missile'
 }
 // It seeks heat: it steers after its target wherever that goes, takes the shorter
 // way round the circuit and closes in ever faster, however fast the target
@@ -5821,7 +5820,9 @@ function launch(r,c){
 // An autopilot sees it coming and tries to dodge it. The missile cannot turn any more
 // for the last SIDESTEP seconds, so it misses a car that gets out of its way in time.
 // Then it drops back and comes again, and leaves less time with every miss.
-const missileNose=1.1,flying=.75,over=1.7,missileLife=.8,sidestep=[.8,.6,.45],missileWide=.25
+// It never looks for another target. If it loses the one that it has, or has not got
+// there after FUSE seconds, it bursts, which hurts nobody.
+const fuse=15,missileNose=1.1,flying=.75,over=1.7,missileLife=.8,sidestep=[.8,.6,.45],missileWide=.25
 const notice=m=>sidestep[Math.min(m.misses,sidestep.length-1)]
 // How fast it gains on its target, T seconds after it set out or missed.
 const closing=(m,t)=>Math.min(240,5+6*t*t)+(m.misses?m.kick*Math.exp(-10*t)-60*Math.exp(-2.5*t):0)
@@ -5836,13 +5837,8 @@ function fly(r,dt){
  const ease=t=>{const k=clamp(t,0,1);return k*k*(3-2*k)}
  for(const m of r.missiles){
   if(m.burst)continue
-  if(!solid(m.target)){
-   // Somebody else got there first, or it has turned into a ghost. Go for the next
-   // one, which is whoever drives in front of the ghost, or burn out.
-   const next=quarry(r,m.owner,m.target.ghost?m.target:m.owner)
-   if(!next){m.burst=r.time;m.blastSpeed=m.v;continue}
-   Object.assign(m,{target:next,seen:next.s,since:r.time,line:null,misses:0})
-  }
+  // Somebody else got there first, or it has turned into a ghost or finished.
+  if(!solid(m.target)||m.end-r.time<1e-9){m.burst=r.time;m.blastSpeed=m.v;continue}
   const q=m.target,moved=q.s-m.seen,since=r.time-m.since,rush=closing(m,since),wide=m.misses>0&&since<.6
   // The car carries it along until it is out. After that it gains on its target
   // and leaves its car behind, whichever of the two is faster, so it never flies
@@ -6130,9 +6126,9 @@ const touching=.01
 // The player taps for this and CPU drivers decide for themselves, by the same
 // rules. It ignites the coupe immediately, even if the bumpers already touch,
 // turns the cloud car into a ghost that no car can touch, hands the violet car to
-// its autopilot, springs the gray car's first leak and fires the blue car's missile.
-// Only the hoop-wing car and the clock car get a second action during the speed
-// bonus: one jumps ahead and the other plants its sword.
+// its autopilot and springs the gray car's first leak.
+// Three cars get a second action during the speed bonus: the hoop-wing car jumps
+// ahead, the clock car plants its sword and the blue car launches its missile.
 function activateUltimate(r,c=r.player){
  if(r.done||!c.ultimate||c.respawnAt||c.finishTime!==null||cooldownLeft(r,c)>0)return
  if(!c.ultimateEnd){
@@ -6152,13 +6148,15 @@ function activateUltimate(r,c=r.player){
   // A sword in the roof turns it round before anyone else can feel it.
   if(pierced(r,c)){backfire(r,c,c.boostHeld);return 'backfire'}
   leak(r)
-  launch(r,c)
   if(onFire(r,c))for(const q of r.cars)if(q!==c)burnOnContact(r,c,q)
   return 'boost'
  }
  if(c.canPlant){plant(r,c);return 'sword'}
  if(c.canTeleport){warp(r,c);return 'teleport'}
+ if(c.armed)return launch(r,c)
 }
+// Whether another tap would do anything now.
+const tapAgain=(r,c)=>c.canTeleport||c.canPlant||c.armed&&!!quarry(r,c)
 // The jump always covers the whole distance, whatever is in the way. WAY is -1 for
 // a jump back. Carry the same lane, steering angle and momentum through a bend, so
 // a car that was inside the barriers still is.
@@ -6197,6 +6195,11 @@ function expire(r,c,at=c.ultimateEnd,boost=false){
  // The driver is back in control. A boost carries on if its button is held.
  if(c.plan){c.plan=null;c.boostHeld=c===r.player&&boost}
 }
+// A missile reaches anyone, but a shield or a fire would stop it.
+function inSights(r,c){
+ const q=quarry(r,c)
+ return !!q&&!shielded(r,q)&&!onFire(r,q)&&Math.abs(gap(q,c))<120
+}
 // CPU drivers save a charged ultimate for a good moment, but each runs out of
 // patience within ten seconds.
 function tempted(r,c){
@@ -6214,6 +6217,8 @@ function tempted(r,c){
    const {car}=aim(r,c)
    return left<ultimateDuration-1.2&&(left<7||!car.respawnAt&&!car.blinkEnd&&!car.ghost&&!shielded(r,car)&&!onAutopilot(car))
   }
+  // Wait until the missile can get through, but launch it before time runs out.
+  if(c.armed)return left<ultimateDuration-1&&(left<3||inSights(r,c))
   return c.canTeleport&&left<ultimateDuration-1&&(left<3||(danger||near(5,27))&&!near(teleportDistance-5,teleportDistance+5,q=>onFire(r,q)||shielded(r,q)))
  }
  if(danger||r.time-c.ultimateAt>c.phase*1.5)return true
@@ -6222,8 +6227,7 @@ function tempted(r,c){
   r.puddles.some(p=>!p.holder&&p.end>r.time&&gap(p,c)>-3&&gap(p,c)<20&&Math.abs(p.x-c.x)<5)
  // Either circle can catch a driver behind the car as well as ahead.
  if(c.ultimate==='bloom'||c.ultimate==='drain')return r.cars.some(q=>inCircle(r,q,c)&&!(c.ultimate==='bloom'&&onAutopilot(q)))
- // A missile reaches anyone, but a shield or a fire would stop it.
- if(c.ultimate==='missile'){const q=quarry(r,c);return !!q&&!shielded(r,q)&&!onFire(r,q)&&Math.abs(gap(q,c))<120}
+ if(c.ultimate==='missile')return inSights(r,c)
  // The coupe wants prey ahead, the ghost traffic to drive through, and the gray
  // car somebody behind who could reach the oil in time.
  const [from,to]={fire:[4,35],ghost:[-6,14],teleport:[5,40],autopilot:[5,40],oil:[-60,-5],sword:[5,60]}[c.ultimate]
@@ -6704,7 +6708,6 @@ function step(r,turn,dt,brake=false,boost=false){
  for(const c of cars)c.shell=shielded(r,c)&&solid(c)?Math.min(1,c.shell+dt/raising):0
  // Parting one pair can push a car into the next, so go round more than once.
  for(let i=0;i<3;i++)for(const [key,a,b,was] of pairs)touch(r,key,a,b,was)
- for(const c of cars)launch(r,c)
  fly(r,dt)
  for(const c of cars)if(c.respawnAt&&c.respawnAt-r.time<1e-9)respawn(r,c)
  leak(r)
@@ -6739,7 +6742,7 @@ function progress(r,previous,dt){
  if(p.recorded){r.won=r.place===1;r.done=true;r.time=p.finishTime;r.sword=null;for(const c of cars){c.ghost=false;c.blinkEnd=0}}
 }
 
-return {road,clamp,lapLength,gap,finish,newRace,step,activateUltimate,onFire,shielded,shieldRadius,shieldHeight,circleOwner,inCircle,ringRadius,inBloom,inDrain,onAutopilot,steered,lie,spread,wetness,onOil,aim,pierced,landing,pull,plunge,vanishing,reward,ultimateDuration,cooldown,cooldownLeft,blinkTime,topSpeed,boosted,burn,refill,swell,settle,raising,wilting,fading,laps,teleportDistance,sidestep,clearOf,missileNose}
+return {road,clamp,lapLength,gap,finish,newRace,step,activateUltimate,tapAgain,onFire,shielded,shieldRadius,shieldHeight,circleOwner,inCircle,ringRadius,inBloom,inDrain,onAutopilot,steered,lie,spread,wetness,onOil,aim,pierced,landing,pull,plunge,vanishing,reward,ultimateDuration,cooldown,cooldownLeft,blinkTime,topSpeed,boosted,burn,refill,swell,settle,raising,wilting,fading,laps,teleportDistance,sidestep,clearOf,missileNose}
 })();
 modules.motor=(()=>{
 const {road,clamp}=modules.race
@@ -9000,9 +9003,10 @@ function makeRenderer(canvas){
    }
    for(const m of r.missiles){
     const delta=gap(m,p),tail=delta-1.45*m.way,age=r.time-m.burst
-    if(delta>230||cam.locate(m.s,m.x,m.y)[3]<1.4||!visibleRoof(cam,p,m,delta,m.y))continue
+    // The blast flies on, so it can still be ahead of a car that has passed the spot.
+    if(delta>230||!m.burst&&cam.locate(m.s,m.x,m.y)[3]<1.4||!visibleRoof(cam,p,m,delta,m.y))continue
     if(m.burst){
-     if(age<blastDuration)layers.push({at:delta,effect:()=>explosion(g,cam,m,age)})
+     if(age<blastDuration)layers.push({at:Math.max(delta,.01),effect:()=>explosion(g,cam,m,age)})
      continue
     }
     layers.push({at:delta+2,effect:()=>shade(g,cam,m)},{at:delta,car:{...m,model:models.indexOf(missile),float:m.y,roll:0,travel:0,steer:0,rumble:0},dull:true},{at:tail,effect:()=>exhaust(g,cam,m,r.time)})
@@ -9321,7 +9325,7 @@ async function createBloomAudio(ctx){
 return {create,createBloomAudio}
 })();
 modules.game=(()=>{
-const {clamp,newRace,step,activateUltimate,onAutopilot,pierced,reward,ultimateDuration,cooldown,cooldownLeft,steered,topSpeed,lapLength,laps,road,wilting,fading}=modules.race
+const {clamp,newRace,step,activateUltimate,tapAgain,onAutopilot,pierced,reward,ultimateDuration,cooldown,cooldownLeft,steered,topSpeed,lapLength,laps,road,wilting,fading}=modules.race
 const {makeRenderer,garage}=modules.renderer
 const el=id=>document.getElementById(id)
 const view=makeRenderer(el('world'))
@@ -9495,7 +9499,7 @@ function showHUD(){
  el('meter').classList.toggle('stacked',auto&&p.boost)
  if(!ultimate.hidden){
   const left=active?p.ultimateEnd-race.time:cooldownLeft(race)
-  ultimate.disabled=!!p.respawnAt||(active?!p.canTeleport&&!p.canPlant:left>0)
+  ultimate.disabled=!!p.respawnAt||(active?!tapAgain(race,p):left>0)
   const fire=p.ultimate==='fire',ghost=p.ultimate==='ghost',oil=p.ultimate==='oil',bloom=p.ultimate==='bloom',shield=p.ultimate==='shield',drain=p.ultimate==='drain',sword=p.ultimate==='sword',missile=p.ultimate==='missile',turned=pierced(race,p)
   ultimate.classList.toggle('active',active)
   ultimate.classList.toggle('long',active&&(ghost||bloom||shield||drain||sword||missile))
@@ -9511,12 +9515,12 @@ function showHUD(){
    :bloom?(active?'Bloom active':'Gain 10% speed for 15 seconds. Pink flowers block the view of rivals inside the circle around you. They do nothing to a green shield, a ghost or an autopilot.')
    :drain?(active?'Drain active. '+(gained<0?-gained+' seconds lost.':gained+' seconds added.'):'Gain 10% speed for 15 seconds. Rivals in your brown circle see everything but their own car in grayscale. Every second, steal 5 seconds from each rival with more than 5 seconds of active time or stored charge to extend your ultimate.')
    :oil?(active?'Leaking oil':'Gain 10% speed for 15 seconds and leak a puddle of oil behind you, then another every 5 seconds. Rivals that drive on one steer the wrong way round and have no boost for 5 seconds.')
-   :missile?(active?p.armed?'Missile ready. Waiting for a target.':'Missile launched':'Gain 10% speed for 15 seconds and launch a missile. It locks on to the next car ahead and blows it up, or the first car behind if nobody is ahead. A green shield or the burning coupe stops it. An autopilot tries to dodge it, but it keeps coming back.')
+   :missile?(active?p.armed?ultimate.disabled?'Missile ready. Waiting for a target.':'Launch the missile':'Missile launched':'Gain 10% speed for 15 seconds. Tap again to launch a missile. It locks on to the next car ahead and blows it up, or the first car behind if nobody is ahead. If it loses that car, or after 15 seconds, it explodes without hurting anyone. A green shield or the burning coupe stops it. An autopilot tries to dodge it, but it keeps coming back.')
    :sword?(p.canPlant?'Plant the sword in the yellow circle':active?'Sword active':'Gain 10% speed for 15 seconds. A yellow circle marks the road ahead of the next racer. Tap again to plant a sword there. It pierces the roof of the first rival that drives through it and turns that ultimate against its driver. With nobody in front, it pierces your own roof and your ultimate lasts '+reward+' seconds longer.')
    :p.canTeleport?'Teleport forward. A car that you land in explodes.':active?'Ultimate active':'Ultimate ability. Gain 10% speed for 15 seconds')
   ultimate.setAttribute('aria-label',label)
   ultimate.title=label+(ultimate.disabled?'':' (E)')
-  setText(el('ultLabel'),p.canTeleport?'WARP':active&&sword?'SWORD':active&&fire?'FIRE':active&&ghost?'GHOST':active&&shield?'SHIELD':active&&bloom?'BLOOM':active&&drain?'DRAIN':active&&oil?'OIL':active&&missile?'MISSILE':auto?'AUTO':'ULT')
+  setText(el('ultLabel'),p.canTeleport?'WARP':active&&sword?'SWORD':active&&fire?'FIRE':active&&ghost?'GHOST':active&&shield?'SHIELD':active&&bloom?'BLOOM':active&&drain?'DRAIN':active&&oil?'OIL':active&&missile?p.armed?'LAUNCH':'MISSILE':auto?'AUTO':'ULT')
   setText(el('cooldown'),left?String(Math.ceil(left-1e-9)):'')
   el('charge').style.strokeDashoffset=(active?1-left/(ultimateDuration+gained):left/cooldown).toFixed(4)
  }

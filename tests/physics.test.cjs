@@ -18,7 +18,7 @@ const named=name=>garage.findIndex(c=>c.name===name)
 const coupe=named('red coupe'),halo=named('black hoop-wing car'),truck=named('flower monster truck'),turtle=named('turtle car'),raider=named('armoured muscle car'),cloud=named('cloud car'),gray=named('graphite sports car'),box=named('cardboard box car'),hotrod=named('blue hot rod'),clock=named('flying clock car')
 const game=Function('garage',
  'const modules={}\n'+physics+draw+'\nreturn {...modules.race,seat}')(garage)
-const {road,gap,step,seat,activateUltimate,onFire,shielded,shieldRadius,shieldHeight,circleOwner,inBloom,inDrain,ringRadius,onAutopilot,onOil,aim,pierced,landing,pull,plunge,vanishing,reward,steered,lie,spread,wetness,cooldownLeft,blinkTime,topSpeed,boosted,burn,refill,swell,settle,laps,lapLength,finish,teleportDistance,sidestep,clearOf}=game
+const {road,gap,step,seat,activateUltimate,tapAgain,onFire,shielded,shieldRadius,shieldHeight,circleOwner,inBloom,inDrain,ringRadius,onAutopilot,onOil,aim,pierced,landing,pull,plunge,vanishing,reward,steered,lie,spread,wetness,cooldownLeft,blinkTime,topSpeed,boosted,burn,refill,swell,settle,laps,lapLength,finish,teleportDistance,sidestep,clearOf}=game
 // Every driver has a car by the time the countdown starts.
 function newRace(){
  const r=game.newRace()
@@ -1209,32 +1209,26 @@ test('the brown circle cannot touch a ghost, stored charge or active time',()=>{
  assert.ok(!c.ultimateEnd)
 })
 
-test('a missile that loses the cloud car goes for the car in front of it, not for one behind',()=>{
- // Somebody has slipped in between the blue car and the cloud car by then.
- const r=hunt([60,90,-20],cloud),[ghost,front,between]=r.rivals
- activateUltimate(r)
- const [m]=r.missiles
+test('a missile that loses the cloud car bursts, but a new one goes for the car in front of it',()=>{
+ const r=hunt([60,90,-20],cloud),[ghost]=r.rivals,m=shoot(r)
  assert.equal(m.target,ghost)
  chase(r,.6)
- between.s=r.player.s+20
  ghost.ultimateAt=60;activateUltimate(r,ghost)
  step(r,0,1/120)
- assert.equal(m.target,front)
- chase(r,5,()=>r.missiles.length>0)
- assert.ok(front.respawnAt>0&&!ghost.respawnAt&&!between.respawnAt)
- // With nobody in front of it, somebody behind it will have to do.
- const last=hunt([60,-40,-900],cloud),[slip,behind]=last.rivals
- activateUltimate(last)
- assert.equal(last.missiles[0].target,slip)
- chase(last,.3)
- slip.ultimateAt=60;activateUltimate(last,slip)
- chase(last,6,()=>last.missiles.length>0)
- assert.ok(behind.respawnAt>0&&!slip.respawnAt&&!last.player.respawnAt)
- // From the start it locks on to whoever is in front of a ghost.
- const early=hunt([30,60,-20],cloud),[spook,then]=early.rivals
- spook.ultimateAt=60;activateUltimate(early,spook)
- activateUltimate(early)
- assert.equal(early.missiles[0].target,then)
+ assert.ok(m.burst&&!m.hit&&m.target===ghost)
+ chase(r,5)
+ assert.ok(!r.missiles.length&&r.cars.every(c=>!c.respawnAt))
+ // It locks on to whoever is in front of a ghost, if that is a ghost before the launch.
+ for(const late of [false,true]){
+  const early=hunt([30,60,-20],cloud),[spook,then]=early.rivals
+  if(late)activateUltimate(early)
+  spook.ultimateAt=60;activateUltimate(early,spook)
+  if(late)assert.equal(activateUltimate(early),'missile')
+  else shoot(early)
+  assert.equal(early.missiles[0].target,then)
+  chase(early,4,()=>early.missiles.length>0)
+  assert.ok(then.respawnAt>0&&!spook.respawnAt)
+ }
 })
 
 test('a ghost leaves oil and the sword where they are, but a sword that it already has vanishes at once',()=>{
@@ -1531,8 +1525,7 @@ test('the black car blows up if it teleports into a missile in flight, but not o
   place(q,300,0,40);q.ultimateAt=0
   place(black,1500,0,40)
   far.s=600;black.s=100
-  activateUltimate(r,q)
-  const m=r.missiles[0]
+  const m=shoot(r,q)
   assert.equal(m.target,far)
   until(r,()=>r.time-60>wait)
   assert.ok(m.flown>1.5)
@@ -1543,15 +1536,14 @@ test('the black car blows up if it teleports into a missile in flight, but not o
  }
  const near=jump(hotrod)
  place(near.q,130,0,40);near.q.ultimateAt=0
- activateUltimate(near.r,near.q)
+ shoot(near.r,near.q)
  assert.ok(near.r.missiles[0].flown===0)
  activateUltimate(near.r)
  assert.ok(near.q.respawnAt&&!near.black.respawnAt&&near.r.missiles.length===1)
  // One that flies past beside the spot does nothing.
  const beside=jump(hotrod)
  place(beside.q,60,0,40);beside.q.ultimateAt=0
- activateUltimate(beside.r,beside.q)
- const [m]=beside.r.missiles
+ const m=shoot(beside.r,beside.q)
  Object.assign(m,{flown:20,s:130,x:wide(halo)+.5})
  activateUltimate(beside.r)
  assert.ok(!beside.black.respawnAt&&beside.r.missiles.includes(m))
@@ -1609,8 +1601,7 @@ test('the burning coupe destroys a missile that reaches it, and drives on',()=>{
   // Only these two are left in the race.
   for(const c of r.rivals)if(c!==q)c.finishTime=59
   red.ultimateAt=blue.ultimateAt=60
-  activateUltimate(r,blue)
-  const m=r.missiles[0]
+  const m=shoot(r,blue)
   assert.equal(m.target,red)
   chase(r,.3)
   activateUltimate(r,red)
@@ -1628,6 +1619,13 @@ test('the burning coupe destroys a missile that reaches it, and drives on',()=>{
  activateUltimate(r)
  drive(r,.5)
  assert.ok(!c.ultimateEnd)
+ // Nor if the fire starts after their first tap, until their time runs out.
+ c.phase=0
+ drive(r,.02)
+ assert.ok(c.ultimateEnd&&c.armed)
+ p.ultimateEnd=r.time+30
+ until(r,()=>{place(p,c.s+80,0,c.v);return !c.armed},20)
+ assert.ok(Math.abs(c.ultimateEnd-r.time-3)<.02&&r.missiles.length===1)
 })
 
 // A rival with a charged ultimate and nothing on its mind but driving.
@@ -1740,13 +1738,15 @@ test('nothing can hurt a blinking car, but the rail still holds it',()=>{
  Object.assign(q,{s:haunt.player.s+1,x:haunt.player.x})
  step(haunt,0,1/120)
  assert.ok(!haunt.player.ghost&&!q.respawnAt&&!haunt.player.respawnAt)
- // A missile goes for the next car instead, even if it was on its way already.
+ // A missile that is on its way to it bursts, and the next one goes for another car.
  const shot=hunt([30,60,-20]),[near,far]=shot.rivals
- activateUltimate(shot)
- assert.equal(shot.missiles[0].target,near)
+ assert.equal(shoot(shot).target,near)
  chase(shot,.1)
  blinks(shot,near)
  chase(shot,.1)
+ assert.ok(shot.missiles[0].burst&&!near.respawnAt&&!far.respawnAt)
+ shot.missiles=[];shot.player.armed=true
+ assert.equal(activateUltimate(shot),'missile')
  assert.equal(shot.missiles[0].target,far)
  // Oil.
  const slip=spill(),[puddle]=slip.r.puddles
@@ -1881,6 +1881,14 @@ function hunt(spots,model=coupe,{s=1500,v=55}={}){
  for(const c of r.cars)c.heading=c.course=c.view=road(c.s).angle
  return r
 }
+// The first tap starts the ultimate of the blue car, and the second launches its missile.
+function shoot(r,c=r.player){
+ assert.equal(activateUltimate(r,c),'boost')
+ assert.ok(c.armed&&tapAgain(r,c)&&!r.missiles.length)
+ assert.equal(activateUltimate(r,c),'missile')
+ assert.ok(!c.armed&&!tapAgain(r,c)&&!activateUltimate(r,c)&&r.missiles.length===1)
+ return r.missiles[0]
+}
 // Hold every car in its lane and at its speed until the time is up.
 function chase(r,seconds,each=()=>{}){
  const lanes=r.cars.map(c=>[c.x,c.v])
@@ -1897,13 +1905,10 @@ function chase(r,seconds,each=()=>{}){
 
 test('the missile locks on to the next car ahead and destroys only that one',()=>{
  const r=hunt([90,40,-15]),[far,near,behind]=r.rivals,p=r.player,v=p.v
- assert.equal(activateUltimate(r),'boost')
+ const m=shoot(r)
  assert.equal(p.v,v*1.1)
- assert.equal(r.missiles.length,1)
- const m=r.missiles[0]
  // It starts inside the car, nose first.
  assert.ok(m.target===near&&m.way===1&&Math.abs(gap(m,p))<nose(hotrod)&&m.x===p.x&&m.y>.3&&m.y<garage[hotrod].height)
- assert.ok(!activateUltimate(r))
  let last=Infinity,top=0,at
  chase(r,5,()=>{
   if(!r.missiles.length){at=r.time;return false}
@@ -1922,8 +1927,7 @@ const solidAgain=c=>!c.ghost&&c.finishTime===null&&c.v>0
 
 test('with nobody in front the missile turns on the first car behind',()=>{
  const r=hunt([-70,-25,-120]),near=r.rivals[1]
- activateUltimate(r)
- const m=r.missiles[0]
+ const m=shoot(r)
  assert.ok(m.target===near&&m.way===-1&&Math.cos(m.heading-road(m.s).angle)<-.99)
  chase(r,4,()=>r.missiles.length>0)
  assert.ok(near.respawnAt>0&&r.cars.every(c=>c===near||!c.respawnAt))
@@ -1931,8 +1935,7 @@ test('with nobody in front the missile turns on the first car behind',()=>{
  for(const way of [1,-1]){
   const still=hunt([way*60,way*200,way*300]),q=still.rivals[0]
   still.player.v=0
-  activateUltimate(still)
-  const m=still.missiles[0]
+  const m=shoot(still)
   let s=m.s
   chase(still,4,()=>{
    if(!still.missiles.length)return false
@@ -1944,7 +1947,7 @@ test('with nobody in front the missile turns on the first car behind',()=>{
  // Race position decides, not who happens to drive nearby. The leader is almost
  // a lap ahead, so the short way to it is back down the road.
  const lap=hunt([lapLength-60,-20,-40]),leader=lap.rivals[0]
- activateUltimate(lap)
+ shoot(lap)
  assert.ok(lap.missiles[0].target===leader&&lap.missiles[0].way===-1)
  chase(lap,6,()=>lap.missiles.length>0)
  assert.ok(leader.respawnAt>0&&lap.cars.every(c=>c===leader||!c.respawnAt))
@@ -1952,7 +1955,7 @@ test('with nobody in front the missile turns on the first car behind',()=>{
 
 test('the missile seeks heat: it follows a car that swerves, brakes or races away',()=>{
  for(const [lane,speed] of [[t=>4*Math.sin(4*t),()=>55],[()=>-4,t=>Math.max(5,55-40*t)],[t=>4-3*t,()=>66]]){
-  const r=hunt([35,300,400]),q=r.rivals[0],m=(activateUltimate(r),r.missiles[0])
+  const r=hunt([35,300,400]),q=r.rivals[0],m=shoot(r)
   for(let i=0;i<600&&!q.respawnAt;i++){
    const t=i/120,angle=road(q.s).angle
    Object.assign(q,{x:Math.max(-4,lane(t)),v:speed(t),heading:angle,course:angle,command:0,think:10})
@@ -1962,7 +1965,7 @@ test('the missile seeks heat: it follows a car that swerves, brakes or races awa
  }
  // A car right alongside: the missile still comes out first.
  const beside=hunt([.5,300,400]),q=beside.rivals[0]
- activateUltimate(beside)
+ shoot(beside)
  chase(beside,.2)
  assert.ok(!q.respawnAt&&beside.missiles.length===1)
  chase(beside,2,()=>beside.missiles.length>0)
@@ -1970,7 +1973,7 @@ test('the missile seeks heat: it follows a car that swerves, brakes or races awa
  // From half a lap away, across the finish line and at any frame rate.
  const times=[30,60,144].map(hz=>{
   const r=hunt([1700,-1700,-1750],coupe,{s:2600}),q=r.rivals[0]
-  activateUltimate(r)
+  shoot(r)
   let at=0
   for(let i=0;i<12*hz&&!at;i++){step(r,0,1/hz);if(q.respawnAt)at=q.wreckedAt}
   return at-60
@@ -1981,8 +1984,7 @@ test('the missile seeks heat: it follows a car that swerves, brakes or races awa
 test('a green shield stops the missile, and the turtle drives on',()=>{
  const r=hunt([40,120,200],turtle),shell=r.rivals[0]
  shell.ultimateAt=60;activateUltimate(r,shell)
- activateUltimate(r)
- const m=r.missiles[0]
+ const m=shoot(r)
  assert.equal(m.target,shell)
  chase(r,5,()=>!m.burst)
  // It bursts on the outside of the sphere, and the blast soon clears.
@@ -1991,46 +1993,100 @@ test('a green shield stops the missile, and the turtle drives on',()=>{
  assert.ok(r.missiles.length===0&&r.cars.every(c=>!c.respawnAt))
 })
 
-test('the missile looks past ghosts, wrecks and finished cars, and finds a new target if it loses one',()=>{
- const r=hunt([30,60,-20],cloud),[ghost,next,behind]=r.rivals
+test('the missile stays in the car until the second tap, and is gone if there is none',()=>{
+ const r=hunt([60,90,-20]),p=r.player,[near]=r.rivals
+ assert.equal(activateUltimate(r),'boost')
+ chase(r,14.9)
+ assert.ok(p.armed&&tapAgain(r,p)&&!r.missiles.length)
+ chase(r,.2)
+ assert.ok(!p.armed&&!p.ultimateEnd&&!tapAgain(r,p)&&!activateUltimate(r)&&!r.missiles.length)
+ assert.ok(!near.respawnAt)
+ // It is still there for a driver who has been blown up meanwhile.
+ const hit=hunt([60,90,-20]),me=hit.player
+ activateUltimate(hit)
+ Object.assign(me,{respawnAt:hit.time+.5,wreckedAt:hit.time-.5})
+ assert.ok(!activateUltimate(hit)&&me.armed)
+ chase(hit,.6)
+ assert.equal(activateUltimate(hit),'missile')
+ // It goes for whoever is next at the second tap, not at the first.
+ const swap=hunt([60,90,-20]),[one,two]=swap.rivals
+ activateUltimate(swap)
+ one.s=swap.player.s-60
+ assert.equal(activateUltimate(swap),'missile')
+ assert.equal(swap.missiles[0].target,two)
+ // The button follows the same rule, and says so.
+ assert.match(html,/ultimate\.disabled=!!p\.respawnAt\|\|\(active\?!tapAgain\(race,p\):left>0\)/)
+ assert.match(html,/active&&missile\?p\.armed\?'LAUNCH':'MISSILE'/)
+})
+
+test('the missile looks past ghosts, wrecks and finished cars, and bursts if it loses its target',()=>{
+ const r=hunt([30,60,-20],cloud),[ghost,next]=r.rivals
  ghost.ultimateAt=60;activateUltimate(r,ghost)
- activateUltimate(r)
- assert.equal(r.missiles[0].target,next)
+ assert.equal(shoot(r).target,next)
  chase(r,4,()=>r.missiles.length>0)
  assert.ok(next.respawnAt>0&&!ghost.respawnAt)
- // The cloud car slips away in mid flight.
- const slip=hunt([30,60,-20],cloud),[gone,then]=slip.rivals
- activateUltimate(slip)
- assert.equal(slip.missiles[0].target,gone)
- chase(slip,.6)
- gone.ultimateAt=60;activateUltimate(slip,gone)
- chase(slip,5,()=>slip.missiles.length>0)
- assert.ok(then.respawnAt>0&&!gone.respawnAt&&!behind.respawnAt)
- // It waits in the car while there is nobody to hit, and leaves as soon as the first
- // who comes back has stopped blinking.
+ // Its target turns into a ghost, is blown up by somebody else or finishes in mid flight.
+ // It bursts there and then, even with the others right next to it, and hurts nobody.
+ for(const lose of [(r,q)=>{q.ultimateAt=60;activateUltimate(r,q)},(r,q)=>Object.assign(q,{respawnAt:r.time+1,wreckedAt:r.time}),(r,q)=>{q.finishTime=r.time}]){
+  const slip=hunt([90,120,-20],cloud),[gone,then,behind]=slip.rivals,m=shoot(slip)
+  assert.equal(m.target,gone)
+  chase(slip,.6)
+  lose(slip,gone)
+  Object.assign(then,{s:m.s+5,x:m.x});Object.assign(behind,{s:m.s-5,x:m.x})
+  step(slip,0,1/120)
+  assert.ok(m.burst===slip.time-1/120||m.burst===slip.time)
+  assert.ok(!m.hit&&m.target===gone)
+  chase(slip,2)
+  assert.ok(!slip.missiles.length&&!then.respawnAt&&!behind.respawnAt&&!slip.player.respawnAt)
+ }
+ // With nobody to hit, a tap does nothing. It works again as soon as the first who
+ // comes back has stopped blinking.
  const wait=hunt([130,160,-20])
  for(const c of wait.rivals)Object.assign(c,{respawnAt:61,wreckedAt:59})
  assert.equal(activateUltimate(wait),'boost')
- assert.equal(wait.missiles.length,0)
+ assert.ok(!tapAgain(wait,wait.player)&&!activateUltimate(wait)&&wait.player.armed)
  chase(wait,.9+blinkTime)
- assert.ok(wait.missiles.length===0&&wait.rivals.every(c=>c.blinkEnd))
+ assert.ok(!activateUltimate(wait)&&!wait.missiles.length&&wait.rivals.every(c=>c.blinkEnd))
  chase(wait,.2)
- assert.equal(wait.missiles.length,1)
- // One that has nobody left to chase burns out without hurting anyone.
- const alone=hunt([30,60,-20])
- activateUltimate(alone)
- for(const c of alone.rivals)c.finishTime=59
- chase(alone,.1)
- assert.ok(alone.missiles[0].burst)
- chase(alone,1)
- assert.ok(alone.missiles.length===0&&alone.cars.every(c=>!c.respawnAt))
+ assert.ok(tapAgain(wait,wait.player)&&!wait.missiles.length)
+ assert.equal(activateUltimate(wait),'missile')
+})
+
+test('the missile bursts 15 seconds after its launch and hurts nobody',()=>{
+ for(const hz of [30,120]){
+  // An autopilot that never gives in keeps it busy until then.
+  const r=hunt([60,-900,-950],raider),[q]=r.rivals,m=shoot(r)
+  const end=r.time+15
+  let last=0
+  while(!m.burst&&r.time<end+1){
+   // Hold it off, right behind the car.
+   Object.assign(m,{since:r.time,s:q.s-9});m.seen=q.s
+   q.heading=q.course=road(q.s).angle;q.command=0;q.think=10;q.ultimateAt=1e9
+   last=r.time
+   step(r,0,1/hz)
+  }
+  assert.ok(m.burst&&!m.hit&&Math.abs(m.burst-end)<=1/hz+1e-9,String(m.burst-end))
+  assert.ok(Math.abs(gap(q,m))<12)
+  chase(r,2)
+  assert.ok(!r.missiles.length&&r.cars.every(c=>!c.respawnAt))
+ }
+ // The time runs from the launch, not from the first tap, and goes on after the ultimate.
+ const r=hunt([60,-900,-950]),p=r.player
+ activateUltimate(r)
+ chase(r,10)
+ activateUltimate(r)
+ const [m]=r.missiles
+ assert.ok(Math.abs(m.end-r.time-15)<1e-9&&m.end>p.ultimateEnd+9)
 })
 
 test('a CPU missile hunts the player, who sees the warning from the launch to the hit',()=>{
  const {r,p,c}=rival(hotrod,{phase:6})
  step(r,0,1/120)
- assert.ok(c.ultimateEnd>0&&r.missiles[0]?.target===p)
+ assert.ok(c.ultimateEnd>0&&c.armed&&!r.missiles.length)
+ // It takes a second for the second tap.
+ until(r,()=>r.missiles.length,2)
  const start=r.time
+ assert.ok(!c.armed&&r.missiles[0].target===p&&start-60>1&&start-60<1.05)
  for(let i=0;i<4*120&&!p.respawnAt;i++)step(r,0,1/120)
  assert.ok(p.respawnAt>0&&p.wreckedAt>start+.6&&p.wreckedAt<start+3)
  // It does not waste one on a shield, unless its patience runs out.
@@ -2244,8 +2300,8 @@ test('the autopilot dodges the missile, which drops back, comes again and catche
    if(c.phase!==undefined)Object.assign(c,{phase:1,command:0,think:0})
   }
   violet.ultimateAt=blue.ultimateAt=0
-  activateUltimate(r,violet);activateUltimate(r,blue)
-  const [m]=r.missiles
+  activateUltimate(r,violet)
+  const m=shoot(r,blue)
   assert.equal(m.target,violet)
   let last={misses:0,line:null},back=0
   while(onAutopilot(violet)&&!violet.respawnAt){
@@ -2269,8 +2325,7 @@ test('the autopilot dodges the missile, which drops back, comes again and catche
 test('a missile that has missed hits the car as soon as its autopilot is off',()=>{
  const r=hunt([40,-900,-950],raider),[q]=r.rivals
  Object.assign(q,{ultimateAt:0,phase:1,command:0,think:0});activateUltimate(r,q)
- activateUltimate(r)
- const [m]=r.missiles
+ const m=shoot(r)
  until(r,()=>m.misses>0,10)
  assert.ok(onAutopilot(q)&&!q.respawnAt)
  q.ultimateEnd=r.time+.01
@@ -2838,12 +2893,19 @@ test('with the sword in its roof the red coupe blows itself up, and so does the 
  assert.ok(blue.q.respawnAt&&!blue.me.respawnAt&&!blue.q.ultimateEnd&&!blue.q.armed&&!blue.r.missiles.length)
  drive(blue.r,3)
  assert.ok(!blue.q.respawnAt&&!blue.r.missiles.length)
+ // The same goes for one that is still in the car as the sword arrives.
+ const kept=duel(hotrod);plant(kept)
+ until(kept.r,()=>kept.r.sword.holder)
+ assert.ok(answer(kept)==='boost'&&kept.q.armed)
+ until(kept.r,()=>kept.q.respawnAt)
+ assert.ok(!kept.q.armed&&!kept.q.ultimateEnd&&!kept.r.missiles.length&&!kept.me.respawnAt)
  // One that is on its way burns out before it gets there.
  const late=duel(hotrod),away=solo(late.q.s+80,0,40).player
  seat(away,truck);Object.assign(away,{phase:1,command:0,think:1e9,ultimateAt:1e9})
  late.r.cars.push(away);late.r.rivals.push(away);plant(late)
  until(late.r,()=>late.r.sword.takenAt&&late.r.sword.holder&&late.r.time-late.r.sword.takenAt>pull-.3)
  assert.equal(answer(late),'boost')
+ assert.equal(activateUltimate(late.r,late.q),'missile')
  const [m]=late.r.missiles
  assert.equal(m.target,away)
  until(late.r,()=>late.q.respawnAt)
