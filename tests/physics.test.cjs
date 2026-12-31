@@ -496,9 +496,9 @@ test('only a ghost turning solid inside the active sphere blows itself up',()=>{
   assert.ok(ghost.ghost&&!ghost.respawnAt&&!shell.respawnAt)
   step(r,0,1/120)
   assert.ok(!ghost.ghost&&!shell.respawnAt&&shielded(r,shell))
-  assert.equal(ghost.respawnAt,x<=3?r.time+2:0)
+  assert.equal(ghost.respawnAt,x<=3?r.time+1:0)
   if(ghost.respawnAt){
-   drive(r,2)
+   drive(r,1)
    assert.ok(!ghost.respawnAt&&!ghost.ghost&&ghost.model===cloud)
   }
  }
@@ -755,8 +755,8 @@ test('ignition catches every touching rival, including lapped traffic, without h
  Object.assign(side,{s:r.player.s,x:-wide(coupe)-wide(side.model)+.05})
  Object.assign(miss,{s:r.player.s,x:wide(coupe)+wide(miss.model)+.03})
  activateUltimate(r)
- assert.equal(front.respawnAt,62)
- assert.equal(side.respawnAt,62)
+ assert.equal(front.respawnAt,61)
+ assert.equal(side.respawnAt,61)
  assert.ok(!miss.respawnAt&&!r.player.respawnAt)
  drive(r,.1)
  assert.ok(r.player.v>44)
@@ -764,7 +764,7 @@ test('ignition catches every touching rival, including lapped traffic, without h
  assert.ok(!miss.respawnAt)
 })
 
-test('a rear impact during fire takes the attacker out of play for exactly two seconds',()=>{
+test('a rear impact during fire takes the attacker out of play for exactly one second',()=>{
  const r=traffic(10),c=r.rivals[0]
  Object.assign(c,{s:r.player.s-4.5,v:55})
  const {model,phase}=c
@@ -772,14 +772,14 @@ test('a rear impact during fire takes the attacker out of play for exactly two s
  assert.ok(!c.respawnAt)
  step(r,0,1/120)
  const {s,x}=c
- assert.equal(c.respawnAt,r.time+2)
+ assert.equal(c.respawnAt,r.time+1)
  assert.ok(r.player.v<12&&r.player.bump===0)
  // Another rival goes straight through the empty space.
  const next=r.rivals[1]
  Object.assign(next,{s:s-5,x,v:10})
  drive(r,.5)
  assert.ok(next.s>s&&next.bump===0)
- drive(r,1.5-1/120)
+ drive(r,.5-1/120)
  assert.ok(c.respawnAt&&c.s===s&&c.x===x&&c.v===0)
  step(r,0,1/120)
  assert.ok(!c.respawnAt&&c.s===s&&c.x===x)
@@ -793,7 +793,7 @@ test('respawning rivals get clear lanes even when the burning coupe stays put',(
  const r=traffic(0)
  for(const c of r.rivals)c.s=r.player.s
  activateUltimate(r)
- drive(r,2,0,120,true)
+ drive(r,1,0,120,true)
  for(const c of r.rivals){
   assert.ok(!c.respawnAt&&Math.abs(c.x)<=wall-wide(c.model))
   for(const q of r.cars)if(q!==c)assert.equal(shared(c,q),0)
@@ -812,7 +812,7 @@ test('a late hit still respawns after fire expires and normal collisions return'
  Object.assign(other,{s:r.player.s+nose(coupe)+tail(other.model)+.01,v:10})
  step(r,0,1/120)
  assert.ok(!other.respawnAt&&other.v>20&&r.player.bump>0)
- drive(r,1.8)
+ drive(r,.9)
  assert.ok(!c.respawnAt&&c.v>0)
 })
 
@@ -896,7 +896,7 @@ test('a burning coupe cannot blow up a ghost, on ignition or afterwards',()=>{
  }
 })
 
-test('a ghost turns solid on time and blows up every car it is inside, for two seconds',()=>{
+test('a ghost turns solid on time and blows up every car it is inside, for one second',()=>{
  const r=traffic(),p=r.player,[front,side,miss]=r.rivals
  r.cars.forEach((c,i)=>seat(c,cloud+i))
  activateUltimate(r)
@@ -910,10 +910,10 @@ test('a ghost turns solid on time and blows up every car it is inside, for two s
  assert.ok(Math.abs(p.v-v/1.1)<.5&&p.bump===0,'the cloud car drives on unharmed')
  assert.ok(!miss.respawnAt)
  for(const c of [front,side]){
-  assert.equal(c.respawnAt,r.time+2)
+  assert.equal(c.respawnAt,r.time+1)
   assert.equal(c.v,0)
  }
- drive(r,2-1/120)
+ drive(r,1-1/120)
  assert.ok(front.respawnAt&&side.respawnAt)
  step(r,0,1/120)
  assert.ok(!front.respawnAt&&!side.respawnAt)
@@ -943,22 +943,22 @@ function rival(model,spot){
  return {r,p:r.player,c}
 }
 
-test('a burning rival blows up the player, who respawns two seconds later',()=>{
+test('a burning rival blows up the player, who respawns one second later',()=>{
  const {r,p,c}=rival(coupe,{})
  c.s=p.s-nose(coupe)-tail(truck)-.005
  Object.assign(p,{fuel:.2,spent:true,surge:1,ultimateAt:100})
  assert.equal(activateUltimate(r,c),'boost')
  assert.ok(onFire(r,c)&&!onFire(r))
- assert.equal(p.respawnAt,62)
+ assert.equal(p.respawnAt,61)
  const {s,x}=p
  // Nothing the player presses does anything until then.
- drive(r,2-1/120,1,120,false,true)
+ drive(r,1-1/120,1,120,false,true)
  assert.ok(p.respawnAt&&p.s===s&&p.x===x&&p.v===0&&!p.boost)
  assert.equal(p.surge,0)
  assert.ok(c.s>s+40,'the coupe drives on')
  step(r,0,1/120,false,true)
  assert.ok(!p.respawnAt&&p.s===s&&p.model===truck)
- assert.ok(Math.abs(p.fuel-.2-2/refill)<.01&&p.spent&&p.ultimateAt===100,'the tank and the charge carry on')
+ assert.ok(Math.abs(p.fuel-.2-1/refill)<.01&&p.spent&&p.ultimateAt===100,'the tank and the charge carry on')
  drive(r,.5)
  assert.ok(p.v>5&&p.s>s)
 })
@@ -970,10 +970,10 @@ test('a wrecked player cannot use an ultimate, and one under way runs out on tim
  c.s=p.s-nose(coupe)-tail(halo)-.005
  activateUltimate(r,c)
  assert.ok(p.respawnAt&&p.canTeleport&&!activateUltimate(r))
- drive(r,2)
+ drive(r,1)
  assert.ok(!p.respawnAt&&p.ultimateEnd===75&&p.canTeleport)
  assert.equal(activateUltimate(r),'teleport')
- drive(r,13)
+ drive(r,14)
  assert.ok(!p.ultimateEnd&&Math.abs(cooldownLeft(r)-60)<1e-9)
 })
 
@@ -988,7 +988,7 @@ test('a ghost slips past a burning rival, but its driver can blow up the player 
  r.time=75-1/240
  Object.assign(c,{s:p.s-1,x:p.x})
  step(r,0,1/120)
- assert.ok(p.respawnAt===r.time+2&&!c.respawnAt&&!c.ghost)
+ assert.ok(p.respawnAt===r.time+1&&!c.respawnAt&&!c.ghost)
 })
 
 // Car C has just respawned where it stands.
@@ -999,8 +999,8 @@ test('a car blinks for exactly three seconds after it respawns, and drives throu
  for(const hz of [30,60,120]){
   const r=traffic(),p=r.player,[front,back]=r.rivals
   r.rivals.pop();r.cars.pop()
-  Object.assign(p,{respawnAt:r.time+2,v:0})
-  drive(r,2-1/hz,0,hz)
+  Object.assign(p,{respawnAt:r.time+1,v:0})
+  drive(r,1-1/hz,0,hz)
   assert.ok(p.respawnAt&&!p.blinkEnd)
   step(r,0,1/hz)
   assert.ok(!p.respawnAt&&Math.abs(p.blinkEnd-r.time-3)<1e-9)
@@ -1108,9 +1108,9 @@ test('a car that stops blinking inside another destroys it and drives on',()=>{
   assert.ok(me.blinkEnd&&!it.respawnAt)
   step(r,0,1/120)
   assert.ok(!me.blinkEnd&&!me.respawnAt&&me.v>38&&!miss.respawnAt)
-  assert.equal(it.respawnAt,r.time+2)
+  assert.equal(it.respawnAt,r.time+1)
   // The other one gets its own three seconds.
-  drive(r,2)
+  drive(r,1)
   assert.ok(!it.respawnAt&&Math.abs(it.blinkEnd-r.time-3)<1e-9)
  }
 })
@@ -1121,7 +1121,7 @@ test('two cars that turn solid inside each other at the same moment both go',()=
  r.time=p.blinkEnd-1/240
  Object.assign(c,{s:p.s+1,x:p.x})
  step(r,0,1/120)
- assert.ok(p.respawnAt===r.time+2&&c.respawnAt===r.time+2)
+ assert.ok(p.respawnAt===r.time+1&&c.respawnAt===r.time+1)
  // With one still blinking nothing happens until that one is done too.
  const later=traffic(),me=later.player,q=later.rivals[0]
  blinks(later,me);blinks(later,q)
@@ -1216,10 +1216,10 @@ test('the missile locks on to the next car ahead and destroys only that one',()=
   last=left;top=Math.max(top,m.y)
  })
  // It arrives at the bumper, in the lane of its target, after flying over the traffic.
- assert.ok(at>61&&at<64&&near.respawnAt===near.wreckedAt+2&&near.wreckedAt===at)
+ assert.ok(at>61&&at<64&&near.respawnAt===near.wreckedAt+1&&near.wreckedAt===at)
  assert.ok(last>tail(coupe)&&last<tail(garage.indexOf(garage[near.model]))+2.5&&Math.abs(m.x-near.x)<.4&&top>1.4)
  assert.ok(!far.respawnAt&&!behind.respawnAt&&!p.respawnAt)
- chase(r,2.1)
+ chase(r,1.1)
  assert.ok(!near.respawnAt&&solidAgain(near)&&r.missiles.length===0)
 })
 const solidAgain=c=>!c.ghost&&c.finishTime===null&&c.v>0
@@ -1558,7 +1558,7 @@ test('a wreck on autopilot respawns and drives itself again',()=>{
  c.s=p.s-nose(coupe)-tail(raider)-.005
  activateUltimate(r,c)
  assert.ok(p.respawnAt)
- drive(r,2,1,120,false,true)
+ drive(r,1,1,120,false,true)
  assert.ok(!p.respawnAt&&onAutopilot(p))
  drive(r,2,1,120,false,true)
  assert.ok(!p.blocked&&p.v>25&&p.boost)
