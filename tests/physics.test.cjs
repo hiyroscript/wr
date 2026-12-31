@@ -1031,7 +1031,7 @@ test('the burning coupe takes oil along, but it burns off at once and leaves the
  assert.ok(!r.puddles.includes(q)&&steered(p,1,r.time)===1)
 })
 
-test('the black car blows up if it teleports into the burning coupe, and lands short of any other',()=>{
+test('the black car blows up if it teleports into the burning coupe, but destroys it if it is not burning',()=>{
  for(const player of [true,false])for(const burning of [true,false])for(const lap of [0,lapLength]){
   const r=traffic(),q=r.rivals[0],[black,red]=player?[r.player,q]:[q,r.player]
   seat(black,halo);seat(red,coupe)
@@ -1041,11 +1041,9 @@ test('the black car blows up if it teleports into the burning coupe, and lands s
   activateUltimate(r,black)
   assert.ok(!black.respawnAt)
   assert.equal(activateUltimate(r,black),'teleport')
-  assert.ok(!red.respawnAt&&onFire(r,red)===burning)
-  if(burning){
-   assert.equal(black.s,130)
-   assert.ok(black.respawnAt===r.time+1&&black.v===0)
-  }else assert.ok(!black.respawnAt&&black.s<128&&shared(black,red)===0)
+  assert.equal(black.s,130)
+  const [gone,left]=burning?[black,red]:[red,black]
+  assert.ok(gone.respawnAt===r.time+1&&gone.v===0&&!left.respawnAt&&left.v>=40)
  }
  // The sword in its roof can send it back into the fire just the same.
  const it=stab(halo,{s:400}),{r,q}=it,red=solo(q.s-30,q.x,q.v).player
@@ -1056,10 +1054,10 @@ test('the black car blows up if it teleports into the burning coupe, and lands s
  assert.ok(q.respawnAt&&!red.respawnAt)
 })
 
-test('a CPU black car does not warp right into the burning coupe while it has time left',()=>{
- for(const [left,warps] of [[10,false],[2.5,true]]){
+test('a CPU black car does not warp right into a fire or a shield while it has time left',()=>{
+ for(const model of [coupe,turtle])for(const [left,warps] of [[10,false],[2.5,true]]){
   const {r,p,c}=rival(halo,{s:100,v:0})
-  seat(p,coupe)
+  seat(p,model)
   place(p,130,0,0)
   activateUltimate(r);p.ultimateEnd=90
   activateUltimate(r,c)
@@ -1067,6 +1065,126 @@ test('a CPU black car does not warp right into the burning coupe while it has ti
   step(r,0,1/120)
   assert.equal(!c.canTeleport,warps)
   assert.equal(!!c.respawnAt,warps)
+  assert.ok(!p.respawnAt)
+ }
+})
+
+// The black car, ready to teleport to S on the straight, and one other car.
+function jump(model,{player=true,s=130,x=0}={}){
+ const r=traffic(),c=r.rivals[0],[black,q]=player?[r.player,c]:[c,r.player]
+ r.cars.length=2;r.rivals.length=1
+ seat(black,halo);seat(q,model)
+ black.ultimateAt=60;q.ultimateAt=1e9
+ place(black,s-30,x,40)
+ assert.equal(activateUltimate(r,black),'boost')
+ return {r,black,q}
+}
+
+test('the black car destroys any car that it teleports into, except a shield, a fire or a ghost',()=>{
+ for(const player of [true,false])garage.forEach((car,model)=>{
+  if(model===halo)return
+  for(const ulting of [false,true])for(const [ahead,x] of [[0,0],[3,.8],[-3,-.8]]){
+   const {r,black,q}=jump(model,{player})
+   if(ulting){q.ultimateAt=0;place(q,500,0,40);activateUltimate(r,q)}
+   place(q,130+ahead+lapLength,x,40)
+   assert.equal(activateUltimate(r,black),'teleport')
+   const what=car.name+(ulting?' ulting':'')
+   assert.equal(black.s,130,what)
+   const backfires=ulting&&[coupe,turtle].includes(model),ghost=ulting&&model===cloud
+   assert.equal(!!black.respawnAt,backfires,what+' and the black car')
+   assert.equal(!!q.respawnAt,!backfires&&!ghost,what)
+   if(!black.respawnAt)assert.ok(black.v>=44&&!black.bump,'it drives on')
+   if(ghost){drive(r,.1);assert.ok(!black.respawnAt&&!q.respawnAt)}
+  }
+ })
+ // A near miss is a miss, and a car that blinks can neither hurt nor be hurt.
+ const miss=jump(truck)
+ place(miss.q,130,wide(halo)+wide(truck)+.05,40)
+ activateUltimate(miss.r)
+ assert.ok(!miss.q.respawnAt&&!miss.black.respawnAt)
+ for(const who of ['black','q']){
+  const it=jump(truck)
+  place(it.q,130,0,40);blinks(it.r,it[who])
+  activateUltimate(it.r)
+  assert.ok(it.black.s===130&&!it.q.respawnAt&&!it.black.respawnAt)
+ }
+})
+
+test('the black car blows up if it teleports into a missile in flight, but not one still in the blue car',()=>{
+ for(const player of [true,false])for(const wait of [.35,.6,1]){
+  const {r,black,q}=jump(hotrod,{player}),far=Object.assign(solo(900,0,40).player,{phase:1,command:0,think:1e9,ultimateAt:1e9})
+  seat(far,truck);r.cars.push(far);r.rivals.push(far)
+  place(q,300,0,40);q.ultimateAt=0
+  place(black,1500,0,40)
+  far.s=600;black.s=100
+  activateUltimate(r,q)
+  const m=r.missiles[0]
+  assert.equal(m.target,far)
+  until(r,()=>r.time-60>wait)
+  assert.ok(m.flown>1.5)
+  // Clear of the blue car, but right on the missile.
+  place(q,2000,0,40);place(black,m.s-30,m.x+.4,40)
+  assert.equal(activateUltimate(r,black),'teleport')
+  assert.ok(black.respawnAt===r.time+1&&!r.missiles.length&&!q.respawnAt&&!far.respawnAt)
+ }
+ const near=jump(hotrod)
+ place(near.q,130,0,40);near.q.ultimateAt=0
+ activateUltimate(near.r,near.q)
+ assert.ok(near.r.missiles[0].flown===0)
+ activateUltimate(near.r)
+ assert.ok(near.q.respawnAt&&!near.black.respawnAt&&near.r.missiles.length===1)
+ // One that flies past beside the spot does nothing.
+ const beside=jump(hotrod)
+ place(beside.q,60,0,40);beside.q.ultimateAt=0
+ activateUltimate(beside.r,beside.q)
+ const [m]=beside.r.missiles
+ Object.assign(m,{flown:20,s:130,x:wide(halo)+.5})
+ activateUltimate(beside.r)
+ assert.ok(!beside.black.respawnAt&&beside.r.missiles.includes(m))
+})
+
+test('the black car takes along the puddle or the sword that it teleports on to',()=>{
+ for(const player of [true,false])for(const edge of [0,1]){
+  const {r,black,q}=jump(gray,{player})
+  q.ultimateAt=0;place(q,200,0,40)
+  activateUltimate(r,q)
+  const [p]=r.puddles
+  drive(r,.3)
+  // Even if only its tail is on it.
+  place(black,p.s-30+edge*tail(halo),p.x,40)
+  assert.equal(activateUltimate(r,black),'teleport')
+  assert.ok(p.holder===black&&!black.respawnAt&&!q.respawnAt)
+  assert.ok(steered(black,1,r.time)===-1&&black.slick===r.time+5)
+ }
+ for(const player of [true,false])for(const edge of [0,1]){
+  const {r,black,q}=jump(clock,{player})
+  q.ultimateAt=0;place(q,1000,0,40)
+  activateUltimate(r,q);activateUltimate(r,q)
+  Object.assign(r.sword,{s:400,x:.2,holder:null,spent:false,born:r.time-1})
+  place(black,370+edge*(tail(halo)+.3),0,40)
+  assert.equal(activateUltimate(r,black),'teleport')
+  assert.ok(r.sword.holder===black&&r.sword.takenAt===r.time&&!black.respawnAt)
+  // From there on it works like any other sword.
+  const s=black.s
+  until(r,()=>r.sword.stuck)
+  assert.ok(black.s<s+15&&black.canTeleport===false&&r.sword.spent)
+ }
+})
+
+test('a teleport along the barrier, even round a bend, never ends up inside it',()=>{
+ for(const s of [100,330,700,1000,1250,1600])for(const side of [-1,1])for(const turn of [0,.12,-.12]){
+  const r=solo(s,side*9,50),p=r.player
+  seat(p,halo)
+  r.time=60
+  p.heading+=turn;p.course=p.heading
+  drive(r,1/60)
+  const {x}=p
+  activateUltimate(r);
+  const from=p.s
+  assert.equal(activateUltimate(r),'teleport')
+  assert.ok(p.s===from+30&&p.x===x&&!p.respawnAt)
+  const a=p.heading-road(p.s).angle
+  for(const [u,v] of p.hitbox.pieces.flat())assert.ok(Math.abs(p.x+u*Math.cos(a)+v*Math.sin(a))<=wall+1e-6)
  }
 })
 
@@ -2142,7 +2260,7 @@ test('with the sword in its roof the red coupe blows itself up, and so does the 
  assert.ok(!late.r.missiles.length&&!away.respawnAt)
 })
 
-test('the sword sends the black car backwards, once, and clear of traffic',()=>{
+test('the sword sends the black car backwards, once, and into whatever is there',()=>{
  const it=stab(halo,{s:400}),{r,me,q}=it,far=road(q.s).angle-q.heading,x=q.x,s=q.s
  me.s=q.s-60
  assert.equal(answer(it),'backfire')
@@ -2154,9 +2272,9 @@ test('the sword sends the black car backwards, once, and clear of traffic',()=>{
  assert.ok(q.s>back+15&&!pierced(r,q))
  const tight=stab(halo)
  tight.me.s=tight.q.s-30
+ const at=tight.q.s
  answer(tight)
- assert.equal(shared(tight.me,tight.q),0)
- assert.ok(tight.me.s<tight.q.s)
+ assert.ok(Math.abs(at-tight.q.s-30)<1e-9&&tight.me.respawnAt&&!tight.q.respawnAt)
 })
 
 test('the sword turns flowers, oil and the drain on their owners and nobody else',()=>{
@@ -2309,7 +2427,7 @@ test('teleport carries the same lane and momentum around a bend in zero time',()
  }
 })
 
-test('teleport passes traffic but lands clear of cars across the lap seam',()=>{
+test('teleport passes traffic and always goes the whole way across the lap seam',()=>{
  const r=newRace(),p=r.player
  seat(p,halo)
  r.time=70
@@ -2321,9 +2439,10 @@ test('teleport passes traffic but lands clear of cars across the lap seam',()=>{
  Object.assign(otherLane,{s:5,x:p.x+4})
  assert.equal(activateUltimate(r),'boost')
  assert.equal(activateUltimate(r),'teleport')
- assert.equal(p.s,lapLength+5)
+ assert.equal(p.s,lapLength+10)
  assert.equal(passed.s,lapLength-12)
  assert.equal(blocking.s,10)
+ assert.ok(blocking.respawnAt===71&&!passed.respawnAt&&!otherLane.respawnAt&&!p.respawnAt)
  assert.equal(r.place,1)
  assert.deepEqual(r.splits,[2,70])
 })
