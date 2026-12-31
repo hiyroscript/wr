@@ -3257,8 +3257,10 @@ test('on vertical pavement cars and their abilities stay separated along the sur
 })
 
 test('Kumo takes about a minute per clean lap and CPUs drive through the loop on all three laps',()=>{
- const r=game.newRace({circuit:'kumo'}),p=r.player
+ const r=game.newRace({circuit:'kumo',seed:1}),p=r.player
  r.cars.forEach(c=>{seat(c,coupe);c.ultimate=null})
+ // Nobody can bump into the player, or its laps would not be clean.
+ p.ghost=true
  // Follow the centre without boost and let the rivals choose their own lines.
  for(let i=0;i<210*120&&!r.done;i++){
   const t=road(p.s),ahead=road(p.s+.25*p.v)
