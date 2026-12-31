@@ -124,7 +124,7 @@ test('muting during music decode stays muted and unmuting reuses the track',asyn
  assert.equal(loads,1)
 })
 
-test('the truck revs, slides, hits the rail and uses the same ignition for boost and Bloom',async()=>{
+test('the truck revs, slides and hits the rail without playing music for its own Bloom',async()=>{
  const {race,started,update,toggleEffects,toggleMusic}=await setup(r=>r.player)
  const p=race.player
  assert.equal(started.length,4)
@@ -136,21 +136,13 @@ test('the truck revs, slides, hits the rail and uses the same ignition for boost
  const song=started.at(-1)
  assert.ok(idle.playbackRate.value>idleSpeed)
  assert.ok(mid.level.value&&high.level.value)
- p.boost=true;update()
- const attack=started.at(-1)
- assert.ok(!attack.loop)
- update()
- assert.equal(started.at(-1),attack)
- p.boost=false;update()
- assert.ok(attack.stopped)
- assert.notEqual(started.at(-1).offset,attack.offset)
  p.slide=1;p.bump=.7;update()
  assert.ok(tires.level.value>0)
  const hit=started.at(-1)
  p.bump=.6;update()
  assert.equal(started.at(-1),hit)
  race.time=p.ultimateStart=60;p.ultimateEnd=75;update()
- assert.equal(started.at(-1).offset,attack.offset)
+ assert.equal(started.at(-1),hit)
  race.sword={holder:p,stuck:true};update()
  assert.equal(song.level.value,.21)
  assert.equal(started.filter(s=>s.loop).length,5)
@@ -211,4 +203,44 @@ test('Bloom immunity, a reversed ult and a wreck keep the regular mix',async()=>
  race.sword=null;truck.respawnAt=61;update()
  assert.equal(started.length,1)
  assert.equal(started[0].level.value,.21)
+})
+
+test('full speed eases out the short rev loop and keeps a changing exhaust note',async()=>{
+ const {race,started,update}=await setup(r=>r.player)
+ const [,mid,high]=started
+ race.time=8;race.player.v=48;update()
+ const accelerating=mid.level.value
+ assert.ok(high.level.value>0)
+ race.time=10;race.player.v=60;update()
+ assert.equal(high.level.value,0)
+ assert.ok(mid.level.value>0&&mid.level.value<accelerating)
+ const cruising=mid.playbackRate.value
+ race.time+=.5;update()
+ assert.notEqual(cruising,mid.playbackRate.value)
+ assert.equal(started.length,5)
+})
+
+test('boost and Bloom ramp the same motor up and down without a separate sound',async()=>{
+ async function rates(boost,bloom){
+  const {race,started,update}=await setup(r=>r.player)
+  const p=race.player
+  race.time=60;p.v=60;update()
+  const values=[]
+  for(let i=0;i<=120;i++){
+   race.time=60+i/60
+   p.boost=boost&&i<60
+   p.ultimateEnd=bloom&&i<60?61:0
+   p.v=p.ultimateEnd?66:p.boost?63:60
+   update()
+   values.push(started[1].playbackRate.value)
+   assert.equal(started[2].level.value,0)
+  }
+  assert.equal(started.length,5)
+  return values
+ }
+ const v=await rates(true,false)
+ assert.deepEqual(v,await rates(false,true))
+ assert.deepEqual(v,await rates(true,true))
+ assert.ok(v[0]<v[10]&&v[10]<v[55]&&v[55]>v[70]&&v[70]>v[120])
+ assert.ok(Math.abs(v[120]-v[0])<.04)
 })
