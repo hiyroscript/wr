@@ -2,7 +2,7 @@
 // Chromium, so node --test leaves it alone. It checks in a real browser what a stub page
 // cannot show: layout, colours, real touches, the focus ring and the way back to Home.
 const assert=require('node:assert/strict')
-const {mkdirSync}=require('node:fs')
+const {mkdirSync,readFileSync}=require('node:fs')
 const {join,resolve}=require('node:path')
 const {pathToFileURL}=require('node:url')
 const {chromium}=require('playwright')
@@ -125,7 +125,7 @@ const checks={
   // A copy of the page whose race the test can reach. Nothing else about it differs.
   const {p,close}=await open(browser,screens.portrait,{serviceWorkers:'block'})
   await p.route(page,async route=>{
-   const response=await route.fetch().catch(()=>null),text=response?await response.text():require('node:fs').readFileSync(join(__dirname,'../index.html'),'utf8')
+   const response=await route.fetch().catch(()=>null),text=response?await response.text():readFileSync(join(__dirname,'../index.html'),'utf8')
    await route.fulfill({contentType:'text/html',body:text.replace('requestAnimationFrame(frame)\n\nreturn {}','requestAnimationFrame(frame)\nwindow.peek=()=>race\nreturn {}')})
   })
   await p.goto(page);await p.waitForFunction(()=>window.peek&&!document.getElementById('modes').hidden)
@@ -165,12 +165,50 @@ const checks={
   v=await look(p);assert.ok(v.home&&v.tracks);await tap(v.kumo.x,v.kumo.y);await p.waitForTimeout(200)
   assert.ok(!(await look(p)).home&&await circuit()==='kumo');assert.deepEqual(await minds(),[1000,1000,1000])
   await close()
+ },
+ async 'boost lights up every car, the rivals as well, on both tracks'(browser){
+  await Promise.all(['city','kumo'].map(async track=>{
+   const context=await browser.newContext({viewport:{width:640,height:400}}),p=await context.newPage(),wrong=[]
+   p.on('pageerror',e=>wrong.push(e.message))
+   await p.route(page,async route=>{
+    const text=readFileSync(join(__dirname,'../index.html'),'utf8')
+    await route.fulfill({contentType:'text/html',body:text.replace('requestAnimationFrame(frame)\n\nreturn {}','requestAnimationFrame(frame)\nwindow.peek=()=>({race,view,garage,seat,road:modules.race.road})\nreturn {}')})
+   })
+   await p.goto(page);await p.waitForFunction(()=>window.peek&&!document.getElementById('modes').hidden)
+   await p.click('#classic');await p.waitForTimeout(350);await p.click('#'+track);await p.waitForTimeout(200)
+   // Every car once as the player and once as a rival ahead, first without and then with boost.
+   const found=await p.evaluate(()=>{
+    const {race:r,view,garage,seat,road}=window.peek(),canvas=document.getElementById('world'),copy=document.createElement('canvas').getContext('2d',{willReadFrequently:true})
+    const shot=()=>{
+     view.draw(r,null);copy.canvas.width=canvas.width;copy.canvas.height=canvas.height;copy.drawImage(canvas,0,0)
+     return copy.getImageData(0,0,canvas.width,canvas.height).data
+    }
+    r.time=5
+    return garage.flatMap((car,i)=>['player','rival'].map(who=>{
+     const place=(c,s,x,model)=>{seat(c,model);const angle=road(s).angle;Object.assign(c,{s,x,heading:angle,course:angle,view:angle,flame:0,v:60})}
+     place(r.player,120,0,who==='player'?i:(i+1)%garage.length);r.rivals.forEach((c,k)=>place(c,k?2000+50*k:130,3,i))
+     const c=who==='player'?r.player:r.rivals[0],off=shot();c.flame=1
+     const on=shot(),tone=car.glow||(car.jet||['#ff4f1c'])[0],[red,green,blue]=[1,3,5].map(k=>parseInt(tone.slice(k,k+2),16))
+     const near=(d,k)=>Math.hypot(d[k]-red,d[k+1]-green,d[k+2]-blue)<70
+     let changed=0,matching=0
+     for(let k=0;k<on.length;k+=4)if(Math.abs(on[k]-off[k])+Math.abs(on[k+1]-off[k+1])+Math.abs(on[k+2]-off[k+2])>40){changed++;if(near(on,k)&&!near(off,k))matching++}
+     c.flame=0
+     return {name:car.name,who,changed,matching}
+    }))
+   })
+   assert.equal(found.length,20)
+   for(const f of found)assert.ok(f.changed>20&&f.matching>f.changed*.12,`${track} ${JSON.stringify(f)}`)
+   assert.deepEqual(wrong,[]);await context.close()
+  }))
  }
 }
 ;(async()=>{
  const browser=await chromium.launch();let bad=0
- await Promise.all(Object.entries(checks).map(async([name,check])=>{
+ const run=async([name,check])=>{
   try{await check(browser);console.log('ok   ',name)}catch(error){bad++;console.log('FAIL ',name,'\n',error.stack)}
- }))
+ }
+ // The last check keeps the machine so busy that it would slow the gestures in the others.
+ const all=Object.entries(checks),last=all.pop()
+ await Promise.all(all.map(run));await run(last)
  await browser.close();process.exitCode=bad?1:0
 })()
