@@ -385,7 +385,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 </style>
 </head>
 <body>
-<main id="game" aria-label="City Grand Prix. Three laps. Four racers. A box draws your car at random before the countdown, and no two racers share a car. You drive the car nearest the camera. Your opponents are marked CPU 1, CPU 2 and CPU 3. Hold the left or right half of the screen, the arrow keys, or A and D to steer. Press either brake pedal, the down arrow or S to brake, and brake in a turn to powerslide. Hold the flame button, the up arrow or W to boost. Emptying the boost bar locks it until it refills. Every car charges its ultimate in 60 seconds. Tap ULT or press E for 10% extra speed for 15 seconds. The red coupe catches fire immediately. Its fire bursts missiles and burns off oil. The cloud car turns half transparent, and no car can hit it or be hit by it. Cars explode if they touch the burning coupe, or if the cloud car is inside them when it turns solid again. They respawn one second later and blink for three seconds, in which nothing can hurt them. If one of them is still inside another car after that, the other car explodes. In the black car, tap again while active to teleport forward once. Any car that it lands in explodes, but a raised green shield, the burning coupe or a missile destroys the black car instead. The flower monster truck carries a large pink circle. Pink flowers block the view of other drivers while they are inside, unless they have a green shield up, are a ghost or drive on autopilot. The cardboard box car carries a brown circle. Rivals inside see in grayscale. Every second, each rival with more than 5 seconds of active ultimate time or stored charge loses 5 seconds. The box car adds that time to its active ultimate. The turtle car raises a green shield that blocks fire, flowers, drain and oil pickup. A cloud car that turns solid inside the shield or the burning coupe explodes instead. The violet car drives itself until its ultimate ends. It avoids every car and barrier and boosts whenever it can, for 15% extra speed, but ignores your controls. The gray car leaks a puddle of oil behind it right away, with 10 seconds left and with 5 seconds left. Whoever drives on one drags it along, and left and right are swapped for them for 5 seconds. The blue hot rod launches a missile. It locks on to the next car ahead and blows it up, or the first car behind if nobody is ahead. Only a green shield or the burning coupe stops it. A blue and yellow glow at the bottom of the screen means that a missile is after you. In the flying clock car, a yellow circle appears on the road just ahead of the next racer. Tap again to plant a sword in it. The first rival to drive through picks it up, and it ends in the roof of their car until the clock car's ultimate is over. It turns their own ultimate around: the red coupe explodes, the missile goes off inside the blue hot rod, the black car jumps backwards, the truck is caught in its own flowers, the box car loses the seconds that it has gained and would gain, the gray car slides on its own oil and the violet autopilot shuts down. A shield or a ghost makes the sword disappear. With nobody in front, it goes through the clock car's own roof and makes its ultimate last 15 seconds longer. CPU cars use their ultimates too, and can blow you up. Only acceleration is automatic. Steer through every bend and away from barriers.">
+<main id="game" aria-label="City Grand Prix. Three laps. Four racers. A box draws your car at random before the countdown, and no two racers share a car. You drive the car nearest the camera. Your opponents are marked CPU 1, CPU 2 and CPU 3. Hold the left or right half of the screen, the arrow keys, or A and D to steer. Press either brake pedal, the down arrow or S to brake, and brake in a turn to powerslide. Hold the flame button, the up arrow or W to boost. Emptying the boost bar locks it until it refills. Every car charges its ultimate in 60 seconds. Tap ULT or press E for 10% extra speed for 15 seconds. The red coupe catches fire immediately. Its fire bursts missiles and burns off oil. The cloud car turns half transparent, and no car can hit it or be hit by it. Cars explode if they touch the burning coupe, or if the cloud car is inside them when it turns solid again. They respawn one second later and blink for three seconds, in which nothing can hurt them. If one of them is still inside another car after that, the other car explodes. In the black car, tap again while active to teleport forward once. Any car that it lands in explodes, but a raised green shield, the burning coupe or a missile destroys the black car instead. The flower monster truck carries a large pink circle. Pink flowers block the view of other drivers while they are inside, unless they have a green shield up, are a ghost or drive on autopilot. The cardboard box car carries a brown circle. Rivals inside see in grayscale. Every second, each rival with more than 5 seconds of active ultimate time or stored charge loses 5 seconds. The box car adds that time to its active ultimate. The turtle car raises a green shield that rivals bounce off. Fire, flowers, drain, oil, missiles and the sword cannot harm it. The shield blinks for its last three seconds and still protects. A cloud car that turns solid inside the shield or the burning coupe explodes instead. The violet car drives itself until its ultimate ends. It avoids every car and barrier and boosts whenever it can, for 15% extra speed, but ignores your controls. The gray car leaks a puddle of oil behind it right away, with 10 seconds left and with 5 seconds left. Whoever drives on one drags it along, and left and right are swapped for them for 5 seconds. The blue hot rod launches a missile. It locks on to the next car ahead and blows it up, or the first car behind if nobody is ahead. Only a green shield or the burning coupe stops it. A blue and yellow glow at the bottom of the screen means that a missile is after you. In the flying clock car, a yellow circle appears on the road just ahead of the next racer. Tap again to plant a sword in it. The first rival to drive through picks it up, and it ends in the roof of their car until the clock car's ultimate is over. It turns their own ultimate around: the red coupe explodes, the missile goes off inside the blue hot rod, the black car jumps backwards, the truck is caught in its own flowers, the box car loses the seconds that it has gained and would gain, the gray car slides on its own oil and the violet autopilot shuts down. A shield or a ghost makes the sword disappear. With nobody in front, it goes through the clock car's own roof and makes its ultimate last 15 seconds longer. CPU cars use their ultimates too, and can blow you up. Only acceleration is automatic. Steer through every bend and away from barriers.">
   <canvas id="world" aria-hidden="true"></canvas>
   <div class="vignette"></div>
   <div id="position" class="display">
@@ -5671,7 +5671,7 @@ function gap(a,b){
 }
 function car(s,x){
  const heading=road(s).angle
- return {s,x,model:0,hitbox:null,travel:0,v:0,heading,course:heading,view:heading,yaw:0,lock:0,steer:0,slide:0,slip:0,shove:0,roll:0,sway:0,pitch:0,dive:0,rumble:0,bump:0,blocked:0,fuel:1,spent:false,boost:false,boostHeld:false,flame:0,surge:0,blaze:0,petals:0,finishTime:null,ultimateAt:cooldown,ultimateStart:0,ultimateEnd:0,drainAt:0,canTeleport:false,canPlant:false,ghost:false,leaks:0,leakedAt:-9,slick:0,plan:null,warpedAt:-9,wreckedAt:-9,respawnAt:0,blinkEnd:0}
+ return {s,x,model:0,hitbox:null,travel:0,v:0,heading,course:heading,view:heading,yaw:0,lock:0,steer:0,slide:0,slip:0,shove:0,roll:0,sway:0,pitch:0,dive:0,rumble:0,bump:0,blocked:0,fuel:1,spent:false,boost:false,boostHeld:false,flame:0,surge:0,blaze:0,petals:0,shell:0,finishTime:null,ultimateAt:cooldown,ultimateStart:0,ultimateEnd:0,drainAt:0,canTeleport:false,canPlant:false,ghost:false,leaks:0,leakedAt:-9,slick:0,plan:null,warpedAt:-9,wreckedAt:-9,respawnAt:0,blinkEnd:0}
 }
 // Four racers line up in staggered boxes. The player starts from the back.
 // Rivals pick different lines but use the same controls as the player.
@@ -5691,6 +5691,8 @@ function onFire(r,c=r.player){
 }
 // Leave room for the turtle's rear feet even as it leans into a slide.
 const shieldRadius=2.8,shieldHeight=1.15
+// Seconds for the shield to go up. It protects the turtle from the first moment.
+const raising=.45
 function shielded(r,c=r.player){
  return c.ultimate==='shield'&&!r.done&&c.ultimateEnd>0&&c.ultimateEnd-r.time>1e-9&&!c.respawnAt&&c.finishTime===null
 }
@@ -5892,8 +5894,9 @@ function onOil(r,c,p){
  }
  return false
 }
-// Oil stays on the road for the next driver when a shield passes over it. A burning
-// car takes it along like any other, but it burns off at once and does nothing.
+// A burning car or one with a shield takes oil along like any other, but it comes off
+// at once and does nothing.
+const spotless=(r,c)=>onFire(r,c)||shielded(r,c)
 function soak(r,dt){
  for(const p of r.puddles){
   if(p.holder){
@@ -5903,10 +5906,10 @@ function soak(r,dt){
    continue
   }
   if(p.end-r.time<1e-9)continue
-  const c=r.cars.find(c=>c.ultimate!=='oil'&&solid(c)&&!shielded(r,c)&&onOil(r,c,p))
+  const c=r.cars.find(c=>c.ultimate!=='oil'&&solid(c)&&onOil(r,c,p))
   if(!c)continue
   const {x,z,turn}=lie(p),t=road(c.s),dx=x-t.x-c.x*t.cos,dz=z-t.z+c.x*t.sin,u=cos(c.heading),v=sin(c.heading)
-  Object.assign(p,{holder:c,across:dx*u-dz*v,along:dx*v+dz*u,turn:turn-c.heading,end:r.time+(onFire(r,c)?0:oilLife)})
+  Object.assign(p,{holder:c,across:dx*u-dz*v,along:dx*v+dz*u,turn:turn-c.heading,end:r.time+(spotless(r,c)?0:oilLife)})
   c.slick=p.end
  }
  r.puddles=r.puddles.filter(p=>wetness(r,p)>0)
@@ -5946,10 +5949,12 @@ function pierced(r,c){
  const b=r.sword
  return !!b&&b.holder===c&&b.stuck&&!b.spent&&!b.goneAt
 }
-function vanish(r){
+// It fades within FADE seconds, or in a blink if a shield takes it.
+const blip=.12
+function vanish(r,fade=vanishing){
  const b=r.sword
  if(!b||b.goneAt)return
- b.goneAt=r.time
+ b.goneAt=r.time;b.fade=fade
  // The oil that it turned on the gray car dries up with it.
  for(const p of r.puddles)if(p.own){p.end=Math.min(p.end,r.time);p.holder.slick=Math.min(p.holder.slick,r.time)}
 }
@@ -5982,28 +5987,34 @@ function backfire(r,c,boost){
 function seize(r,c){
  const b=r.sword
  if(!b||b.holder||b.goneAt||r.time-b.born<landing||c===b.by||!solid(c)||Math.abs(gap(c,b))>=8||distance(c,b)>=swordReach+(r.berth?.25:0))return false
- const t=road(c.s),o=road(b.s),dx=o.x+b.x*o.cos-t.x-c.x*t.cos,dz=o.z-b.x*o.sin-t.z+c.x*t.sin,u=cos(c.heading),v=sin(c.heading)
- Object.assign(b,{holder:c,takenAt:r.time,across:dx*u-dz*v,along:dx*v+dz*u,turn:b.turn-c.heading})
+ take(r,c)
  return true
+}
+// From here on the sword moves with car C.
+function take(r,c){
+ const b=r.sword,t=road(c.s),o=road(b.s),dx=o.x+b.x*o.cos-t.x-c.x*t.cos,dz=o.z-b.x*o.sin-t.z+c.x*t.sin,u=cos(c.heading),v=sin(c.heading)
+ Object.assign(b,{holder:c,takenAt:r.time,across:dx*u-dz*v,along:dx*v+dz*u,turn:b.turn-c.heading})
 }
 function wield(r,boost){
  const b=r.sword
  if(!b)return
- if(b.goneAt){if(r.time-b.goneAt>vanishing)r.sword=null;return}
+ if(b.goneAt){if(r.time-b.goneAt>b.fade)r.sword=null;return}
  if(b.by.ultimateEnd-r.time<1e-9)return vanish(r)
  if(!b.holder){
   if(r.time-b.born<landing)return
   const near=q=>Math.abs(gap(q,b))<8&&!q.respawnAt&&q.finishTime===null
-  // A shield breaks it, and a ghost drives through it.
-  if(r.cars.some(q=>{
+  // A shield takes it along, but it disappears at once. A ghost drives through it.
+  const turtle=r.cars.find(q=>{
    if(!near(q)||!shielded(r,q))return false
    const t=road(q.s),o=road(b.s)
    return Math.hypot(t.x+t.cos*q.x-o.x-o.cos*b.x,t.z-t.sin*q.x-o.z+o.sin*b.x)<shieldRadius+.2
-  }))return vanish(r)
+  })
+  if(turtle){take(r,turtle);return vanish(r,blip)}
   if(!r.cars.some(q=>seize(r,q)))return
  }
  const c=b.holder
- if(c.ghost||shielded(r,c))return vanish(r)
+ if(c.ghost)return vanish(r)
+ if(shielded(r,c))return vanish(r,blip)
  if(!b.stuck&&r.time-b.takenAt>=(c===b.by?plunge:pull)-1e-9){
   b.stuck=true
   // The blow presses the car down on its springs.
@@ -6102,12 +6113,12 @@ function activateUltimate(r,c=r.player){
   if(pierced(r,c)){backfire(r,c,c.boostHeld);return 'backfire'}
   leak(r)
   launch(r,c)
-  if(onFire(r,c)){
-   // Any oil that it already has on its tyres burns off.
+  if(spotless(r,c)){
+   // Any oil that it already has on its tyres comes off.
    for(const p of r.puddles)if(p.holder===c)p.end=Math.min(p.end,r.time)
    c.slick=0
-   for(const q of r.cars)if(q!==c)burnOnContact(r,c,q)
   }
+  if(onFire(r,c))for(const q of r.cars)if(q!==c)burnOnContact(r,c,q)
   return 'boost'
  }
  if(c.canPlant){plant(r,c);return 'sword'}
@@ -6233,6 +6244,8 @@ function respawn(r,c){
  }
 }
 
+// Half the width that others have to leave a car.
+const girth=(r,c)=>shielded(r,c)?shieldRadius:c.hitbox.wide
 function pilot(r,c,dt){
  c.think=(c.think||0)-dt
  if(c.think>0&&!c.blocked)return c.command
@@ -6252,7 +6265,7 @@ function pilot(r,c,dt){
    if(solid(q)&&ahead>0&&ahead<reach){prey=q;reach=ahead}
    continue
   }
-  const near=Math.abs(ahead),room=c.hitbox.wide+q.hitbox.wide+.9
+  const near=Math.abs(ahead),room=girth(r,c)+girth(r,q)+.9
   if(ahead>0&&ahead<55&&q.v<.72*c.v){
    lane=q.x<0?2.6:-2.6
   }else if(near<10&&Math.abs(q.x-c.x)<room+.5){
@@ -6376,12 +6389,12 @@ function rehearse(r,c,near,plan,best){
   if(free&&world.sword?.holder===me){risk+=60*Math.exp(-t);world.sword=null}
   for(const q of others){
    if(q.respawnAt||Math.abs(gap(q,me))>12)continue
-   const room=space(me,q)
+   const room=space(world,me,q)
    // A ghost is harmless until just before it turns solid, and so is a blinking car.
    if(q.ghost&&world.time<q.ultimateEnd-.3||Math.max(q.blinkEnd,me.blinkEnd)-.3>world.time){if(room<0)cost+=.2*weight;continue}
    // Give a car that burns, or could, a much wider berth, and the player too.
    const fiery=q.ultimate==='fire'&&(q.ultimateEnd>0||!cooldownLeft(world,q)),margin=fiery?2.4:q.phase===undefined?2:1
-   const hit=room<.3&&contact(me,q,.12)
+   const hit=room<.3&&contact(me,shielded(world,q)?guarded(q,1):q,.12)
    if(hit)risk+=weight*(fiery?3:1)*(hit.depth>0?40+40*hit.depth:10)
    else if(room<margin)cost+=weight*6*(1-Math.max(0,room)/margin)**2
   }
@@ -6396,8 +6409,9 @@ function rehearse(r,c,near,plan,best){
  return score>best?{risk,score}:null
 }
 // The clear space between two cars, or minus the overlap, treating each as a box.
-function space(a,b){
+function space(r,a,b){
  const box=c=>{
+  if(shielded(r,c))return [shieldRadius,shieldRadius]
   const angle=c.heading-road(c.s).angle,u=Math.abs(cos(angle)),v=Math.abs(sin(angle))
   return [c.hitbox.wide*u+boxLength*v,boxLength*u+c.hitbox.wide*v]
  }
@@ -6569,6 +6583,18 @@ function part(a,b,{x,z,depth}){
 // A car with oil on its tyres goes left when its driver steers right. TIME is the
 // start of the step.
 const steered=(c,turn,time)=>c.slick-time>1e-9?-turn:turn
+// Rivals run into the shield rather than the turtle inside it. This adds the circle
+// to its hitbox, for other cars only: the turtle itself can still get as close to the
+// rail as ever. The circle grows as the shield goes up, so a car that was already
+// alongside is eased out of the way. SIZE is how far it has grown.
+const circle=Array.from({length:32},(_,i)=>{
+ const a=i*pi/16,b=a+pi/32,far=1/cos(pi/32)
+ return [far*cos(a),far*sin(a),cos(b),sin(b)]
+})
+function guarded(c,size=c.shell){
+ const R=mix(1.2,shieldRadius,size),{pieces,reach}=c.hitbox
+ return {...c,hitbox:{pieces:[...pieces,circle.map(([x,z,u,v])=>[R*x,R*z,u,v])],reach:Math.max(reach,1.01*R)}}
+}
 // Exchange momentum along the contact normal, a compass direction from A to
 // B. This also handles side swipes and cars on different laps.
 function collide(a,b,normal,impact){
@@ -6588,10 +6614,11 @@ function collide(a,b,normal,impact){
 // Resolve one pair. BEFORE holds copies of both from before this step.
 function touch(r,key,a,b,before){
  if(!solid(a)||!solid(b))return
- // A shield stops the fire but the two cars still bump as usual.
+ // A shield stops the fire, but the other car still bumps into it.
  if(onFire(r,a)&&burnOnContact(r,a,b))return
  if(onFire(r,b)&&burnOnContact(r,b,a))return
- const hit=contact(a,b,0,before)
+ const [A,B]=[a,b].map(c=>shielded(r,c)?guarded(c):c)
+ const hit=contact(A,B,0,[A===a?before[0]:guarded(before[0]),B===b?before[1]:guarded(before[1])])
  if(!hit)return
  part(a,b,hit)
  collide(a,b,Math.atan2(hit.x,hit.z),!r.contacts[key])
@@ -6619,6 +6646,7 @@ function step(r,turn,dt,brake=false,boost=false){
   c.view+=turned(road(c.s).angle-c.view)*(1-Math.exp(-3*dt))
  })
  for(const key in r.contacts)r.contacts[key]=Math.max(0,r.contacts[key]-dt)
+ for(const c of cars)c.shell=shielded(r,c)&&solid(c)?Math.min(1,c.shell+dt/raising):0
  // Parting one pair can push a car into the next, so go round more than once.
  for(let i=0;i<3;i++)for(const [key,a,b,was] of pairs)touch(r,key,a,b,was)
  for(const c of cars)launch(r,c)
@@ -6653,7 +6681,7 @@ function progress(r,previous,dt){
  if(p.recorded){r.won=r.place===1;r.done=true;r.time=p.finishTime;r.sword=null;for(const c of cars){c.ghost=false;c.blinkEnd=0}}
 }
 
-return {road,clamp,lapLength,gap,finish,newRace,step,activateUltimate,onFire,shielded,shieldRadius,shieldHeight,circleOwner,inCircle,ringRadius,inBloom,inDrain,onAutopilot,steered,lie,spread,wetness,onOil,aim,pierced,landing,pull,plunge,vanishing,reward,ultimateDuration,cooldown,cooldownLeft,blinkTime,topSpeed,boosted,burn,refill,swell,settle,wilting,laps}
+return {road,clamp,lapLength,gap,finish,newRace,step,activateUltimate,onFire,shielded,shieldRadius,shieldHeight,circleOwner,inCircle,ringRadius,inBloom,inDrain,onAutopilot,steered,lie,spread,wetness,onOil,aim,pierced,landing,pull,plunge,vanishing,reward,ultimateDuration,cooldown,cooldownLeft,blinkTime,topSpeed,boosted,burn,refill,swell,settle,raising,wilting,laps}
 })();
 modules.motor=(()=>{
 const {road,clamp}=modules.race
@@ -8178,7 +8206,7 @@ function raster(world,models){
 return {raster,opacity}
 })();
 modules.renderer=(()=>{
-const {clamp,road,lapLength,gap,shielded,shieldRadius,shieldHeight,circleOwner,ringRadius,lie,spread,wetness,aim,landing,pull,plunge,vanishing,swell,settle}=modules.race
+const {clamp,road,lapLength,gap,shielded,shieldRadius,shieldHeight,circleOwner,ringRadius,lie,spread,wetness,aim,landing,pull,plunge,swell,settle,raising}=modules.race
 const {makeCity,tunnelStart,tunnelEnd}=modules.city
 const {raster,opacity}=modules.raster
 const {poly,makeSky,random}=modules.scenery
@@ -8531,7 +8559,7 @@ const ease=k=>k*k*(3-2*k)
 // Where the sword is and how it moves, on the car C that has it or on the road.
 // Race time drives all of it.
 function placeSword(r,c){
- const b=r.sword,gone=b.goneAt?clamp((r.time-b.goneAt)/vanishing,0,1):0,now=b.goneAt||r.time
+ const b=r.sword,gone=b.goneAt?clamp((r.time-b.goneAt)/b.fade,0,1):0,now=b.goneAt||r.time
  const look={model:models.indexOf(sword),flash:0,base:-.02,cut:-.02}
  if(c){
   const [roof,saddle]=garage[c.model].crown,deep=Math.min(1.25,roof-.3),grip=sword.tip-deep/carried,own=b.holder===b.by
@@ -8626,7 +8654,7 @@ function swordEffects(g,cam,r,c){
   if(!own)stars(g,cam,c,[0,.2,0],age,time,{n:34,up:2.9,fall:0,size:.15,swirl:7})
   stars(g,cam,c,[0,roof,saddle],age-time,.6,{n:28,speed:4.6,up:3.4,fall:8,size:.16,seed:1})
  }
- if(b.goneAt)stars(g,cam,here,[0,c?garage[c.model].crown[0]+.5:1,0],r.time-b.goneAt,vanishing,{n:36,speed:6,up:3,fall:3,size:.2,seed:2})
+ if(b.goneAt)stars(g,cam,here,[0,c?garage[c.model].crown[0]+.5:1,0],r.time-b.goneAt,b.fade,{n:36,speed:6,up:3,fall:3,size:.2,seed:2})
 }
 
 const flowers=[]
@@ -8825,6 +8853,12 @@ function makeRenderer(canvas){
   r.cars.forEach((c,i)=>{c.float=garage[c.model].hover&&!reduced.matches?.022*sin(2.3*r.time+1.7*i):0;c.blink=blink(r,c)})
   // The fire flares up and dies down gently, whoever is burning.
   const ease=k=>k*k*(3-2*k),heat=c=>ease(c.blaze)
+  // A shield fades in. For its last three seconds it blinks, twice as fast in the
+  // last one, to warn that it is about to go. It protects the turtle until then.
+  const guard=c=>{
+   const left=c.ultimateEnd-r.time,wink=reduced.matches?.5:.22+.78*clamp(.5+1.6*cos(2*Math.PI*left*(left>1?3:6)),0,1)
+   return ease(clamp((r.time-c.ultimateStart)/raising,0,1))*(left>3?1:wink)*clamp(left/.2,0,1)
+  }
   const rush=r.done||inspect!=null?0:Math.max(power(p)*clamp(p.v/20,0,1),p.surge),zoom=rush*rush*(3-2*rush)
   const cam=camera(w,h,r,inspect,reduced.matches?0:zoom)
   cam.inspect=inspect!=null
@@ -8869,7 +8903,7 @@ function makeRenderer(canvas){
   }
   if(!cam.inspect){
    for(const {car,delta} of rivals)if(shielded(r,car)&&visibleRoof(cam,p,car,delta)){
-    layers.push({at:delta,effect:()=>shield(g,cam,car,r.time,.6+.4*power(car))})
+    layers.push({at:delta,effect:()=>shield(g,cam,car,r.time,guard(car))})
    }
    for(const {car,delta} of rivals)if(car.blaze&&visibleRoof(cam,p,car,delta)){
     // It fades as it passes the camera.
@@ -8964,7 +8998,7 @@ function makeRenderer(canvas){
    }}))),r.time,p.flame,1,jet)
   }
   if(p.blaze&&!p.respawnAt&&!cam.inspect)fire(g,cam,p,r.time,heat(p))
-  if(shielded(r)&&!cam.inspect)shield(g,cam,p,r.time,.6+.4*power(p))
+  if(shielded(r)&&!cam.inspect)shield(g,cam,p,r.time,guard(p))
   if(p.flare&&!cam.inspect)dazzle(g,cam,p,p.flare)
   const scrape=p.blocked&&p.v>6?.55:0
   if((p.rumble>0&&p.v>1)||p.bump>0){
@@ -9343,7 +9377,7 @@ function showHUD(){
   setText(el('stolen'),gained?(gained>0?'+':'−')+Math.abs(gained)+'s':'')
   const label=(turned?'A sword in your roof reverses your ultimate. ':'')+(fire?(active?'Fire active':'Ignite the car and gain 10% speed for 15 seconds. Unshielded rivals explode on contact, missiles burst and oil burns off.')
    :ghost?(active?'Ghost active':'Turn into a ghost and gain 10% speed for 15 seconds. Flowers cannot block your view. Cars you overlap at the end explode. Inside a green shield or the burning coupe you explode instead.')
-   :shield?(active?'Shield active':'Raise a green shield and gain 10% speed for 15 seconds. Block fire, flowers, drain and oil pickup. A ghost that turns solid or a black car that teleports inside your shield explodes.')
+   :shield?(active?'Shield active':'Raise a green shield and gain 10% speed for 15 seconds. Rivals bounce off it. Fire, flowers, drain, oil, missiles and swords cannot harm you. It blinks for its last three seconds. A ghost that turns solid or a black car that teleports inside your shield explodes.')
    :p.ultimate==='autopilot'?(active?'Autopilot active':'Hand the car to a perfect autopilot for 15 seconds. It gains 10% speed, or 15% while it boosts, and avoids every car and barrier. Flowers cannot block your view.')
    :bloom?(active?'Bloom active':'Gain 10% speed for 15 seconds. Pink flowers block the view of rivals inside the circle around you. They do nothing to a green shield, a ghost or an autopilot.')
    :drain?(active?'Drain active. '+(gained<0?-gained+' seconds lost.':gained+' seconds added.'):'Gain 10% speed for 15 seconds. Rivals in your brown circle see in grayscale. Every second, steal 5 seconds from each rival with more than 5 seconds of active time or stored charge to extend your ultimate.')
