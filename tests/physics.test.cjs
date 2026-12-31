@@ -127,8 +127,8 @@ test('the traffic cone is in the game as a model, but no racer can get it',()=>{
   assert.ok(Math.abs(data[i])<=x&&Math.abs(data[i+2])<=z)
   foot=Math.min(foot,data[i+1]);top=Math.max(top,data[i+1])
  }
- // It stands on the road, and it is as tall as it says.
- assert.ok(foot>=0&&foot<.01&&Math.abs(top-cone.height)<.02,`${foot} ${top} ${cone.height}`)
+ // Its shadow lies just over the road, which would cover it, and it is as tall as it says.
+ assert.ok(foot>.01&&foot<.03&&Math.abs(top-cone.height)<.02,`${foot} ${top} ${cone.height}`)
 })
 
 test('every hitbox follows the outline of its own car',()=>{

@@ -6041,59 +6041,51 @@ return {createSword,crown}
 })();
 
 modules.cone=(()=>{
-const {seq,lerp,abs,min,max,sin,cos,tau,PI}=modules.mesh
+const {seq,lerp,abs,min,max,sin,cos,sqrt,tau,PI}=modules.mesh
 const {clamp,once}=modules.bloom
 const {path}=modules.cloud
 const {Rod,tips}=modules.hotrod
 
 // The traffic cone: a yellow cone in a collar, on a square plate with round corners.
-// It is traced from one drawing, which is a true perspective: every outline below is
-// in the pixels of that drawing and lands on the cone where the eye that drew it sees
-// it. X runs to the right, Y up from the foot of the plate and S towards that eye, with
-// 100 from the middle of the plate to a side. The plate is turned as in the drawing.
-// The far side of the cone mirrors the near one. Every tone is the drawing's own and flat.
+// Its shape, tones and light come from one drawing. What that drawing got wrong for a
+// solid object is put right: the plate is square, the bead is a true ring, and light and
+// ink go round every corner. X runs to the right, Y up from the foot of the plate and S
+// towards the eye that drew it, with 100 from the middle of the plate to a side. The
+// light comes from the left. The far side of the cone mirrors the near one.
 const ink=0,pale=1,lemon=2,bright=3,yellow=4,gold=5,honey=6,amber=7,ochre=8,brown=9,shade=10,under=11
 const paints=[
  [3,4,2],[255,238,68],[255,221,2],[255,215,3],[255,211,3],[254,207,3],[249,195,4],[242,180,1],[216,142,0],[104,60,2],[31,31,31],[92,58,4]
 ].map(c=>[...c,8])
-// It stands on its own outline, so that the ink shows all round its foot, and the
-// shadow lies on the ground below that.
-const size=.0042,line=3.15,stand=line+1.2,place=([x,y,s])=>[x*size,(y+stand)*size,-s*size]
-const eye=[614.3,2161],lens=7379,middle=881.2,horizon=-1227,turn=.6302
+// It stands on its own outline, so that the ink shows all round its foot. The shadow lies
+// below that, 2 cm over the road, or the road would cover it here and there.
+const size=.0042,line=3.15,stand=line+6,ground=5-stand,place=([x,y,s])=>[x*size,(y+stand)*size,-s*size],rad=PI/180
 
-// From the axis to the wall at each height: the collar, then the cone. The bead round
-// its waist is so low that it does not show in the outline, so it is only painted.
-const foot=15.5,crease=24,neck=27,waist=[107,112.6],brink=203.8,peak=204.7
-const wall=[[82.3,foot],[77.1,crease],[73,neck],[28.8,brink],[28.1,204.4],[26.8,peak]]
+// From the axis to the wall at each height: the collar and its round shoulder, the cone,
+// and its round lip. The bead is so low that it does not show in the outline, so it is
+// only painted.
+const foot=15.5,crease=23,neck=27,waist=[107,112.6],brink=203.4,peak=204.7
+const wall=[[82.3,foot],[80.6,crease],[79.4,24.9],[77.4,26],[73.5,neck],[28.9,brink],[28.5,204.1],[27.7,204.6],[26.4,peak]]
 const radius=y=>{let i=1;while(i<wall.length-1&&y>wall[i][1])i++;const [a,b]=[wall[i-1],wall[i]];return lerp(a[0],b[0],clamp((y-a[1])/(b[1]-a[1]),0,1))}
 
 // The plate. U runs along its edge from the middle of the left corner past the near one,
 // and D inwards from there. V climbs the side, bends over the rounded edge and goes on
 // inwards. The top rises a little towards the collar.
-const corner=11,bend=3,side=10.1,rise=2.4,arc=corner*PI/4,span=200-2*corner+2*arc,c=cos(turn),w=sin(turn)
-const top=d=>d<bend?side+Math.sqrt(max(0,bend**2-(bend-d)**2)):side+bend+rise*clamp((d-bend)/12,0,1)
-// The drawn plate is a little out of square. A point on a true one moves by this much.
-const skew=([x,s])=>{const a=(x*c+s*w)/100,b=(s*c-x*w)/100;return [.1-.9*a-3.1*b+1.2*a*b,1.2-2*a-.4*b+.8*a*b]}
-const spin=([a,o],i)=>{for(let k=0;k<i;k++)[a,o]=[o,-a];const p=[a*c-o*w,a*w+o*c],q=skew(p);return [p[0]+q[0],p[1]+q[1]]}
-const edge=(u,d)=>{
- const i=Math.floor(u/span),t=u-i*span,k=t<arc?-1:t>span-arc?1:0,q=k<0?PI/4-t/corner:k?(t-span+arc)/corner:0
- const r=max(0,corner-d),m=100-max(corner,d)
- return spin(k?[k*(m+r*sin(q)),m+r*cos(q)]:[(t-arc-100+corner)*m/(100-corner),100-d],(i%4+4)%4)
+const turn=.638,corner=9.5,bend=3.6,side=10,rise=foot-side-bend,arc=corner*PI/4,span=200-2*corner+2*arc,bow=bend*PI/2,c=cos(turn),w=sin(turn)
+const turned=(a,o)=>[a*c-o*w,a*w+o*c]
+const top=d=>d<bend?side+sqrt(max(0,bend**2-(bend-d)**2)):side+bend+rise*clamp((d-bend)/12,0,1)
+// The outline of a square with sides of 2 H and corners of radius R. U goes up by one
+// from the middle of one corner to the next.
+const square=(u,h,r)=>{
+ const i=Math.floor(u),t=u-i,f=arc/span,k=t<f?-1:t>1-f?1:0,q=(k<0?1-t/f:(t-1+f)/f)*PI/4
+ let [a,o]=k?[k*(h-r+r*sin(q)),h-r+r*cos(q)]:[(2*t-1)/(1-2*f)*(h-r),h]
+ for(let n=(i%4+4)%4;n;n--)[a,o]=[o,-a]
+ return turned(a,o)
 }
-const depth=p=>{const q=skew(p),x=p[0]-q[0],s=p[1]-q[1],a=abs(x*c+s*w),b=abs(s*c-x*w),k=100-corner;return a>k&&b>k?corner-Math.hypot(a-k,b-k):100-max(a,b)}
+const edge=(u,d)=>square(u/span,100-d,max(0,corner-d))
+const depth=([x,s])=>{const a=abs(x*c+s*w),b=abs(s*c-x*w),k=100-corner;return a>k&&b>k?corner-Math.hypot(a-k,b-k):100-max(a,b)}
 
-// Where the eye sees pixel [X, Y] on a surface. GAP is how far a point lies outside it.
-// A pixel past the outline goes to the nearest place on it.
-function seen(gap,[x,y],[from,to]=[1900,2400]){
- const a=(x-middle)/lens,b=(horizon-y)/lens,at=t=>[t*a,eye[0]+t*b,eye[1]-t]
- let best=from,least=Infinity
- for(let t=from;t<to;t+=2){
-  const g=gap(at(t))
-  if(g<least){least=g;best=t}
-  if(g<=0){let lo=t-2;for(let i=0;i<14;i++){const m=(lo+best)/2;if(gap(at(m))>0)lo=m;else best=m}break}
- }
- return at(best)
-}
+// Where the outline of the plate is cut: close together round its corners.
+const us=[0,1,2,3].flatMap(i=>[...seq(5,k=>i*span+k*arc/4),...[1/3,2/3].map(k=>i*span+lerp(arc,span-arc,k)),...seq(4,k=>(i+1)*span-arc+k*arc/4)])
 
 class Pylon extends Rod{
  constructor(){super(place)}
@@ -6103,99 +6095,95 @@ class Pylon extends Rod{
   return this.points.length/7-1
  }
 }
-const near=[1,-1],round=60
+const near=[1,-1]
 
 function body(m){
  const ring=(r,y)=>seq(96,i=>[r*sin(tau*i/96),y,r*cos(tau*i/96)])
- m.loft([[70,foot-2],...wall,[0,peak]].map(([r,y])=>ring(r,y)),yellow,{loop:true,sides:once})
+ // The shoulder of the collar is in the shade on the right.
+ m.loft([[70,foot-2],...wall,[0,peak]].map(([r,y])=>ring(r,y)),(j,i)=>j>1&&j<5&&abs(i-23.5)<14?amber:yellow,{loop:true,sides:once})
  // The sides of the plate, its rounded edge, and its top up to the middle.
- const us=[0,1,2,3].flatMap(i=>[0,.25,.5,.75,1].map(k=>i*span+k*arc).concat([1/3,2/3].map(k=>i*span+lerp(arc,span-arc,k)),[0,.25,.5,.75].map(k=>(i+1)*span-arc+k*arc)))
- const rows=[[100,-.4],[1,-.4],[.3,0],[0,.8],[0,side],...[.25,.5,.75,1].map(k=>{const d=bend*(1-cos(k*PI/2));return [d,top(d)]}),[15,side+bend+rise],[100,side+bend+rise]]
+ const rows=[[100,-.4],[1,-.4],[.3,0],[0,.8],[0,side],...seq(5,k=>{const d=bend*(1-cos((k+1)*PI/10));return [d,top(d)]}),[bend+12,foot],[100,foot]]
  const quarter=i=>Math.floor(us[i]/span)
- m.loft(rows.map(([d,y])=>us.map(u=>{const [x,s]=d<100?edge(u,d):[0,0];return [x,y,s]})),(j,i)=>j<1?under:j<4?[amber,ochre,ochre,amber][quarter(i)]:j<8?[yellow,honey,amber,yellow][quarter(i)]:yellow,{loop:true,sides:once})
+ m.loft(rows.map(([d,y])=>us.map(u=>{const [x,s]=d<100?edge(u,d):[0,0];return [x,y,s]})),(j,i)=>j<1?under:j<4?[amber,ochre,ochre,amber][quarter(i)]:yellow,{loop:true,sides:once})
 }
 
 function paintwork(m){
- // Round the cone: along it by the angle, then up. An outline with a SEAM is open: it
- // runs from the top of its part of the wall to the foot and ends to the right or left
- // where the far side takes over.
- const on=m.panel((a,y)=>[radius(y)*sin(a/round),y,radius(y)*cos(a/round)],[0,60],[0,0,1],near)
- const tab=(l,mat,k=.1)=>m.art(on,l.map(([a,y])=>[a*PI/180*round,y]),mat,k,{cell:4,step:1000})
- const lay=([lo,hi],l,mat,k,seam)=>tab([...l.map(q=>{const [x,y,s]=seen(([x,y,s])=>Math.hypot(x,s)-radius(y),q);return [clamp(Math.atan2(x,s)*180/PI,-90,90),clamp(y,lo,hi)]}),...seam?[[seam*90,lo],[seam*90,hi]]:[]],mat,k)
- const hoop=(y,a,b,w,mat,o)=>m.line(on,seq(41,i=>[lerp(a,b,i/40)*round,y]),w,mat,{n:1,lift:.4,...o})
- const upper=[waist[1],brink],lower=[neck,waist[0]],shelf=[crease,neck],band=[foot,crease]
- // Above the bead. The light comes from the left, in flat bands.
- lay(upper,[[822,180],[870,180],[858,330],[850,530],[745,530],[772,350]],bright);lay(upper,[[925,176],[925,545]],gold,.1,1)
- tab([[-72,upper[0]],[-90,upper[0]],[-90,brink],[-69,brink],[-71,188],[-72,164]],pale,.2)
- lay(upper,[[795.5,186],[801,186],[808.5,189],[818.5,199],[822.5,197.5],[821.5,207],[819.5,219],[801.5,322.5],[786.5,414.5],[773.5,501],[771.5,504.5],[765,507.5],[753.5,507.5],[742.5,503.5],[738,499.5],[736,495],[736,482.5],[747,437],[772,321],[788,241.5],[794,219],[799,189.5]],pale,.2)
- lay(upper,[[938,176],[944,227],[961,362],[969,419.5],[974,472],[977.5,524]],amber,.2,1)
- lay(upper,[[953,176],[957,207],[970,279],[988,381.5],[995,430],[1002,482],[1004,493],[1003,503],[998,510.5],[987,516],[976.5,519.5],[1009,514],[1047,505],[1048.5,499],[1035.5,434.5],[1023.5,385],[976.5,189],[975,170]],ochre,.3)
- tab([[82,upper[0]],[90,upper[0]],[90,165],[82,140]],honey,.3)
- // The bead.
- lay(waist,[[704,495.5],[712.5,502],[726.5,508],[760.5,518],[788,523],[785,524.5],[803.5,532],[822,536.5],[808.5,536.5],[770.5,531.5],[730.5,521.5],[703,507.5]],pale,.2,-1)
- lay(waist,[[1049,499.5],[1034.5,505],[1009,513],[975,518],[980,523.5],[977,528],[957,533],[920.5,538.8],[936,540.5],[974,539],[1008,526],[1033.5,516],[1055,505]],amber,.2,1)
- // Below it.
- lay(lower,[[764,530],[815,535],[795,700],[790,860],[690,850],[718,700]],bright);lay(lower,[[905,535],[905,855]],gold,.1,1)
- tab([[-73.5,neck],[-90,neck],[-90,waist[0]],[-73.5,waist[0]]],pale,.2)
- lay(lower,[[728,526.5],[731,526],[763,539],[764.5,551],[757.5,592],[749.5,632.5],[741.5,679.5],[735.5,721],[725.5,778],[719.5,812],[715,818.5],[704.5,820.5],[688.5,816.5],[676,808.5],[672,801],[671,786.5],[726,531.5]],pale,.2)
- lay(lower,[[921.5,539.5],[951.5,537.5],[974,537.5],[980,538.5],[982,540.5],[993,630.5],[993.5,650],[1004,741.5],[1004,763],[1002,775],[998,786],[991,798.5],[981.5,810],[966,822],[945,833],[923,841],[903,846],[883,849],[856.5,852]],amber,.2,1)
- lay(lower,[[1009,524.5],[1006,527.5],[1009,529.5],[1023,608.5],[1029,655],[1043,750],[1051,804.5],[1050.5,812],[1048,818],[1036,833],[1091,813],[1110,801.5],[1113.5,793],[1111.5,777.5],[1055.5,521],[1056,506],[1033,515]],ochre,.3)
- tab([[80,neck],[90,neck],[90,waist[0]],[84,waist[0]],[80,60]],honey,.3)
- // The collar: its narrow top, then its side.
- lay(shelf,[[1037,830],[1043,837.5],[1047,843]],amber,.2,1)
- lay(shelf,[[645,802.5],[664.5,815],[703,828],[769,843.5],[730.5,839.5],[694.5,831.5],[677.5,825.5],[649,810.5]],pale,.2)
- lay(shelf,[[616,790],[621.5,800.5],[641,812],[680,832],[696.5,839],[722,848]],pale,.2,-1)
- lay(band,[[722,846],[676.5,837.5],[649.5,827.5],[624,813.5],[614.5,804.5],[612.5,812.5],[612.5,828],[614.5,838]],pale,.2,-1)
- lay(band,[[875.5,862],[901,878.5],[911,888],[912,899]],amber,.2,1)
- lay(band,[[1047,840],[1049,860],[1048,884],[1106,860],[1155,834],[1155,828],[1150.5,818],[1149.5,807],[1152,788],[1110,815]],ochre,.3)
- // Lines, on all sides alike: under the lip, where the cone meets the collar, along the
- // crease of the collar and round its foot.
- // The bead has a soft edge above and below.
- hoop(waist[1]-.2,-.75,.75,.8,amber,{taper:tips});hoop(waist[1]-1.3,-.7,.9,1.1,lemon,{taper:tips});hoop(waist[0],-.1,.6,.6,amber,{taper:tips})
- hoop(brink,-.45,.4,.6,amber,{taper:tips,lift:.1});hoop(brink,.22,1.62,.7,brown,{taper:t=>min(1,1.6*t)});hoop(neck+.2,.3,1.62,.75,brown,{taper:t=>min(1,1.6*t)});hoop(crease,.85,1.6,.45,brown,{taper:tips});hoop(foot+.5,-PI/2,PI/2,1.3,brown)
+ // Round the cone: along it by the angle in degrees, 0 in front and 90 at its side, then up.
+ const on=m.panel((a,y)=>[radius(y)*sin(a*rad),y,radius(y)*cos(a*rad)],[0,60],[0,0,1],near,.02)
+ // A band of light or shade between two edges. Each edge gives its angle at the foot and
+ // at the top, and how round its corner at the foot is.
+ const band=([lo,hi],l,r,mat,k)=>{
+  lo+=.05;hi-=.05
+  const side=([a,b,q=0],way)=>{const at=y=>lerp(a,b,(y-lo)/(hi-lo));return [[b,hi],...q?seq(10,i=>{const t=i*PI/18,y=lo+q*(1-sin(t));return [at(y)+way*q*(1-cos(t)),y]}):[[a,lo]]]}
+  m.art(on,[...side(l,1),...side(r,-1).reverse()],mat,k,{cell:4,step:1000})
+ }
+ const hoop=(y,a,b,w,mat,taper=()=>1,k=.7)=>m.line(on,seq(41,i=>[lerp(a,b,i/40),y]),w,mat,{n:1,lift:k,taper})
+ const grow=t=>min(1,.3+2*t),wane=t=>min(1,1.7*(1-t))
+ // Above the bead: a bright edge and a streak of light on the left, shade on the right
+ // and some light that comes back from behind it.
+ const upper=[waist[1],brink],lower=[neck,waist[0]],l=-90,r=90
+ band(upper,[-48,-50],[-10,-7],bright,.15);band(upper,[14,28],[36,41],gold,.15);band(upper,[l,l],[-72,-70.5],pale,.3);band(upper,[-57.5,-55.5,6],[-38,-35,6],pale,.3)
+ band(upper,[32.5,37],[r,r],amber,.3);band(upper,[34,39],[72,72],ochre,.45);band(upper,[80,80],[r,r],honey,.45);band(upper,[32.5,37],[45.5,50,6],amber,.6)
+ // The same below it, with a wide round end to the light.
+ band(lower,[-48,-48],[-20,-21],bright,.15);band(lower,[l,l],[-73.5,-73],pale,.3);band(lower,[-58,-57,6],[-40.5,-39,6],pale,.3)
+ band(lower,[0,12],[r,r],amber,.15);band(lower,[30,45],[69,72,6],ochre,.3);band(lower,[80,80],[r,r],honey,.3);band(lower,[0,12],[43,45,7],amber,.45);band(lower,[-4,8],[31.5,33,32],gold,.6)
+ // The bead: light on the left, shade along its foot on the right.
+ hoop(110.4,-91,-14,2.9,pale,wane,.2);hoop(108.5,4,91,2.4,amber,grow,.2);hoop(waist[1]-.2,-43,43,.8,amber,tips,.35);hoop(waist[0]-.1,-6,34,.6,amber,tips,.35)
+ // The collar: its side, then its shoulder.
+ band([foot,crease],[l,l],[-73,-76],pale,.15);band([foot,crease],[6,1],[r,r],amber,.15);band([foot,crease],[35,39],[77,80],ochre,.3)
+ hoop(24,-91,-16,2.6,pale,wane,.3);hoop(neck-.2,-70,-22,.8,pale,tips)
+ // Lines: under the lip, where the cone meets the collar and along the crease.
+ hoop(brink,-26,23,.6,amber,tips);hoop(brink,12,91,.7,brown,grow);hoop(neck+.5,17,91,.75,brown,grow);hoop(crease+.3,45,91,.65,brown,grow);hoop(foot+.4,l,r,.8,brown)
 
- // The flat top, and the light round its rim.
- const cap=m.panel((x,s)=>[x,peak,s],[0,0],[0,1,0],once)
- m.art(cap,[[903,182.5],[865,182],[833.5,180],[807.5,176],[800,172.5],[803.5,168.5],[812.5,165.5],[849,159.5],[858,156],[827.5,158],[804.5,162],[789.5,167],[781,175],[788.5,179.5],[803.5,183.5],[834.5,187],[857,187.5],[876.5,186]].map(q=>{const [x,,s]=seen(([x,y,s])=>max(Math.hypot(x,s)-28,y-peak),q);return [x,s]}),pale,.15,{cell:60})
+ // The flat top, with a crescent of light round its rim.
+ const cap=m.panel((x,s)=>[x,peak,s],[0,0],[0,1,0],once),disc=(q,x=0,s=0)=>seq(48,i=>[x+q*sin(tau*i/48),s+q*cos(tau*i/48)])
+ m.art(cap,disc(26.4),pale,.1,{cell:60});m.art(cap,disc(23.4,3,-1.5),yellow,.2,{cell:60})
 
- // The top of the plate gets darker from left to right, and the cone shades its right.
- const deck=m.panel((x,s)=>[x,top(depth([x,s])),s],[0,60],[0,1,0],once),drop=l=>l.map(q=>{const [x,,s]=seen(([x,y,s])=>max(-depth([x,s]),y-top(max(0,depth([x,s])))),q);return [x,s]})
- const spread=(l,mat,k)=>m.art(deck,drop(l),mat,k,{cell:4,step:4})
- spread([[418,850],[595,793],[640,790],[640,882],[600,890]],lemon,.25);spread([[640,790],[720,790],[790,925],[600,890],[640,882]],bright,.25);spread([[860,850],[1000,850],[1100,900],[960,955],[900,955]],gold,.25)
- // The ink beside the collar, which its outline would leave under the plate.
- const moat=(a,k)=>{const q=82+k*lerp(.3,line+.7,clamp((PI-abs(a-PI)-1.3)/.7,0,1)**.7);return [q*sin(a),q*cos(a)]}
- for(let i=0;i<72;i++)m.art(deck,[moat(tau*i/72,0),moat(tau*(i+1)/72,0),moat(tau*(i+1)/72,1),moat(tau*i/72,1)],ink,.55,{cell:60})
- spread([[438,853],[439,850],[444.5,847],[457.5,844],[475,844],[492,845],[508.5,850.5],[495,855.5],[459,857.5],[440.5,855.5]],pale,.4)
- spread([[742.5,880],[749.5,892],[781.5,897.5],[828.5,901.5],[921,901.5],[960,897.5],[940,880]],amber,.4)
- m.art(deck,[...drop([[1050,850],[930,880],[945.5,897.5],[1008.5,891.5],[1102.5,883.5],[1157,881.5]]),...[1.58,1.7,1.8,1.9,2,2.1,2.3,2.6,2.8,2.9].map(k=>edge(k*span,5))],ochre,.4,{cell:4,step:4})
+ // The top of the plate gets darker from left to right.
+ const rim=bend+2.8,deck=m.panel((x,s)=>[x,top(depth([x,s])),s],[0,60],[0,1,0],once)
+ const flat=seq(120,i=>edge(i/30*span,rim)),strip=(a,b,mat)=>m.art(deck,flat.map(([x,s])=>[clamp(x,a,b),s]),mat,.3,{cell:6,step:6})
+ strip(-140,-62,lemon);strip(-62,-22,bright);strip(32,140,gold)
+ // The cone shades its right corner, as far as the middle of both sides, and the collar
+ // the plate in front of it.
+ const acute=Math.acos(82/(100-rim)),foothold=k=>turned(82*cos(k*acute),82*sin(k*acute))
+ m.art(deck,disc(83.4,2,3.6),amber,.4,{cell:6,step:6})
+ m.art(deck,[foothold(1),...seq(41,i=>edge(lerp(1.5,2.5,i/40)*span,rim)),turned(82*sin(acute),-82*cos(acute))],ochre,.5,{cell:6,step:6})
+ // The ink round the collar. Its outline would leave that under the plate.
+ m.line(deck,[...disc(83.7),disc(83.7)[0]],3.2,ink,{n:1,lift:.6})
+ // A glint on the left corner.
+ m.art(deck,path([[-125,18],[-122.5,13.5],[-116,11.5],[-109,13.5],[-103,18.5,1],[-109,23],[-116,25],[-122.5,23],[-125,18]],4),pale,.4,{cell:6,step:6})
 
  // The edge of the plate, by U and V.
- const bow=bend*PI/2,rim=m.panel((u,v)=>{
-  const d=v<side?0:v<side+bow?bend*(1-cos((v-side)/bend)):bend+v-side-bow,[x,s]=edge(u,d)
+ const lip=side+bow,skirt=m.panel((u,v)=>{
+  const d=v<side?0:v<lip?bend*(1-cos((v-side)/bend)):bend+v-lip,[x,s]=edge(u,d)
   return [x,v<side?v:top(d),s]
- },[span/2,5],[0,0,1],once,.05)
- const trail=(a,b,v,w,mat,k=.1,taper=()=>1)=>{const n=Math.ceil((b-a)/3);m.line(rim,seq(n+1,i=>[lerp(a,b,i/n),v]),w,mat,{n:1,lift:k,taper})}
- const fade=(a,b=a)=>t=>min(1,t*a,(1-t)*b)
- trail(1.01*span,3*span,side+bow/2,bow,amber,.45,fade(18,1e3));trail(span,1.5*span,side+bow+.6,2.6,lemon,.5,fade(20,4));trail(1.95*span,3*span,side+bow+2,5,amber,.45,fade(30))
- trail(-.99*span,0,side+bow+3.4,6.4,pale,.45,fade(7,40));trail(-.04*span,1.07*span,side+3.5,2.7,pale,.6,fade(20,7))
- trail(0,4*span,side,.95,brown,.7)
- // Light and shade round its corners.
- const patch=(l,mat,k=.1)=>m.art(rim,l.map(([u,v])=>[u,clamp(v,.3,side)]),mat,k,{cell:1.2,step:50})
- patch([[-6,0],[4,0],[4.6,2],[4.6,side],[-6,side]],yellow);patch([[2*span-3,0],[2*span+6,0],[2*span+6,side],[2*span-3.6,side],[-3+2*span,4]],amber)
- patch([[span-6.2,1.2],[span-1.8,2],[span-1.6,4],[span-3,3]],yellow);patch([[span+3.4,2],[span+5.4,5],[span+6.4,side],[span+2.4,side],[span+2.6,5]],amber)
+ },[span/2,5],[0,0,1],once,.05),lay=(l,mat,k)=>m.art(skirt,l,mat,k,{cell:2.4,step:1.9})
+ // Shade round the right half of the rounded edge and light round the left one. The light
+ // runs on past the near corner until it meets the shade.
+ const low=side+1.3,high=side+3.8
+ lay([[span+2,side],[3*span-4,side],[3*span-16,lip+2.8],[2.5*span,lip+2.8],[2.46*span,lip+3.4],[1.54*span,lip+3.4],[1.5*span,lip+2.8],[1.3*span,low],[span+16,low]],amber,.2)
+ lay([[span-20,low],[1.3*span,low],[1.5*span,lip+2.8],[1.3*span,high],[span-20,high]],lemon,.3)
+ lay([[4-span,low],[span-4,low],[span+16,(low+high)/2],[span-4,high],[14,high],[-6,lip+2.8],[20-span,lip+2.8]],pale,.4)
+ // The corners catch the light, with a round foot to it.
+ const glint=(a,b,mat,p,q)=>lay([[a,side],...seq(7,i=>[a+p*(1-cos(i*PI/12)),.5+p*(1-sin(i*PI/12))]),...seq(7,i=>[b-q*(1-sin(i*PI/12)),.5+q*(1-cos(i*PI/12))]),[b,side]],mat,.1)
+ glint(-7,7,yellow,.1,3);glint(span-1,span+7.5,amber,.1,5);glint(2*span-5,2*span+7,amber,3,3);glint(3*span-7.5,3*span+1,amber,5,.1)
+ for(const [u,k] of [[span,1],[3*span,-1]])m.line(skirt,[[u-k,side],[u-.6*k,5],[u+.8*k,1]],1.3,ochre,{lift:.2,taper:tips})
+ m.line(skirt,[...us,4*span].map(u=>[u,side]),.85,brown,{n:1,lift:.4})
 }
 
-// The dark patch on the ground. The plate hides how it goes on behind.
+// The dark patch on the ground, a softer square a little to the right of the plate, and
+// on it the ink round the foot of the plate, which it would cover from low down.
 function blot(m){
- const ground=m.panel((x,s)=>[x,-stand,s],[0,0],[0,1,0],once),at=([x,y])=>{const t=(eye[0]+stand)*lens/(y-horizon);return [t*(x-middle)/lens,eye[1]-t]}
- const front=[[395,884],[374,895],[364,905],[362.5,912],[366,918],[376,925],[395,932],[427,941],[496,957.5],[600.5,981.5],[750,1013.5],[816,1027.5],[885,1040.5],[921.5,1044.8],[968,1045.6],[1018,1040.8],[1050,1033.8],[1096,1020],[1137,1005],[1183,985.8],[1284,944],[1340,921],[1369,908],[1399.5,891],[1409,880],[1411.5,872],[1406.5,861],[1394,853],[1381,847],[1354,839]]
- m.fill(ground,[...path(front,3).map(at),...seq(60,i=>edge(lerp(2.17,3.9,i/59)*span,lerp(-20,-15.5,i/59)))],shade,0,{cell:20,step:400})
+ for(const [h,r,x,y,s,mat] of [[122.3,44,3.2,ground,1.3,shade],[99+line,corner+line,0,-line-.4,0,ink]]){
+  const ring=seq(69,i=>{const [a,b]=square(Math.floor(i/17)+(i%17/8-1)*arc/span,h,r);return [a+x,y,b+s]})
+  m.loft([ring,ring.map(()=>[x,y,s])],mat+.5,{sides:once})
+ }
 }
 
 function createCone(){
  const m=new Pylon()
  body(m);paintwork(m);blot(m)
- return {name:'traffic cone',shell:m.finish(),wheels:[],paints,ink:[line*size,.004],height:(peak+line+stand)*size,half:[158*size,160*size]}
+ return {name:'traffic cone',shell:m.finish(),wheels:[],paints,ink:[line*size,.004],height:(peak+line+stand)*size,half:[157*size,156*size]}
 }
 
 return {createCone}
