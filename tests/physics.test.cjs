@@ -18,7 +18,7 @@ const named=name=>garage.findIndex(c=>c.name===name)
 const coupe=named('red coupe'),halo=named('black hoop-wing car'),truck=named('flower monster truck'),turtle=named('turtle car'),raider=named('armoured muscle car'),cloud=named('cloud car'),gray=named('graphite sports car'),box=named('cardboard box car'),hotrod=named('blue hot rod'),clock=named('flying clock car')
 const game=Function('garage',
  'const modules={}\n'+physics+draw+'\nreturn {...modules.race,seat}')(garage)
-const {road,gap,step,seat,activateUltimate,onFire,shielded,shieldRadius,shieldHeight,circleOwner,inBloom,inDrain,ringRadius,onAutopilot,onOil,aim,pierced,landing,pull,plunge,vanishing,reward,lie,spread,wetness,cooldownLeft,blinkTime,topSpeed,boosted,burn,refill,swell,settle,laps,lapLength,finish}=game
+const {road,gap,step,seat,activateUltimate,onFire,shielded,shieldRadius,shieldHeight,circleOwner,inBloom,inDrain,ringRadius,onAutopilot,onOil,aim,pierced,landing,pull,plunge,vanishing,reward,steered,lie,spread,wetness,cooldownLeft,blinkTime,topSpeed,boosted,burn,refill,swell,settle,laps,lapLength,finish}=game
 // Every driver has a car by the time the countdown starts.
 function newRace(){
  const r=game.newRace()
@@ -923,15 +923,179 @@ test('a ghost turns solid on time and blows up every car it is inside, for one s
  assert.ok(p.bump>0&&miss.v>20&&!miss.respawnAt)
 })
 
-test('a ghost turning solid inside the burning coupe is the one that survives',()=>{
- const r=traffic(),p=r.player,c=r.rivals[0]
- seat(p,cloud);seat(c,coupe)
- activateUltimate(r)
- r.time=75-1/240
- Object.assign(c,{s:p.s+1,x:.2,ultimateEnd:80,ultimateAt:60})
- assert.ok(onFire(r,c))
+test('a ghost turning solid inside the burning coupe blows up, but destroys it once the fire is out',()=>{
+ for(const player of [true,false])for(const burning of [true,false]){
+  const r=traffic(),q=r.rivals[0],[c,red]=player?[r.player,q]:[q,r.player]
+  seat(c,cloud);seat(red,coupe)
+  c.ultimateAt=red.ultimateAt=60
+  activateUltimate(r,c)
+  if(burning)r.time++
+  activateUltimate(r,red)
+  r.time=c.ultimateEnd-1.5/120
+  const meet=()=>place(red,c.s+1+lapLength,c.x+.2,c.v)
+  meet();step(r,0,1/120)
+  assert.ok(c.ghost&&!c.respawnAt&&!red.respawnAt)
+  meet();step(r,0,1/120)
+  assert.ok(!c.ghost&&onFire(r,red)===burning)
+  const [gone,left]=burning?[c,red]:[red,c]
+  assert.ok(gone.respawnAt===r.time+1&&!left.respawnAt)
+ }
+})
+
+test('a car that stops blinking inside the burning coupe blows up, unless a shield protects it',()=>{
+ for(const model of [truck,turtle]){
+  const r=traffic(),p=r.player,c=r.rivals[0]
+  seat(c,model)
+  if(model===turtle){c.ultimateAt=60;activateUltimate(r,c)}
+  blinks(r,c)
+  activateUltimate(r)
+  r.time=c.blinkEnd-1/240
+  place(c,p.s+1,p.x,p.v)
+  step(r,0,1/120)
+  assert.ok(!c.blinkEnd)
+  assert.equal(!!c.respawnAt,model===truck)
+  assert.equal(!!p.respawnAt,model===turtle)
+ }
+})
+
+test('the fire flares up and dies down gradually, but burns for exactly as long as the ultimate',()=>{
+ for(const hz of [30,120]){
+  const r=traffic(),p=r.player,levels=[]
+  const run=seconds=>{for(let i=0;i<Math.round(seconds*hz);i++){step(r,0,1/hz);levels.push(p.blaze)}}
+  assert.equal(p.blaze,0)
+  activateUltimate(r)
+  assert.ok(onFire(r)&&p.blaze===0)
+  run(.2)
+  assert.ok(p.blaze>.3&&p.blaze<.6)
+  run(.4)
+  assert.equal(p.blaze,1)
+  run(14.2)
+  assert.ok(onFire(r)&&p.blaze===1)
+  run(.4)
+  assert.ok(!onFire(r)&&p.blaze>.6&&p.blaze<1)
+  // What is left of it is harmless.
+  const c=r.rivals[0]
+  place(c,p.s+nose(coupe)+tail(c.model)+.005,p.x,p.v)
+  run(1/hz)
+  assert.ok(p.blaze>0&&!c.respawnAt)
+  run(.8)
+  assert.equal(p.blaze,0)
+  assert.ok(levels.every((v,i)=>!i||Math.abs(v-levels[i-1])<=1/hz/.45+1e-9),'no jumps')
+ }
+ // Both renderers draw it by that level alone, for the player and for rivals.
+ assert.match(html,/if\(p\.blaze&&!p\.respawnAt&&!cam\.inspect\)fire\(g,cam,p,r\.time,heat\(p\)\)/)
+ assert.match(html,/if\(car\.blaze&&visibleRoof/)
+ // It is gone with the car, and flares up again if the car comes back burning.
+ const r=traffic(),p=r.player
+ activateUltimate(r);drive(r,1)
+ Object.assign(p,{respawnAt:r.time+1,wreckedAt:r.time})
  step(r,0,1/120)
- assert.ok(c.respawnAt&&!p.respawnAt&&!p.ghost)
+ assert.equal(p.blaze,0)
+ drive(r,1.1)
+ assert.ok(!p.respawnAt&&onFire(r)&&p.blaze>0&&p.blaze<.5)
+})
+
+test('the burning coupe takes oil along, but it burns off at once and leaves the steering alone',()=>{
+ for(const player of [true,false]){
+  const r=traffic(),q=r.rivals[0],[red,leaky]=player?[r.player,q]:[q,r.player]
+  seat(red,coupe);seat(leaky,gray)
+  red.ultimateAt=leaky.ultimateAt=60
+  place(leaky,300,0,40)
+  activateUltimate(r,leaky)
+  const [p]=r.puddles
+  drive(r,.3)
+  activateUltimate(r,red)
+  place(red,p.s,p.x,40)
+  step(r,0,1/120)
+  assert.ok(p.holder===red&&p.end===r.time&&!(red.slick>r.time))
+  assert.equal(steered(red,1,r.time),1)
+  // It goes along with the car while it dries up.
+  assert.ok(wetness(r,p)===1)
+  drive(r,.3)
+  assert.ok(r.puddles.includes(p)&&p.holder===red&&wetness(r,p)<.6&&Math.abs(lie(p).z-road(red.s).z)<4)
+  drive(r,.4)
+  assert.ok(!r.puddles.includes(p)&&onFire(r,red)&&!red.respawnAt)
+ }
+ // Oil that it had picked up before burns off the moment it ignites.
+ const {r,p,c}=rival(gray,{s:300})
+ seat(p,coupe)
+ activateUltimate(r,c)
+ const [q]=r.puddles
+ place(p,q.s,q.x)
+ step(r,0,1/120)
+ assert.ok(q.holder===p&&steered(p,1,r.time)===-1)
+ drive(r,.5)
+ assert.equal(activateUltimate(r),'boost')
+ assert.ok(steered(p,1,r.time)===1&&q.end===r.time)
+ drive(r,.7)
+ assert.ok(!r.puddles.includes(q)&&steered(p,1,r.time)===1)
+})
+
+test('the black car blows up if it teleports into the burning coupe, and lands short of any other',()=>{
+ for(const player of [true,false])for(const burning of [true,false])for(const lap of [0,lapLength]){
+  const r=traffic(),q=r.rivals[0],[black,red]=player?[r.player,q]:[q,r.player]
+  seat(black,halo);seat(red,coupe)
+  black.ultimateAt=red.ultimateAt=60
+  place(black,100,0,40);place(red,131+lap,.3,40)
+  if(burning)activateUltimate(r,red)
+  activateUltimate(r,black)
+  assert.ok(!black.respawnAt)
+  assert.equal(activateUltimate(r,black),'teleport')
+  assert.ok(!red.respawnAt&&onFire(r,red)===burning)
+  if(burning){
+   assert.equal(black.s,130)
+   assert.ok(black.respawnAt===r.time+1&&black.v===0)
+  }else assert.ok(!black.respawnAt&&black.s<128&&shared(black,red)===0)
+ }
+ // The sword in its roof can send it back into the fire just the same.
+ const it=stab(halo,{s:400}),{r,q}=it,red=solo(q.s-30,q.x,q.v).player
+ seat(red,coupe);Object.assign(red,{phase:1,command:0,think:1e9,ultimateAt:0})
+ r.cars.push(red);r.rivals.push(red)
+ activateUltimate(r,red)
+ assert.equal(answer(it),'backfire')
+ assert.ok(q.respawnAt&&!red.respawnAt)
+})
+
+test('a CPU black car does not warp right into the burning coupe while it has time left',()=>{
+ for(const [left,warps] of [[10,false],[2.5,true]]){
+  const {r,p,c}=rival(halo,{s:100,v:0})
+  seat(p,coupe)
+  place(p,130,0,0)
+  activateUltimate(r);p.ultimateEnd=90
+  activateUltimate(r,c)
+  r.time=c.ultimateEnd-left
+  step(r,0,1/120)
+  assert.equal(!c.canTeleport,warps)
+  assert.equal(!!c.respawnAt,warps)
+ }
+})
+
+test('the burning coupe destroys a missile that reaches it, and drives on',()=>{
+ for(const player of [false,true])for(const spot of [40,-40]){
+  const r=hunt([spot,900,-900]),q=r.rivals[0],[red,blue]=player?[r.player,q]:[q,r.player]
+  if(player){seat(red,coupe);seat(blue,hotrod)}
+  // Only these two are left in the race.
+  for(const c of r.rivals)if(c!==q)c.finishTime=59
+  red.ultimateAt=blue.ultimateAt=60
+  activateUltimate(r,blue)
+  const m=r.missiles[0]
+  assert.equal(m.target,red)
+  chase(r,.3)
+  activateUltimate(r,red)
+  chase(r,5,()=>!m.burst)
+  assert.ok(m.burst&&!m.hit&&!red.respawnAt&&onFire(r,red)&&red.v>50)
+  // It gets as far as the bumper.
+  const reach=Math.abs(gap(red,m))
+  assert.ok(reach>nose(coupe)&&reach<nose(coupe)+2)
+  chase(r,1)
+  assert.ok(r.missiles.length===0&&r.cars.every(c=>!c.respawnAt))
+ }
+ // CPU drivers do not waste one on the fire.
+ const {r,p,c}=rival(hotrod,{s:0})
+ seat(p,coupe);place(p,80,0)
+ activateUltimate(r)
+ drive(r,.5)
+ assert.ok(!c.ultimateEnd)
 })
 
 // A rival with a charged ultimate and nothing on its mind but driving.
