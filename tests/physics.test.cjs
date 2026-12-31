@@ -18,7 +18,7 @@ const named=name=>garage.findIndex(c=>c.name===name)
 const coupe=named('red coupe'),halo=named('black hoop-wing car'),truck=named('flower monster truck'),turtle=named('turtle car'),raider=named('armoured muscle car'),cloud=named('cloud car'),gray=named('graphite sports car'),box=named('cardboard box car'),hotrod=named('blue hot rod'),clock=named('flying clock car')
 const game=Function('garage',
  'const modules={}\n'+physics+draw+'\nreturn {...modules.race,seat}')(garage)
-const {road,gap,step,seat,activateUltimate,onFire,shielded,shieldRadius,shieldHeight,circleOwner,inBloom,inDrain,ringRadius,onAutopilot,onOil,aim,pierced,landing,pull,plunge,vanishing,reward,lie,spread,wetness,cooldownLeft,topSpeed,boosted,burn,refill,swell,settle,laps,lapLength,finish}=game
+const {road,gap,step,seat,activateUltimate,onFire,shielded,shieldRadius,shieldHeight,circleOwner,inBloom,inDrain,ringRadius,onAutopilot,onOil,aim,pierced,landing,pull,plunge,vanishing,reward,lie,spread,wetness,cooldownLeft,blinkTime,topSpeed,boosted,burn,refill,swell,settle,laps,lapLength,finish}=game
 // Every driver has a car by the time the countdown starts.
 function newRace(){
  const r=game.newRace()
@@ -991,6 +991,186 @@ test('a ghost slips past a burning rival, but its driver can blow up the player 
  assert.ok(p.respawnAt===r.time+2&&!c.respawnAt&&!c.ghost)
 })
 
+// Car C has just respawned where it stands.
+const blinks=(r,c)=>Object.assign(c,{respawnAt:0,blinkEnd:r.time+blinkTime})
+
+test('a car blinks for exactly three seconds after it respawns, and drives through traffic',()=>{
+ assert.equal(blinkTime,3)
+ for(const hz of [30,60,120]){
+  const r=traffic(),p=r.player,[front,back]=r.rivals
+  r.rivals.pop();r.cars.pop()
+  Object.assign(p,{respawnAt:r.time+2,v:0})
+  drive(r,2-1/hz,0,hz)
+  assert.ok(p.respawnAt&&!p.blinkEnd)
+  step(r,0,1/hz)
+  assert.ok(!p.respawnAt&&Math.abs(p.blinkEnd-r.time-3)<1e-9)
+  // One it runs into, and one that runs into it, each on its own side.
+  Object.assign(front,{s:p.s+6,x:p.x-1.4,v:4})
+  Object.assign(back,{s:p.s-12,x:p.x+1.4,v:topSpeed})
+  const met=[0,0]
+  for(let i=0;i<3*hz-1;i++){
+   step(r,0,1/hz)
+   front.v=Math.min(front.v,4)
+   for(const [j,c] of [front,back].entries())met[j]+=shared(p,c)>.5
+   assert.ok(p.blinkEnd&&!p.bump&&!front.respawnAt&&!back.respawnAt)
+  }
+  assert.ok(met.every(n=>n>2)&&p.s>front.s&&back.s>p.s&&p.v>30,'straight through both')
+  Object.assign(back,{s:p.s-50})
+  step(r,0,1/hz)
+  assert.ok(!p.blinkEnd&&!p.respawnAt)
+  // From here on it hits other cars as usual.
+  Object.assign(front,{s:p.s+nose(p.model)+tail(front.model)+.01,x:p.x,v:10})
+  step(r,0,1/hz)
+  assert.ok(p.bump>0&&front.v>12)
+ }
+})
+
+test('nothing can hurt a blinking car, but the rail still holds it',()=>{
+ // Fire, on ignition and on every step after that.
+ const burn=traffic(),[safe,other]=burn.rivals
+ blinks(burn,safe)
+ Object.assign(safe,{s:burn.player.s+1,x:burn.player.x})
+ Object.assign(other,{s:burn.player.s-1,x:burn.player.x})
+ activateUltimate(burn)
+ assert.ok(other.respawnAt&&!safe.respawnAt)
+ for(let i=0;i<60;i++){safe.s=burn.player.s+1;step(burn,0,1/120)}
+ assert.ok(!safe.respawnAt&&!safe.bump)
+ // A ghost turning solid on top of it.
+ const haunt=traffic(),q=haunt.rivals[0]
+ seat(haunt.player,cloud)
+ activateUltimate(haunt)
+ haunt.time=75-1/240
+ blinks(haunt,q)
+ Object.assign(q,{s:haunt.player.s+1,x:haunt.player.x})
+ step(haunt,0,1/120)
+ assert.ok(!haunt.player.ghost&&!q.respawnAt&&!haunt.player.respawnAt)
+ // A missile goes for the next car instead, even if it was on its way already.
+ const shot=hunt([30,60,-20]),[near,far]=shot.rivals
+ activateUltimate(shot)
+ assert.equal(shot.missiles[0].target,near)
+ chase(shot,.1)
+ blinks(shot,near)
+ chase(shot,.1)
+ assert.equal(shot.missiles[0].target,far)
+ // Oil.
+ const slip=spill(),[puddle]=slip.r.puddles
+ drive(slip.r,.5)
+ place(slip.c,puddle.s,puddle.x)
+ blinks(slip.r,slip.c)
+ step(slip.r,0,1/120)
+ assert.ok(!puddle.holder&&!slip.c.slick)
+ slip.c.blinkEnd=0
+ step(slip.r,0,1/120)
+ assert.equal(puddle.holder,slip.c)
+ // Flowers and the drain.
+ for(const [model,felt] of [[truck,inBloom],[box,inDrain]]){
+  const {r,p,c}=rival(model,{})
+  seat(p,coupe)
+  Object.assign(p,{ultimateAt:60})
+  c.s=p.s-6
+  activateUltimate(r,c)
+  assert.ok(felt(r,p))
+  blinks(r,p)
+  assert.ok(!felt(r,p))
+  for(let i=0;i<150;i++){c.s=p.s-6;step(r,0,1/120)}
+  assert.ok(p.ultimateAt===60&&c.ultimateEnd===75)
+ }
+ // The road still ends at the rail.
+ const edge=solo(20,7,40)
+ blinks(edge,edge.player)
+ drive(edge,1,1)
+ assert.ok(edge.player.blinkEnd&&Math.abs(edge.player.x)<wall-.9)
+})
+
+test('a blinking car cannot hurt anybody either, not even as it ignites',()=>{
+ const r=traffic(),p=r.player,c=r.rivals[0]
+ blinks(r,p)
+ Object.assign(c,{s:p.s+1,x:p.x})
+ assert.equal(activateUltimate(r),'boost')
+ assert.ok(onFire(r)&&!c.respawnAt)
+ for(let i=0;i<120;i++){c.s=p.s+1;step(r,0,1/120)}
+ assert.ok(!c.respawnAt&&!c.bump)
+ // Its fire burns as soon as it is solid.
+ r.time=p.blinkEnd-1/240
+ Object.assign(c,{s:p.s+nose(coupe)+tail(c.model)+.005,x:p.x})
+ step(r,0,1/120);step(r,0,1/120)
+ assert.ok(c.respawnAt&&!p.respawnAt)
+})
+
+test('a car that stops blinking inside another destroys it and drives on',()=>{
+ for(const player of [true,false]){
+  const r=traffic(),[c,miss]=r.rivals,[me,it]=player?[r.player,c]:[c,r.player]
+  blinks(r,me)
+  r.time=me.blinkEnd-1.5/120
+  Object.assign(it,{s:me.s+2+lapLength,x:me.x+.3})
+  Object.assign(miss,{s:me.s,x:me.x+wide(me.model)+wide(miss.model)+.05})
+  step(r,0,1/120)
+  assert.ok(me.blinkEnd&&!it.respawnAt)
+  step(r,0,1/120)
+  assert.ok(!me.blinkEnd&&!me.respawnAt&&me.v>38&&!miss.respawnAt)
+  assert.equal(it.respawnAt,r.time+2)
+  // The other one gets its own three seconds.
+  drive(r,2)
+  assert.ok(!it.respawnAt&&Math.abs(it.blinkEnd-r.time-3)<1e-9)
+ }
+})
+
+test('two cars that turn solid inside each other at the same moment both go',()=>{
+ const r=traffic(),p=r.player,c=r.rivals[0]
+ blinks(r,p);blinks(r,c)
+ r.time=p.blinkEnd-1/240
+ Object.assign(c,{s:p.s+1,x:p.x})
+ step(r,0,1/120)
+ assert.ok(p.respawnAt===r.time+2&&c.respawnAt===r.time+2)
+ // With one still blinking nothing happens until that one is done too.
+ const later=traffic(),me=later.player,q=later.rivals[0]
+ blinks(later,me);blinks(later,q)
+ q.blinkEnd+=.5
+ later.time=me.blinkEnd-1/240
+ Object.assign(q,{s:me.s+1,x:me.x})
+ step(later,0,1/120)
+ assert.ok(!me.blinkEnd&&!me.respawnAt&&!q.respawnAt)
+ later.time=q.blinkEnd-1/240
+ q.s=me.s+1
+ step(later,0,1/120)
+ assert.ok(me.respawnAt&&!q.respawnAt)
+})
+
+test('a green shield turns the blast back on a car that stops blinking inside it, but never on its own',()=>{
+ const r=traffic(),p=r.player,c=r.rivals[0]
+ seat(c,turtle)
+ c.ultimateAt=60
+ activateUltimate(r,c)
+ blinks(r,p)
+ r.time=p.blinkEnd-1/240
+ Object.assign(c,{s:p.s+1,x:p.x})
+ step(r,0,1/120)
+ assert.ok(p.respawnAt&&!c.respawnAt&&shielded(r,c))
+ const own=traffic(),me=own.player,q=own.rivals[0]
+ seat(me,turtle)
+ activateUltimate(own)
+ blinks(own,me)
+ own.time=me.blinkEnd-1/240
+ Object.assign(q,{s:me.s+1,x:me.x})
+ step(own,0,1/120)
+ assert.ok(shielded(own,me)&&!me.respawnAt&&q.respawnAt)
+})
+
+test('a car that turns into a ghost while it blinks stays one, and the finish ends both',()=>{
+ const r=traffic(),p=r.player,c=r.rivals[0]
+ seat(p,cloud)
+ blinks(r,p)
+ activateUltimate(r)
+ r.time=p.blinkEnd-1/240
+ Object.assign(c,{s:p.s+1,x:p.x})
+ step(r,0,1/120)
+ assert.ok(p.ghost&&!p.blinkEnd&&!c.respawnAt&&!p.respawnAt)
+ const last=solo(finish-.2,0,50)
+ blinks(last,last.player)
+ step(last,0,1/60)
+ assert.ok(last.done&&!last.player.blinkEnd)
+})
+
 // The player in the blue car with rivals at the given places on a straight, all
 // driving on in their own lanes with their ultimates kept to themselves.
 function hunt(spots,model=coupe,{s=1500,v=55}={}){
@@ -1130,13 +1310,14 @@ test('the missile looks past ghosts, wrecks and finished cars, and finds a new t
  gone.ultimateAt=60;activateUltimate(slip,gone)
  chase(slip,5,()=>slip.missiles.length>0)
  assert.ok(then.respawnAt>0&&!gone.respawnAt&&!behind.respawnAt)
- // It waits in the car while there is nobody to hit, and leaves with the first who comes back.
+ // It waits in the car while there is nobody to hit, and leaves as soon as the first
+ // who comes back has stopped blinking.
  const wait=hunt([130,160,-20])
  for(const c of wait.rivals)Object.assign(c,{respawnAt:61,wreckedAt:59})
  assert.equal(activateUltimate(wait),'boost')
  assert.equal(wait.missiles.length,0)
- chase(wait,.9)
- assert.equal(wait.missiles.length,0)
+ chase(wait,.9+blinkTime)
+ assert.ok(wait.missiles.length===0&&wait.rivals.every(c=>c.blinkEnd))
  chase(wait,.2)
  assert.equal(wait.missiles.length,1)
  // One that has nobody left to chase burns out without hurting anyone.
@@ -2173,7 +2354,7 @@ test('four-car races with every ultimate record three laps and finish with steer
     if(c.respawnAt&&!out[j])wrecks++
     if(pierced(r,c))stabbed++
     // Cars still racing never end up inside each other, however an ultimate ends.
-    const solid=c=>!c.ghost&&!c.respawnAt&&c.finishTime===null
+    const solid=c=>!c.ghost&&!c.respawnAt&&!c.blinkEnd&&c.finishTime===null
     if(solid(c))for(const q of r.cars.slice(j+1))if(solid(q))assert.ok(shared(c,q)<1e-3)
    })
   }
@@ -2181,7 +2362,7 @@ test('four-car races with every ultimate record three laps and finish with steer
   assert.equal(r.splits.length,laps+1)
   assert.ok(r.splits.every((t,i)=>!i||t>r.splits[i-1]))
   assert.equal(r.clock,r.player.finishTime-r.splits[0])
-  assert.ok(r.cars.every(c=>!c.ghost)&&!r.sword&&!r.missiles.length)
+  assert.ok(r.cars.every(c=>!c.ghost&&!c.blinkEnd)&&!r.sword&&!r.missiles.length)
  })
  assert.deepEqual(seen,new Set([coupe,halo,cloud,raider,gray,truck,turtle,box,hotrod,clock]))
  assert.ok(wrecks>0&&caught>0&&stabbed>0)

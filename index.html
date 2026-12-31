@@ -5618,6 +5618,10 @@ const boosted=topSpeed*1.05,burn=3,refill=5
 // Seconds for the wide lens and streaks of either boost to build and to fade.
 const swell=.32,settle=.45
 const cooldown=60,ultimateDuration=15,ultimateSpeed=1.10,teleportDistance=30,respawnDelay=2
+// A car that respawns blinks for this many seconds. Until they are over it touches
+// nothing but the rail, and nothing touches it. In that time it gets from rest to
+// about 60% of its top speed, some 60 metres down the road.
+const blinkTime=3
 // All models share the same handling, but each has its own hitbox. Distances
 // are metres, time is seconds and forces below are per unit mass.
 const sin=Math.sin,cos=Math.cos,pi=Math.PI,half=lapLength/2
@@ -5662,7 +5666,7 @@ function gap(a,b){
 }
 function car(s,x){
  const heading=road(s).angle
- return {s,x,model:0,hitbox:null,travel:0,v:0,heading,course:heading,view:heading,yaw:0,lock:0,steer:0,slide:0,slip:0,shove:0,roll:0,sway:0,pitch:0,dive:0,rumble:0,bump:0,blocked:0,fuel:1,spent:false,boost:false,boostHeld:false,flame:0,surge:0,finishTime:null,ultimateAt:cooldown,ultimateStart:0,ultimateEnd:0,drainAt:0,canTeleport:false,canPlant:false,ghost:false,leaks:0,leakedAt:-9,slick:0,plan:null,warpedAt:-9,wreckedAt:-9,respawnAt:0}
+ return {s,x,model:0,hitbox:null,travel:0,v:0,heading,course:heading,view:heading,yaw:0,lock:0,steer:0,slide:0,slip:0,shove:0,roll:0,sway:0,pitch:0,dive:0,rumble:0,bump:0,blocked:0,fuel:1,spent:false,boost:false,boostHeld:false,flame:0,surge:0,finishTime:null,ultimateAt:cooldown,ultimateStart:0,ultimateEnd:0,drainAt:0,canTeleport:false,canPlant:false,ghost:false,leaks:0,leakedAt:-9,slick:0,plan:null,warpedAt:-9,wreckedAt:-9,respawnAt:0,blinkEnd:0}
 }
 // Four racers line up in staggered boxes. The player starts from the back.
 // Rivals pick different lines but use the same controls as the player.
@@ -5686,13 +5690,13 @@ function shielded(r,c=r.player){
  return c.ultimate==='shield'&&!r.done&&c.ultimateEnd>0&&c.ultimateEnd-r.time>1e-9&&!c.respawnAt&&c.finishTime===null
 }
 // Both circles use the same ground coordinates as the wheels, so the
-// boundary holds on bends and across the start line.
+// boundary holds on bends and across the start line. A blinking car feels neither.
 const ringRadius=12
 function circleOwner(r,ability){
  if(!r.done)return r.cars.find(c=>c.ultimate===ability&&c.ultimateEnd>0&&c.ultimateEnd-r.time>1e-9&&!c.respawnAt&&c.finishTime===null)
 }
 function inCircle(r,c,owner){
- if(!owner||c===owner||c.respawnAt||c.finishTime!==null||shielded(r,c))return false
+ if(!owner||c===owner||c.respawnAt||c.blinkEnd||c.finishTime!==null||shielded(r,c))return false
  const a=road(c.s),b=road(owner.s)
  const dx=a.x+a.cos*c.x-(b.x+b.cos*owner.x),dz=a.z-a.sin*c.x-(b.z-b.sin*owner.x)
  return dx*dx+dz*dz<=ringRadius*ringRadius
@@ -5774,8 +5778,8 @@ function leak(r){
  }
 }
 // The blue car's missile locks on to the next car up in the race, or to the first
-// one behind if nobody is left ahead. A ghost, a wreck and a car that has
-// finished cannot be hit, so it looks past them.
+// one behind if nobody is left ahead. A ghost, a wreck, a blinking car and one
+// that has finished cannot be hit, so it looks past them.
 function quarry(r,c){
  const others=r.cars.filter(q=>q!==c&&solid(q)),ahead=others.filter(q=>q.s>c.s)
  return (ahead.length?ahead:others).sort((a,b)=>Math.abs(a.s-c.s)-Math.abs(b.s-c.s))[0]
@@ -6134,7 +6138,7 @@ function tempted(r,c){
   if(c.canPlant){
    // Show the circle for a moment, then wait for a racer whom the sword can catch.
    const {car}=aim(r,c)
-   return left<ultimateDuration-1.2&&(left<7||!car.respawnAt&&!car.ghost&&!shielded(r,car)&&!onAutopilot(car))
+   return left<ultimateDuration-1.2&&(left<7||!car.respawnAt&&!car.blinkEnd&&!car.ghost&&!shielded(r,car)&&!onAutopilot(car))
   }
   return c.canTeleport&&left<ultimateDuration-1&&(danger||near(5,27)||left<3)
  }
@@ -6152,10 +6156,21 @@ function tempted(r,c){
  return near(from,to)
 }
 
-// Cars pass straight through a ghost, a wreck or a car that has finished. This
-// comes before any contact, so not even the burning coupe can hurt a ghost.
+// Cars pass straight through a ghost, a wreck, a car that blinks after respawning
+// or one that has finished. This comes before any contact, so not even the burning
+// coupe can hurt them.
 function solid(c){
- return !c.ghost&&!c.respawnAt&&c.finishTime===null
+ return !c.ghost&&!c.respawnAt&&!c.blinkEnd&&c.finishTime===null
+}
+// The cars in BACK have just turned solid, and each blows up every car that it is
+// inside. A shield turns the blast back on it. Two that turn solid inside each
+// other at the same moment both go, whatever their order in the race.
+function solidify(r,back){
+ const hits=back.flatMap(c=>{
+  const turtle=r.cars.find(q=>q!==c&&solid(q)&&shielded(r,q)&&insideShield(c,q))
+  return turtle?[[c,turtle]]:r.cars.filter(q=>q!==c&&solid(q)&&contact(c,q)).map(q=>[q,c])
+ })
+ for(const [c,by] of hits)if(solid(c))wreck(r,c,by)
 }
 // Car BY blows up car C, which is out of the race until it respawns. Any oil
 // that it had picked up burns away.
@@ -6166,7 +6181,7 @@ function wreck(r,c,by){
  Object.assign(c,{wreckedAt:r.time,respawnAt:r.time+respawnDelay,v:0,boost:false,flame:0,slide:0,bump:0,rumble:0,blocked:0,slick:0})
 }
 function burnOnContact(r,c,q){
- if(!solid(q)||shielded(r,q)||!contact(c,q,touching))return false
+ if(!solid(c)||!solid(q)||shielded(r,q)||!contact(c,q,touching))return false
  wreck(r,q,c)
  return true
 }
@@ -6175,7 +6190,7 @@ function respawn(r,c){
  // level with it. If the others fill the whole road, look further back.
  // Its ultimate and its tank carry on as they were.
  const {model,hitbox,ultimate,ultimateAt,ultimateStart,ultimateEnd,canTeleport,canPlant,leaks,armed,fuel,spent,boostHeld}=c
- const kept={model,hitbox,ultimate,ultimateAt,ultimateStart,ultimateEnd,canTeleport,canPlant,leaks,armed,fuel,spent,boostHeld,think:0,command:0}
+ const kept={model,hitbox,ultimate,ultimateAt,ultimateStart,ultimateEnd,canTeleport,canPlant,leaks,armed,fuel,spent,boostHeld,think:0,command:0,blinkEnd:c.respawnAt+blinkTime}
  const others=r.cars.filter(q=>q!==c&&!q.respawnAt&&!q.recorded)
  for(let back=0;;back++){
   const spot=Object.assign(car(c.s-back,0),kept)
@@ -6303,6 +6318,7 @@ function rehearse(r,c,near,plan,best){
   t+=tick
   drain(world,tick)
   world.time=r.time+t
+  for(const q of world.cars)if(q.blinkEnd&&q.blinkEnd<=world.time)q.blinkEnd=0
   // A large step acts on the steering too soon. Commands that take effect one
   // step late make up for it.
   const {turn,brake,boost}=input
@@ -6310,6 +6326,7 @@ function rehearse(r,c,near,plan,best){
   for(const q of others){
    if(q.respawnAt){
     if(q.respawnAt>world.time)continue
+    q.blinkEnd=q.respawnAt+blinkTime
     q.respawnAt=0;q.heading=q.course=road(q.s).angle
    }
    // Rivals may use their own ultimates on the way, just as in step().
@@ -6330,8 +6347,8 @@ function rehearse(r,c,near,plan,best){
   for(const q of others){
    if(q.respawnAt||Math.abs(gap(q,me))>12)continue
    const room=space(me,q)
-   // A ghost is harmless until just before it turns solid.
-   if(q.ghost&&world.time<q.ultimateEnd-.3){if(room<0)cost+=.2*weight;continue}
+   // A ghost is harmless until just before it turns solid, and so is a blinking car.
+   if(q.ghost&&world.time<q.ultimateEnd-.3||Math.max(q.blinkEnd,me.blinkEnd)-.3>world.time){if(room<0)cost+=.2*weight;continue}
    // Give a car that burns, or could, a much wider berth, and the player too.
    const fiery=q.ultimate==='fire'&&(q.ultimateEnd>0||!cooldownLeft(world,q)),margin=fiery?2.4:q.phase===undefined?2:1
    const hit=room<.3&&contact(me,q,.12)
@@ -6579,16 +6596,12 @@ function step(r,turn,dt,brake=false,boost=false){
  for(const c of cars)if(c.respawnAt&&c.respawnAt-r.time<1e-9)respawn(r,c)
  leak(r)
  soak(r,dt)
- for(const c of cars)if(c.ultimateEnd&&c.ultimateEnd-r.time<1e-9){
-  expire(r,c,c.ultimateEnd,boost)
-  // A shield turns the blast back on the ghost as it becomes solid.
-  if(c.ghost){
-   const turtle=cars.find(q=>shielded(r,q)&&insideShield(c,q))
-   c.ghost=false
-   if(turtle)wreck(r,c,turtle)
-   else for(const q of cars)if(q!==c&&solid(q)&&contact(c,q))wreck(r,q,c)
-  }
+ const passing=cars.filter(c=>!solid(c))
+ for(const c of cars){
+  if(c.ultimateEnd&&c.ultimateEnd-r.time<1e-9){expire(r,c,c.ultimateEnd,boost);c.ghost=false}
+  if(c.blinkEnd&&c.blinkEnd-r.time<1e-9)c.blinkEnd=0
  }
+ solidify(r,passing.filter(solid))
  wield(r,boost)
  progress(r,previous,dt)
 }
@@ -6605,10 +6618,10 @@ function progress(r,previous,dt){
  r.shake=p.bump*.95+p.rumble*.22
  // A rival is ahead if it is further along, or if it crossed the line first.
  r.place=1+rivals.filter(c=>p.recorded?c.recorded&&c.finishTime<p.finishTime:c.recorded||c.s>p.s).length
- if(p.recorded){r.won=r.place===1;r.done=true;r.time=p.finishTime;r.sword=null;for(const c of cars)c.ghost=false}
+ if(p.recorded){r.won=r.place===1;r.done=true;r.time=p.finishTime;r.sword=null;for(const c of cars){c.ghost=false;c.blinkEnd=0}}
 }
 
-return {road,clamp,lapLength,gap,finish,newRace,step,activateUltimate,onFire,shielded,shieldRadius,shieldHeight,circleOwner,inCircle,ringRadius,inBloom,inDrain,onAutopilot,steered,lie,spread,wetness,onOil,aim,pierced,landing,pull,plunge,vanishing,reward,ultimateDuration,cooldown,cooldownLeft,topSpeed,boosted,burn,refill,swell,settle,laps}
+return {road,clamp,lapLength,gap,finish,newRace,step,activateUltimate,onFire,shielded,shieldRadius,shieldHeight,circleOwner,inCircle,ringRadius,inBloom,inDrain,onAutopilot,steered,lie,spread,wetness,onOil,aim,pierced,landing,pull,plunge,vanishing,reward,ultimateDuration,cooldown,cooldownLeft,blinkTime,topSpeed,boosted,burn,refill,swell,settle,laps}
 })();
 modules.motor=(()=>{
 const {road,clamp}=modules.race
@@ -7812,8 +7825,9 @@ const {road}=modules.race
 // perspective-correct texture coordinates, atmospheric haze and near clipping.
 const {sin,cos,min,max,abs,ceil,floor,sqrt}=Math
 const near=.36,far=810
-// A ghost is half transparent and a wreck is gone, and so are their shadows.
-const opacity=car=>car.alpha??(car.respawnAt?0:car.ghost?.5:1)
+// A ghost is half transparent, a wreck is gone and a car that has respawned
+// blinks, and so do their shadows.
+const opacity=car=>car.alpha??(car.respawnAt?0:(car.ghost?.5:1)*(car.blink??1))
 function visible(cam,b){
  const s=sin(cam.yaw),c=cos(cam.yaw),dx=b.x-cam.x,dz=b.z-cam.z
  const z=dx*s+dz*c,side=abs(dx*c-dz*s)
@@ -7989,9 +8003,9 @@ function hardware(canvas,gl,world,models){
    gl.clear(gl.COLOR_BUFFER_BIT)
    fresh=false
   }
-  // Draw from far to near, but a ghost after any car it could be passing
-  // through, which has to show inside it.
-  const place=({at,car})=>car?.ghost?at-5:at
+  // Draw from far to near, but a ghost or a blinking car after any car it could
+  // be passing through, which has to show inside it.
+  const place=({at,car})=>car?.ghost||car?.blinkEnd?at-5:at
   for(const {car,effect} of [...layers].sort((a,b)=>place(b)-place(a))){
    if(effect){flush();effect();continue}
    const alpha=opacity(car)
@@ -8729,6 +8743,13 @@ function makeRenderer(canvas){
   canvas.width=w=Math.max(1,Math.floor(width*dpr));canvas.height=h=Math.max(1,Math.floor(height*dpr))
  }
  resize()
+ // A car that has respawned blinks three times a second, and twice as fast in the
+ // last second as a warning that it is about to turn solid. It ends fully visible.
+ function blink(r,c){
+  const left=c.blinkEnd-r.time
+  if(left<=0)return 1
+  return reduced.matches?.5:left*(left>1?3:6)%1<.5?1:.25
+ }
  function draw(r,inspect){
   // How far the ultimate of a car has built up, or faded again.
   const power=c=>c.ultimateEnd&&!r.done?clamp(Math.min((r.time-c.ultimateStart)/swell,(c.ultimateEnd-r.time)/settle),0,1):0
@@ -8736,7 +8757,7 @@ function makeRenderer(canvas){
   // and one can take over from the other without a dip.
   const p=r.player
   // A flying car rides gently up and down on the air, never touching the road.
-  r.cars.forEach((c,i)=>{c.float=garage[c.model].hover&&!reduced.matches?.022*sin(2.3*r.time+1.7*i):0})
+  r.cars.forEach((c,i)=>{c.float=garage[c.model].hover&&!reduced.matches?.022*sin(2.3*r.time+1.7*i):0;c.blink=blink(r,c)})
   const rush=r.done||inspect!=null?0:Math.max(power(p)*clamp(p.v/20,0,1),p.surge),zoom=rush*rush*(3-2*rush)
   const cam=camera(w,h,r,inspect,reduced.matches?0:zoom)
   cam.inspect=inspect!=null
