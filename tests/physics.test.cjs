@@ -102,7 +102,7 @@ test('a part that stays still beside a turning wheel shares its hub',()=>{
 })
 
 test('every hitbox follows the outline of its own car',()=>{
- assert.ok(garage.length>=8)
+ assert.ok(garage.length>=9)
  for(const car of garage){
   const {pieces}=car.hitbox
   // Only the widest point of the mesh in each 2 mm slice could poke out.
@@ -389,8 +389,9 @@ test('rivals never boost',()=>{
  assert.ok(r.rivals.every(c=>!c.boost&&c.surge===0&&c.fuel===1&&c.v<=topSpeed))
 })
 
-test('every car charges its ultimate in 60 seconds after GO',()=>{
- assert.ok(garage.every(c=>c.ultimate))
+test('every car but the blue hot rod charges its ultimate in 60 seconds after GO',()=>{
+ const hotrod=garage.findIndex(c=>c.name==='blue hot rod')
+ assert.deepEqual(garage.flatMap((c,i)=>c.ultimate?[]:[i]),[hotrod])
  const r=newRace(),p=r.player
  seat(p,halo)
  assert.ok(!activateUltimate(r))
@@ -399,6 +400,9 @@ test('every car charges its ultimate in 60 seconds after GO',()=>{
  cruise(r,60-1/120,false)
  assert.ok(!activateUltimate(r))
  cruise(r,1/120,false)
+ seat(p,hotrod)
+ assert.ok(!activateUltimate(r))
+ seat(p,halo)
  const {s,v}=p
  assert.equal(activateUltimate(r),'boost')
  assert.equal(p.s,s)
@@ -1682,9 +1686,11 @@ test('a sideswipe transfers lateral momentum without steering the wheels',()=>{
 test('four-car races with every ultimate record three laps and finish with steering alone',()=>{
  const seen=new Set()
  let wrecks=0,caught=0
- for(let run=0;run<garage.length;run++){
+ // One line-up in which the burning coupe catches somebody, then every car in turn.
+ const lineups=[[raider,gray,box,coupe],...garage.map((_,k)=>[k,k+1,k+2,k+3])]
+ for(const [run,lineup] of lineups.entries()){
   const r=newRace()
-  r.cars.forEach((c,i)=>seat(c,run+i))
+  r.cars.forEach((c,i)=>seat(c,lineup[i]))
   r.rivals.forEach((c,i)=>c.phase=(i*2+.7*run)%(2*Math.PI))
   for(let i=0;i<300*120&&!r.done;i++){
    const p=r.player,out=r.cars.map(c=>c.respawnAt)
