@@ -10,30 +10,35 @@ const controls=html.slice(html.indexOf('let context,playMusic,'),html.indexOf('f
 const garage=Array.from(html.matchAll(/return \{name:'([^']+)',/g),m=>m[1])
 const halo=garage.indexOf('black hoop-wing car')
 
-async function setup(){
+const physics=html.slice(html.indexOf('modules.race='),html.indexOf('modules.motor='))
+const settle=()=>new Promise(resolve=>setImmediate(resolve))
+async function setup(truck){
  const started=[],decoded=[]
  const ctx={
   state:'running',currentTime:0,
   decodeAudioData(bytes){decoded.push(bytes);return bytes},
   createGain:()=>({gain:{setTargetAtTime(value){this.value=value}},connect(){}}),
-  createBufferSource:()=>({connect(volume){this.level=volume.gain},
+  createBufferSource:()=>({playbackRate:{setTargetAtTime(value){this.value=value}},connect(volume){this.level=volume.gain},
    start(t,offset){this.offset=offset;started.push(this)},stop(){this.stopped=true}})
  }
  const modules={}
- Function('modules',audio)(modules)
+ Function('modules',physics+audio)(modules)
  const window={AudioContext:class{constructor(){return ctx}}}
  const music={setAttribute(name,value){this[name]=value}}
- const race={time:-1,player:{model:halo,v:0}}
- const ui=Function('modules','window','music','race',`
+ const race=modules.race.newRace()
+ race.time=-1
+ race.player.model=halo
+ if(truck)truck(race).ultimate='bloom'
+ const ui=Function('modules','window','music','race','effects',`
   const document={hidden:false}
-  let paused=false,draw=false
+  let paused=false,draw=false,brake=false
   ${controls}
-  return {unlockAudio,toggleMusic,update({paused:p=false,draw:d=false,hidden=false}={}){
+  return {unlockAudio,toggleMusic,toggleEffects,update({paused:p=false,draw:d=false,hidden=false}={}){
    paused=p;draw=d;document.hidden=hidden;updateMusic()
   }}
- `)(modules,window,music,race)
+ `)(modules,window,music,race,{setAttribute(){}})
  ui.unlockAudio()
- await new Promise(resolve=>setImmediate(resolve))
+ await settle()
  return {race,started,decoded,ctx,music,...ui}
 }
 
@@ -97,24 +102,113 @@ test('pause, hiding and mute preserve the loop position, a fresh race restarts i
 })
 
 test('muting during music decode stays muted and unmuting reuses the track',async()=>{
- const music={setAttribute(name,value){this[name]=value}},race={time:1,player:{model:halo}}
+ const music={setAttribute(name,value){this[name]=value}},race={time:1,player:{model:halo},cars:[]}
  const window={AudioContext:class{state='running'}}
  let loads=0,playing,finish
  const modules={music:{create(){loads++;return new Promise(resolve=>{finish=resolve})}}}
- const ui=Function('modules','window','music','race',`
-  const document={hidden:false},paused=false,draw=false
+ const ui=Function('modules','window','music','race','effects',`
+  const document={hidden:false},paused=false,draw=false,brake=false
   ${controls}
   return {toggleMusic,unlockAudio}
- `)(modules,window,music,race)
+ `)(modules,window,music,race,{setAttribute(){}})
  ui.unlockAudio()
  ui.unlockAudio()
  ui.toggleMusic()
  finish(on=>{playing=on})
- await new Promise(resolve=>setImmediate(resolve))
+ await settle()
  assert.equal(playing,false)
  assert.equal(music['aria-pressed'],'false')
  ui.toggleMusic()
  assert.ok(playing)
  assert.equal(music['aria-label'],'Mute music')
  assert.equal(loads,1)
+})
+
+test('the truck revs, slides, hits the rail and uses the same ignition for boost and Bloom',async()=>{
+ const {race,started,update,toggleEffects,toggleMusic}=await setup(r=>r.player)
+ const p=race.player
+ assert.equal(started.length,4)
+ const [idle,mid,high,tires]=started
+ const idleSpeed=idle.playbackRate.value
+ assert.ok(started.every(sound=>sound.loop))
+ assert.equal(tires.level.value,0)
+ race.time=1;p.v=18;update()
+ const song=started.at(-1)
+ assert.ok(idle.playbackRate.value>idleSpeed)
+ assert.ok(mid.level.value&&high.level.value)
+ p.boost=true;update()
+ const attack=started.at(-1)
+ assert.ok(!attack.loop)
+ update()
+ assert.equal(started.at(-1),attack)
+ p.boost=false;update()
+ assert.ok(attack.stopped)
+ assert.notEqual(started.at(-1).offset,attack.offset)
+ p.slide=1;p.bump=.7;update()
+ assert.ok(tires.level.value>0)
+ const hit=started.at(-1)
+ p.bump=.6;update()
+ assert.equal(started.at(-1),hit)
+ race.time=p.ultimateStart=60;p.ultimateEnd=75;update()
+ assert.equal(started.at(-1).offset,attack.offset)
+ race.sword={holder:p,stuck:true};update()
+ assert.equal(song.level.value,.21)
+ assert.equal(started.filter(s=>s.loop).length,5)
+ toggleMusic()
+ assert.ok(song.stopped&&!idle.stopped)
+ toggleEffects()
+ assert.ok(started.every(s=>s.stopped))
+ toggleEffects()
+ assert.equal(started.filter(s=>!s.stopped).length,4)
+ p.respawnAt=61;update()
+ assert.ok(started.every(s=>s.stopped))
+})
+
+test('Monster Luau ducks the same song only while the local rival is affected',async()=>{
+ const {race,started,update,toggleEffects,toggleMusic}=await setup(r=>r.rivals[0])
+ const p=race.player,truck=race.rivals[0]
+ race.time=60;update()
+ const [main]=started
+ assert.equal(started.length,1)
+ truck.ultimateEnd=75;update()
+ const theme=started.at(-1)
+ assert.ok(theme!==main&&theme.loop)
+ assert.ok(main.level.value<.04)
+ toggleEffects();update()
+ assert.equal(started.length,2)
+ p.petals=1
+ truck.s=p.s+20;update()
+ assert.ok(theme.stopped&&!main.stopped)
+ assert.equal(main.level.value,.21)
+ truck.s=p.s;update()
+ assert.equal(started.length,3)
+ toggleMusic()
+ assert.ok(started.every(s=>s.stopped))
+ toggleMusic()
+ assert.equal(started.filter(s=>!s.stopped).length,2)
+ for(const state of [{paused:true},{hidden:true},{draw:true}]){
+  update(state)
+  assert.ok(started.every(s=>s.stopped))
+  update()
+  assert.equal(started.filter(s=>!s.stopped).length,2)
+ }
+ race.time=75;update()
+ assert.equal(started.filter(s=>!s.stopped).length,1)
+ race.done=true;update()
+ assert.ok(started.every(s=>s.stopped))
+})
+
+test('Bloom immunity, a reversed ult and a wreck keep the regular mix',async()=>{
+ const {race,started,update}=await setup(r=>r.rivals[0])
+ const p=race.player,truck=race.rivals[0]
+ race.time=60;truck.ultimateEnd=75
+ for(const state of [{ghost:true},{blinkEnd:61},{respawnAt:61},{ultimate:'shield',ultimateEnd:74},{ultimate:'autopilot',ultimateEnd:74}]){
+  const before={...p}
+  Object.assign(p,state);update()
+  Object.assign(p,before)
+ }
+ race.sword={holder:truck,stuck:true};update()
+ race.sword=null;truck.respawnAt=61;update()
+ assert.equal(started.length,1)
+ assert.equal(started[0].level.value,.21)
 })
