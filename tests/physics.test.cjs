@@ -18,7 +18,7 @@ const named=name=>garage.findIndex(c=>c.name===name)
 const coupe=named('red coupe'),halo=named('black hoop-wing car'),truck=named('flower monster truck'),turtle=named('turtle car'),raider=named('armoured muscle car'),cloud=named('cloud car'),gray=named('graphite sports car'),box=named('cardboard box car'),hotrod=named('blue hot rod'),clock=named('flying clock car')
 const game=Function('garage',
  'const modules={}\n'+physics+draw+'\nreturn {...modules.race,seat}')(garage)
-const {road,gap,step,seat,activateUltimate,onFire,shielded,shieldRadius,shieldHeight,circleOwner,inBloom,inDrain,ringRadius,onAutopilot,onOil,aim,pierced,landing,pull,plunge,vanishing,reward,steered,lie,spread,wetness,cooldownLeft,blinkTime,topSpeed,boosted,burn,refill,swell,settle,laps,lapLength,finish}=game
+const {road,gap,step,seat,activateUltimate,onFire,shielded,shieldRadius,shieldHeight,circleOwner,inBloom,inDrain,ringRadius,onAutopilot,onOil,aim,pierced,landing,pull,plunge,vanishing,reward,steered,lie,spread,wetness,cooldownLeft,blinkTime,topSpeed,boosted,burn,refill,swell,settle,laps,lapLength,finish,teleportDistance,sidestep,clearOf}=game
 // Every driver has a car by the time the countdown starts.
 function newRace(){
  const r=game.newRace()
@@ -2177,6 +2177,103 @@ test('the autopilot outruns a burning coupe on its tail',()=>{
  }
 })
 
+test('the autopilot dodges the missile, which drops back, comes again and catches up in the end',()=>{
+ // It comes from behind, at different distances, on bends and straights, whoever drives.
+ const dodges=[]
+ for(const [player,s] of [[true,400],[true,1500],[false,2100],[false,3000]])for(const away of [9,30,70]){
+  const r=newRace(),p=r.player,[q,front,spare]=r.rivals,[violet,blue]=player?[p,q]:[q,p],what=`${player} ${s} ${away}`
+  r.time=60
+  seat(violet,raider);seat(blue,hotrod);seat(front,truck);seat(spare,gray)
+  for(const [c,at,x] of [[violet,s,1],[blue,s-away,-1],[front,s+130,-3],[spare,s-400,0]]){
+   place(c,at,x,55);c.ultimateAt=1e9
+   if(c.phase!==undefined)Object.assign(c,{phase:1,command:0,think:0})
+  }
+  violet.ultimateAt=blue.ultimateAt=0
+  activateUltimate(r,violet);activateUltimate(r,blue)
+  const [m]=r.missiles
+  assert.equal(m.target,violet)
+  let last={misses:0,line:null},back=0
+  while(onAutopilot(violet)&&!violet.respawnAt){
+   const was=gap(violet,m)
+   step(r,0,1/120)
+   if(violet.respawnAt)break
+   assert.ok(m.target===violet&&!m.burst,what)
+   // It never jumps, and it holds its line for less time after every miss.
+   assert.ok(Math.abs(gap(violet,m)-was)<2.1,what)
+   if(m.line!==null&&last.line===null)assert.ok(Math.abs(m.due-r.time-sidestep[Math.min(m.misses,2)])<1/60,what)
+   if(m.misses>last.misses){assert.ok(clearOf(violet,last.line)>-.1,what);back=0}
+   if(m.misses)back=Math.max(back,gap(violet,m))
+   last={misses:m.misses,line:m.line}
+  }
+  assert.ok(last.misses>0&&back>6&&violet.respawnAt&&!front.respawnAt,what)
+  dodges.push(last.misses)
+ }
+ assert.ok(dodges.filter(n=>n>1).length>=9,String(dodges))
+})
+
+test('a missile that has missed hits the car as soon as its autopilot is off',()=>{
+ const r=hunt([40,-900,-950],raider),[q]=r.rivals
+ Object.assign(q,{ultimateAt:0,phase:1,command:0,think:0});activateUltimate(r,q)
+ activateUltimate(r)
+ const [m]=r.missiles
+ until(r,()=>m.misses>0,10)
+ assert.ok(onAutopilot(q)&&!q.respawnAt)
+ q.ultimateEnd=r.time+.01
+ until(r,()=>q.respawnAt>0,4)
+ assert.ok(m.misses===1&&m.line===null)
+})
+
+test('the autopilot sees neither a teleport coming nor a ghost, and both can destroy it',()=>{
+ // It drives just as it would if the other car were not there at all.
+ const path=setup=>{
+  const r=newRace(),p=r.player,[q]=r.rivals
+  r.time=60;r.cars.length=2;r.rivals.length=1
+  seat(p,raider);place(p,1500,1,60);p.ultimateAt=0
+  setup(r,p,q)
+  activateUltimate(r)
+  const seen=[]
+  for(let i=0;i<70;i++){step(r,0,1/120);seen.push(p.x,p.s,p.v)}
+  return {r,p,q,seen}
+ }
+ const alone=path((r,p,q)=>{seat(q,truck);place(q,p.s-800,0,0);q.ultimateAt=1e9}).seen
+ // This one is about to land right on top of it.
+ const jump=path((r,p,q)=>{
+  seat(q,halo);place(q,p.s-teleportDistance,p.x,p.v)
+  Object.assign(q,{ultimateAt:0,phase:1,command:0,think:1e9})
+  activateUltimate(r,q);q.ultimateStart=r.time-.4
+  q.think=1e9
+ })
+ assert.deepEqual(jump.seen,alone)
+ assert.ok(jump.q.canTeleport)
+ Object.assign(jump.q,{s:jump.p.s-teleportDistance,x:jump.p.x,heading:road(jump.p.s-teleportDistance).angle,course:road(jump.p.s-teleportDistance).angle})
+ assert.equal(activateUltimate(jump.r,jump.q),'teleport')
+ assert.ok(jump.p.respawnAt&&!jump.q.respawnAt)
+ // This one is about to turn solid inside it.
+ const spook=path((r,p,q)=>{
+  seat(q,cloud);place(q,p.s+3,p.x,p.v)
+  q.ultimateAt=0;activateUltimate(r,q);q.ultimateEnd=r.time+.7
+  Object.assign(q,{phase:1,command:0,think:1e9})
+ })
+ assert.deepEqual(spook.seen,alone)
+ while(spook.q.ghost){place(spook.q,spook.p.s+1,spook.p.x,spook.p.v);step(spook.r,0,1/120)}
+ assert.ok(spook.p.respawnAt&&!spook.q.respawnAt)
+})
+
+test('the sword ends an autopilot whether it lands before or after it starts',()=>{
+ for(const first of [true,false]){
+  const it=duel(raider),{r,me,q}=it
+  if(first)answer(it)
+  plant(it)
+  if(!first){until(r,()=>r.sword.holder);answer(it)}
+  // It cannot get out of the way of this one.
+  Object.assign(q,{plan:{lane:q.x,brake:0,side:0,swerve:0},think:1e9})
+  assert.ok(onAutopilot(q))
+  until(r,()=>r.sword.stuck)
+  assert.equal(r.sword.holder,q)
+  assert.ok(!onAutopilot(q)&&!q.ultimateEnd&&!q.respawnAt&&Math.abs(cooldownLeft(r,q)-60)<1e-9)
+ }
+})
+
 test('the autopilot frees a car that is stuck against the rail',()=>{
  for(const side of [-1,1]){
   const r=solo(20,side*7,0),p=r.player
@@ -2697,7 +2794,7 @@ test('a wreck loses the sword, and the clock car keeps its circle through one',(
  assert.equal(activateUltimate(own.r),'sword')
 })
 
-test('the violet car usually swerves round the sword, and other CPU cars usually do not',()=>{
+test('the violet car swerves round the sword, and other CPU cars usually do not',()=>{
  let hits=0,taken=0
  for(let i=0;i<8;i++)for(const other of [raider,gray]){
   const {r,me,q}=duel(other,{s:300+390*i,v:60})
@@ -2709,7 +2806,7 @@ test('the violet car usually swerves round the sword, and other CPU cars usually
   for(let k=0;k<50;k++)step(r,0,1/60)
   if(r.sword.holder)other===raider?hits++:taken++
  }
- assert.ok(hits<=3,`hit ${hits} of 8`)
+ assert.equal(hits,0)
  assert.ok(taken>=6,`took ${taken} of 8`)
 })
 
