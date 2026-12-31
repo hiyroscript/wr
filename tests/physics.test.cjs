@@ -102,7 +102,7 @@ test('a part that stays still beside a turning wheel shares its hub',()=>{
 })
 
 test('every hitbox follows the outline of its own car',()=>{
- assert.ok(garage.length>=9)
+ assert.ok(garage.length>=10)
  for(const car of garage){
   const {pieces}=car.hitbox
   // Only the widest point of the mesh in each 2 mm slice could poke out.
@@ -389,9 +389,9 @@ test('rivals never boost',()=>{
  assert.ok(r.rivals.every(c=>!c.boost&&c.surge===0&&c.fuel===1&&c.v<=topSpeed))
 })
 
-test('every car but the blue hot rod charges its ultimate in 60 seconds after GO',()=>{
- const hotrod=garage.findIndex(c=>c.name==='blue hot rod')
- assert.deepEqual(garage.flatMap((c,i)=>c.ultimate?[]:[i]),[hotrod])
+test('every car but the blue hot rod and the flying clock car charges its ultimate in 60 seconds after GO',()=>{
+ const without=[named('blue hot rod'),named('flying clock car')]
+ assert.deepEqual(garage.flatMap((c,i)=>c.ultimate?[]:[i]),without)
  const r=newRace(),p=r.player
  seat(p,halo)
  assert.ok(!activateUltimate(r))
@@ -400,8 +400,7 @@ test('every car but the blue hot rod charges its ultimate in 60 seconds after GO
  cruise(r,60-1/120,false)
  assert.ok(!activateUltimate(r))
  cruise(r,1/120,false)
- seat(p,hotrod)
- assert.ok(!activateUltimate(r))
+ for(const car of without){seat(p,car);assert.ok(!activateUltimate(r))}
  seat(p,halo)
  const {s,v}=p
  assert.equal(activateUltimate(r),'boost')
@@ -1374,6 +1373,7 @@ test('oil catches a car exactly where the two outlines on the road meet',()=>{
 
 test('the patch a car stands on is the ground between its own tyres',()=>{
  for(const car of garage){
+  if(car.hover)continue
   const xs=car.hitbox.tread.map(p=>p[0]),zs=car.hitbox.tread.map(p=>p[1]),tyres=car.wheels.filter(w=>!w.still)
   assert.ok(Math.max(...xs)<=car.hitbox.wide+1e-9&&Math.max(...xs)>Math.max(...tyres.map(w=>w.x)))
   // A little past the hubs, where the tyres touch the road, but short of the bumpers.
@@ -1381,6 +1381,35 @@ test('the patch a car stands on is the ground between its own tyres',()=>{
   assert.ok(ends[0]<-.05&&ends[0]>-.2&&ends[1]>.05&&ends[1]<.2,car.name)
   for(const p of car.hitbox.tread)for(const q of car.hitbox.tread)assert.ok((q[0]-p[0])*p[2]+(q[1]-p[1])*p[3]<1e-9)
  }
+})
+
+test('the clock car flies without wheels, level with the cars around it',()=>{
+ const flying=named('flying clock car'),car=garage[flying],rolling=garage.filter(c=>c!==car)
+ assert.ok(rolling.every(c=>c.wheels.length>=4&&!c.hover))
+ assert.equal(car.wheels.length,0)
+ const bounds=(c,axis)=>{
+  const all=[c.shell,c.nose,c.tail,c.hood,c.belly,...c.wheels.map(w=>w.mesh)].flatMap(({data})=>Array.from({length:data.length/7},(_,i)=>data[i*7+axis]))
+  return [all.reduce((a,b)=>Math.min(a,b)),all.reduce((a,b)=>Math.max(a,b))]
+ }
+ // There is air under all of it, even when it dips, while every tyre is down.
+ const dip=+/c\.float=.*?\?(\.\d+)\*sin/.exec(html)[1]
+ assert.ok(bounds(car,1)[0]-dip>.12&&bounds(car,1)[0]<.25)
+ // Its body is no higher off the road than the bodies of the others.
+ const middle=c=>{const {data}=c.shell;let sum=0;for(let i=1;i<data.length;i+=7)sum+=data[i];return sum/(data.length/7)}
+ assert.ok(bounds(car,1)[1]<Math.max(...rolling.map(c=>bounds(c,1)[1])))
+ assert.ok(middle(car)>Math.min(...rolling.map(middle))&&middle(car)<Math.max(...rolling.map(middle)))
+ // The road under its hull counts as the patch it stands on.
+ const {tread,wide:side}=car.hitbox,xs=tread.map(p=>p[0]),zs=tread.map(p=>p[1])
+ assert.ok(Math.max(...xs)>.6&&Math.max(...xs)<side&&Math.max(...zs)<nose(flying)&&-Math.min(...zs)<tail(flying))
+ for(const p of tread)for(const q of tread)assert.ok((q[0]-p[0])*p[2]+(q[1]-p[1])*p[3]<1e-9)
+ // It meets the others head on like any car, so none can slip beneath it.
+ for(const i of garage.keys())assert.ok(touch(flying,i,{s:1})&&touch(i,flying,{s:1}),garage[i].name)
+ // It pulls away and corners just like the rest.
+ const lap=model=>{
+  const r=newRace();r.rivals=[];r.cars=[r.player];seat(r.player,model);drive(r,4);drive(r,6)
+  const {s,x,v}=r.player;return [s,x,v]
+ }
+ assert.deepEqual(lap(flying),lap(named('red coupe')))
 })
 
 test('oil spares the gray car and ghosts, and burns away with a wreck',()=>{
