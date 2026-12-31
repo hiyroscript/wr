@@ -5564,7 +5564,7 @@ const rise=rail([17,141.4],[27,141],[36,139.8],[46,138.8],[60,141],[85,144.4],[1
 const lean=rail([20,8],[41,3],[51,1.8],[70,.8],[84,0],[88,-.4],[100,0],[112,.6],[125,1.8],[138,4],[150,7],[158,9.5],[163,11.5],[168,13]),slope=rail([70,-1],[90,0],[98,1],[113,3.2],[128,6],[138,8.4],[143,10.4]),stoop=rail([80,0],[98,0],[141,2],[158,4.6],[167,7])
 const turnover=d=>5.5*max(0,1-d/9)**2.2
 const hull=wall([[0,17],[30,17.3],[60,18.6],[90,20.9],[115,24],[133,27.8],[145,32.6],[151.5,38],[154.8,45.5],[156.5,58],[157.5,85],[159,120],[160,170],[160.5,300],[160.5,500],[160,640],[159,700],[157.5,740],[155,762],[151,773],[144,779],[130,782],[100,783.5],[60,784.6],[0,785]],
- (y,a,b,s)=>a*a*lean(y)+b*b*(b<0?slope(y):stoop(y))+turnover(rise(s)-y))
+ (y,a,b,s)=>a*a*lean(y)+b*b*(b<0?slope(y):stoop(y))+turnover(rise(s)-y)*(b>0?1-.8*b*b:1))
 // The arches, as pairs of S and Y on the rim of the flare and on its edge.
 const flares=[
  [[85,90.5,101,90.5],[91,103,106,100],[98,115,112,107.5],[107,125.5,119,113],[119,131.5,129,116.5],[135,134.5,142,118],[155,135,160,118.5],[175,134.5,176,118],[191,132.5,188,116.5],[204,128,199,112],[214,120.5,208,104.5],[224,107,216,93],[233,89.5,223,77.5],[239.5,71,227.5,60],[243,55,230,48],[245,41.5,230.5,41.5]],
@@ -5590,7 +5590,8 @@ const over=(x,s)=>{const [w,y]=brink(s),k=abs(x),c=crown(s-8*(k/140)**2);return 
 class Wagon extends Raider{
  constructor(at=place){super(at)}
  // Halves meet in the middle, so nothing there may lean to one side.
- add(p,n,m,s){return super.add(p,abs(p[0])<1e-4&&abs(n[1])+abs(n[2])>.01?unit([0,n[1],n[2]]):n,m,s)}
+ // A point may ask for a THIN outline, which is as wide as its normal is long.
+ add(p,n,m,s){const k=p.thin||1,q=abs(p[0])<1e-4&&abs(n[1])+abs(n[2])>.01?unit([0,n[1],n[2]]):n;return super.add(p,k<1?q.map(x=>x*k):q,m,s)}
 }
 // An outline with straight sides. A third number rounds its corner by that much.
 const bend=(l,open=false)=>l.flatMap((p,i)=>{
@@ -5611,9 +5612,11 @@ const brushes=(m,on,from,cell=14,step=8,sides=on.sides)=>[
 // Where the black of the bonnet ends on the fenders.
 const border=rail([30,128.4],[38,129.6],[85,135],[125,138.9],[175,142.9],[225,145.9],[262,147.2])
 function body(m){
- const cols=[],put=(s,y)=>cols.push([hull.level(s,y),y]),first=hull.level(48,100),last=hull.level(761,100)
+ // The flank ends a little short of the wheel arches, behind the flares.
+ const edge=([a,b,c,d])=>[lerp(a,c,.86),lerp(b,d,.86)]
+ const cols=[],put=(s,y)=>cols.push([hull.level(s,y),y]),first=hull.level(48,100),last=hull.level(763,100)
  for(let i=0;i<=16;i++)cols.push([first*i/16,80])
- for(const s of [55,66,78,90,99])put(s,80);for(const [,,s,y] of flares[0])put(s,y);for(const s of [236,244,251,257])put(s,40);for(let i=0;i<=15;i++)put(lerp(268,566,i/15),40);for(const [,,s,y] of flares[1])put(s,y);for(const s of [712,724,736,748])put(s,80)
+ for(const s of [55,66,78])put(s,80);put(88,88);put(94,90);for(const f of flares[0])put(...edge(f));for(const s of [236,244,251,257])put(s,40);for(let i=0;i<=15;i++)put(lerp(268,557,i/15),40);for(const f of flares[1])put(...edge(f));for(const s of [720,729,739,750])put(s,80)
  for(let i=0;i<=16;i++)cols.push([lerp(last,hull.whole,i/16),80])
  const tops=cols.map(([u])=>rise(hull.at(u)[1])),rows=[cols.map(([u,y])=>{const [x,,s]=hull.spot(u,y),[,,a,b]=hull.at(u);return [max(0,x-12*a),y,s-12*b]})]
  for(let j=0;j<=16;j++)rows.push(cols.map(([u,y],i)=>hull.spot(u,lerp(y,tops[i],1-(1-j/16)**1.25))))
@@ -5627,11 +5630,13 @@ function arches(m){
  const steps=[0,.1,.24,.38,.52,.78,1,1.02]
  flares.forEach((f,q)=>{
   const n=f.length-1,rim=(i,v)=>{const x=clamp(i,0,n-1e-6),k=Math.floor(x),[a,b,c,d]=blend(f[k],f[k+1],x-k),t=x/n,s=lerp(a,c,v),y=lerp(b,d,v);return [hull.beside(s,y)[0]+lerp(swell(v),ramp(v),q?1-ease(.2,.42,t):ease(.6,.8,t)),y,s]}
-  m.loft(steps.map(v=>f.map((_,i)=>rim(i,v))),(j,i)=>{
+  // The outline starts out thin at the foot of the slope, and stays so beside the doors.
+  // At full width it would stand out as a wedge behind the arch.
+  const lean=(p,i,v)=>Object.assign(p,{thin:v>1?1:min(lerp(.4,1,clamp(v/.6,0,1)),v>.9?1:lerp(.4,1,q?ease(.2,.42,i/n):1-ease(.6,.8,i/n)))})
+  m.loft(steps.map(v=>f.map((_,i)=>lean(rim(i,v),i,v))),(j,i)=>{
    const t=(i+.5)/n
-   if(j>5)return pitch
-   if(q&&t>.735)return j<3?lid:face
-   return j<3?q?t<.24?paper+.5:white:t<.2?mist:t<.76?white:paper+.5:j<4&&t<.76?white:q||t<.76?paper:paper+.5
+   const tone=j>5?pitch:q&&t>.735?j<3?lid:face:j>2?j<4&&t<.76?white:paper:q?t<.24?paper:white:t<.2?mist:t<.76?white:paper
+   return tone+(j<3&&(q?t<.24:t>.76)?.5:0)
   },{out:()=>[1,0,0]})
   const on=m.panel((i,v)=>rim(i,v/16),[n/2,8],[1,0,0]),cut=(y,v)=>{let k=0;while(k<n&&lerp(f[k][1],f[k][3],v)<y)k++;const a=lerp(f[k-1][1],f[k-1][3],v),b=lerp(f[k][1],f[k][3],v);return k-1+(y-a)/(b-a)}
   // The stripe runs on over the rear flare, and light over the front one.
@@ -5698,14 +5703,17 @@ const rows=[0,.02,.045,.08,.12,.17,.24,.32,.42,.54,.68,.84,1].map(t=>lip.map((p,
  m.line(on,[...lip.slice(0,-1).map(([x,,s])=>[x*.972,s+2.4]),...[56,70,90,120,155,190,225,246].map(s=>[brink(s)[0]*.958,s])],1.9,line,{n:2,lift:1.1})
  sweep([[1060,905.4],[1100,903],[1185,900.6],[1226,899]],1.5)
  // The edges of the bulge.
- sweep([[1057,953.4],[1100,947.4],[1150,942.8],[1228,936]],1.8);sweep([[1066,955.4],[1100,950.4],[1150,946],[1226,939.4]],1.8,line,1.3,{taper:t=>min(1,4*t)})
+ sweep([[1057,946.4],[1100,945],[1150,942.8],[1228,936]],1.8);sweep([[1066,950],[1100,948.4],[1150,946],[1226,939.4]],1.8,line,1.3,{taper:t=>min(1,4*t)})
 }
 
 function cabin(m){
  const vs=[0,.08,.2,.35,.5,.65,.8,.92,1],qs=[0,.2,.4,.55,.68,.8,.88,.94,.98,1],ps=[0,.015,.035,.06,.09,.14,.2,.28,.36,.44,.52,.6,.68,.76,.83,.89,.94,.97,1],flat=(q,v)=>{const p=screen(q,0),r=screen(q,.1);return p.map((x,i)=>x+(x-r[i])*v)}
- m.loft([qs.map(q=>flat(q,1.6)),...vs.map(v=>qs.map(q=>screen(q,v)))],face,{out:[0,1,-1]});m.loft([qs.map(q=>hatch(q,0)).map(([x,y,s])=>[x-1,y-8,s-6]),...vs.map(v=>qs.map(q=>hatch(q,v)))],base,{out:[0,1,1]})
+ // Every pane turns in behind its neighbour, so that no gap opens between their outlines.
+ const hide=(r,d)=>{const [x,y,s]=r.at(-1);return [...r,[x-.6,y-4,s+d]]}
+ const under=(f,d)=>qs.map(q=>{const [x,y,s]=f(q,1);return [x*.99,y-3,s+d]})
+ m.loft([qs.map(q=>flat(q,1.6)),...vs.map(v=>qs.map(q=>screen(q,v))),under(screen,6)].map(r=>hide(r,5)),face,{out:[0,1,-1]});m.loft([qs.map(q=>hatch(q,0)).map(([x,y,s])=>[x-1,y-8,s-6]),...vs.map(v=>qs.map(q=>hatch(q,v))),under(hatch,-6)].map(r=>hide(r,-5)),base,{out:[0,1,1]})
  const stand=(p,v)=>{const a=lerp(235,775,p),b=lerp(front(1),back(1),p),s=lerp(a,b,v),y=lerp(rise(a),gutter(b),v);return [pane(s,y)[0],y,s]}
- m.loft([ps.map(p=>stand(p,0)).map(([x,y,s])=>[x-2,y-8,s]),...vs.map(v=>ps.map(p=>stand(p,v)))],face,{out:[1,.3,0]});// The roof turns down inside the walls all round, which keeps its outline whole.
+ m.loft([ps.map(p=>stand(p,0)).map(([x,y,s])=>[x-2,y-8,s]),...vs.map(v=>ps.map(p=>stand(p,v)))].map(r=>{const [[x,y,s]]=r,[u,v,w]=r.at(-1);return [[x-5,y-3,s+3],...r,[u-5,v-3,w-3]]}),face,{out:[1,.3,0]});// The roof turns down inside the walls all round, which keeps its outline whole.
  const tuck=(r,s=0)=>[...r.map(([x,y,z])=>[x,y-(s?9:0),z+s]),[r.at(-1)[0]-3,r.at(-1)[1]-9,r.at(-1)[2]+s]],over=ps.map(t=>qs.map(q=>roof(q,lerp(front(q),back(q),t))))
  m.loft([tuck(over[0],4),...over.map(r=>tuck(r)),tuck(over.at(-1),-4)],(j,i)=>j&&j<ps.length&&i<qs.length-1?lid:pitch)
  {const on=m.panel((x,s)=>roof(x/eave(s),s),[40,500],[0,1,0]),[,draw,,sweep]=brushes(m,on,l=>l,12,20)
@@ -5733,25 +5741,25 @@ function cabin(m){
  draw([[641,541],[670.6,611.6]],2);draw([[645.8,543],[668,597]],1.1,grey);draw([[660.4,545],[685,607]],1.2,grey)
  draw([[332,616.4],[440,615.2],[600,612.4],[676,611.4],[838,611.4]],2.4,ink,1)
  // Light along the gutter and down both edges of the tailgate.
- m.wire(ps.slice(1,-1).map(p=>{const [x,y,s]=stand(p,1);return [x-.6,y+.6,s]}),1,line);m.wire(vs.map(v=>{const [s,y]=quarter(v),[x]=pane(s,y);return [x+.2,y+.5,s+.7]}),1.1,line)
+ m.wire(ps.slice(1,-1).map(p=>{const [x,y,s]=stand(p,1);return [x-.6,y+.6,s]}),1,line);m.wire(vs.map(v=>{const [s,y]=quarter(v),[x]=pane(s,y);return [x+.4,y+.9,s+1]}),1.1,line)
 }
 
 // The nose, from the front: lamps, a blank grille with three slots, and amber corners.
-function nose(m){
+function nose(m,w){
  const on=m.panel((x,y)=>{const [a,b,s]=hull.ahead(x,y);return [a,b,s-.5]},[60,110],[0,.2,-1]),[fill,draw]=brushes(m,on,A,9,9)
- fill([[281,1001],[455,1001],[455,1048],[281,1048]],ink,.5);draw([[377,1001],[374,992]],1.1);draw([[429,1001],[428,991]],1.4)
+ fill([[281,1001],[455,1001],[455,1048],[281,1048]],ink,.5);draw([[377,1001],[372.4,991]],1.6);draw([[429,1001],[428,991]],1.4)
  fill([[281,1003],[377.6,1003],[377.6,1046],[281,1046]],base,.8);draw([[281,1003.6],[377.2,1003.6],[376.6,1046]],1.1,grey)
  for(const y of [1010.6,1022.6,1034.4]){fill([[281,y],[328.4,y,2],[327.4,y+7.4,3],[281,y+7.4]],pitch,1);draw([[281,y+8],[326.6,y+8,3],[329,y+2]],1.2,grey,1.3)}
  fill([[380.6,1003.4],[454,1003.4],[454,1046],[380.6,1046]],coal,.8);draw([[382,1005.4],[382,1044.4,2],[452,1044.4,2],[452,1005.4]],1,edge,1.1)
  for(const x of [434.6,400]){
   const disc=(k,n=26)=>seq(n,i=>[x+13.6*k*cos(tau*i/n),1025+15.6*k*sin(tau*i/n)]),lay=(ring,mat,h)=>m.art(on,A(ring),mat,h,{cell:9,step:9}),facet=(l,mat)=>lay(l.map(([a,b])=>[x+a,1025+b]),mat,2.2)
-  lay(disc(1.2),pitch,1);m.line(on,A(seq(12,i=>[x-1.6+18*cos(1.5+i*.17),1025+18.2*sin(1.5+i*.17)])),1,edge,{n:1,lift:1.1});lay(disc(1),mist,1.3);lay(disc(.92),rim,1.7)
+  lay(disc(1.13),pitch,1);m.line(on,A(seq(12,i=>[x-.4+16.6*cos(1.5+i*.17),1025+18.6*sin(1.5+i*.17)])),1,edge,{n:1,lift:1.1});lay(disc(1),mist,1.3);lay(disc(.92),rim,1.7)
   facet([[-9.4,-6],[-5,-10.4],[-3.2,-5],[-6,0],[-6,4],[-9.6,5],[-10.8,0]],mist);facet([[2.4,-11.6],[6.2,-9.6],[9,-4.4],[5.6,-4.4]],fog);facet([[6.6,-2.4],[10.4,-1.6],[9.8,4.6],[6.4,3.4]],cloud)
   facet([[-9.6,6.6],[-5.6,5.4],[-1.8,9],[-2,13],[-6.4,10.8]],paper);facet([[9.2,6.2],[5.2,5.6],[2.2,9],[2.4,12.8],[6.6,10.4]],fog)
   lay(disc(.44),slate,2.6);lay(disc(.36),fog,2.9);lay([[-4.2,1],[4.2,1],[3.2,4.4],[0,5.6],[-3.2,4.4]].map(([a,b])=>[x+a,1025+b]),paper,3.2)
  }
  // The corner lamp folds round to the flank.
- const from=hull.level(35.4,110),to=hull.level(50.5,110),fold=m.panel((u,y)=>hull.spot(u,y),[(from+to)/2,110],[1,0,-1]),lay=(a,b,c,d,mat,k)=>m.art(fold,bend([[lerp(from,to,a),c],[lerp(from,to,b),c],[lerp(from,to,b),d],[lerp(from,to,a),d]]),mat,k,{cell:3,step:12})
+ const from=hull.level(35.4,110),to=hull.level(50.5,110),fold=m.panel((u,y)=>hull.spot(u,y),[(from+to)/2,110],[1,0,-1]),lay=(a,b,c,d,mat,k)=>w.art(fold,bend([[lerp(from,to,a),c],[lerp(from,to,b),c],[lerp(from,to,b),d],[lerp(from,to,a),d]]),mat,k,{cell:3,step:12})
  lay(-.12,1.12,86,129.2,ink,1.4);lay(.03,.96,92,127.2,amber,1.8);lay(.03,.2,92,127.2,amberLow,2);lay(.4,.58,93.4,126,amberHi,2);lay(.84,.96,92,127.2,amberLow,2)
  // Light on the corner of the bonnet above it.
  lay(.12,.6,131,138.6,edge,.9);lay(.26,.48,131,138.6,line,1.2)
@@ -5769,10 +5777,12 @@ function bumper(m,tail){
  const us=seq(n+1,i=>w.whole*i/n),body=[us.map(u=>{const [x,y,s]=warp(w.spot(u,rows[0][0]));return [x*.86,y+7,s+(tail?-30:34)]}),...rows.map(([y])=>us.map(u=>warp(w.spot(u,y))))]
  // The end at the wheel turns in.
  const hem=body.map(r=>{const [x,y,s]=tail?r[0]:r[n];return [x-40,y,s]})
+ // Its lower corner has a thin outline, or it would grow a spike.
+ for(const [j,r] of body.entries())if(j<4)hem[j].thin=(tail?r[0]:r[n]).thin=.3
  m.loft(body.map((r,j)=>tail?[hem[j],...r]:[...r,hem[j]]),(j,i)=>(tail?i<1:i>=n)||!j?pitch:rows[j-1][1],{out:([x,,s])=>[x,0,s-middle]})
 }
-function chin(m){
- bumper(m)
+function chin(m,w){
+ bumper(w)
  const on=m.panel((x,y)=>cutback(shield.ahead(x,y)),[60,50],[0,.2,-1]),[fill,draw]=brushes(m,on,A,9,8)
  // The wide mouth and a smaller one on each side.
  fill([[281,1080.6],[381,1080.6],[380,1118,7],[281,1118]],coal,.6);fill([[281,1083],[376,1083],[374,1113,4],[281,1113]],pitch,.9);draw([[281,1117.8],[379.4,1117.6,7],[380.6,1084]],1.4,grey)
@@ -5780,23 +5790,23 @@ function chin(m){
  // Light on the corner, and the rim beside the wheel.
  const side=m.panel((s,y)=>cutback(shield.beside(s,y)),[60,60],[1,0,-.5]);// The crease under the widest part runs from the mouth round to the wheel.
  const fold=m.panel((u,y)=>cutback(shield.spot(u,y)),[shield.fore(140,60),60],[1,0,-1]),edgeAt=shield.fore(148,76),from=shield.fore(92,60)
- m.art(fold,[[edgeAt-2.8,84.6],[edgeAt+2.8,84.6],[edgeAt+1.5,78],[edgeAt+.6,65],[edgeAt-.6,65],[edgeAt-1.2,78]],grey,.9,{cell:4,step:8});m.art(fold,[[edgeAt-3.4,34],[edgeAt+4,34],[edgeAt+2.4,24.6],[edgeAt-1.6,24.6]],edge,.8,{cell:4,step:8})
- m.line(fold,seq(15,i=>[lerp(from,shield.whole-3,i/14),59.4]),1.3,pitch,{n:1,lift:1});m.line(side,bend([[90,86],[85,56],[78,24]],true),1.5,edge,{n:1,lift:1})
+ w.art(fold,[[edgeAt-2.8,84.6],[edgeAt+2.8,84.6],[edgeAt+1.5,78],[edgeAt+.6,65],[edgeAt-.6,65],[edgeAt-1.2,78]],grey,.9,{cell:4,step:8});w.art(fold,[[edgeAt-3.4,34],[edgeAt+4,34],[edgeAt+2.4,24.6],[edgeAt-1.6,24.6]],edge,.8,{cell:4,step:8})
+ w.line(fold,seq(15,i=>[lerp(from,shield.whole-3,i/14),59.4]),1.3,pitch,{n:1,lift:1});w.line(side,bend([[90,86],[85,56],[78,24]],true),1.5,edge,{n:1,lift:1})
 }
-function tailgate(m){
- bumper(m,true)
+function tailgate(m,w){
+ bumper(w,true)
  const on=m.panel(hull.behind,[60,120],[0,.2,1]),[fill,draw]=brushes(m,on,R,16,9)
- fill([[752,974.6],[896,974.6],[897,1050],[752,1050]],base,.4);draw([[752,976.8],[900,977]],1.8,line);draw([[752,1002],[866,1002]],1.6);draw([[896.6,975],[896.6,1002]],1.9)
+ fill([[752,974.6],[896,974.6],[897,1050],[752,1050]],base,.4);draw([[752,976.8],[894.6,977]],1.8,line);draw([[752,1002],[866,1002]],1.6);draw([[896.6,972],[896.6,1002]],1.9)
  // Lamps, cut in two by the hatch: red over a pale strip, and round the corner.
- const from=hull.level(766,120),to=hull.whole-107,fold=m.panel((u,y)=>hull.spot(u,y),[(from+to)/2,120],[.4,0,1]),part=hull.whole-134.5,lay=(a,b,c,d,mat,k)=>m.art(fold,bend([[a,c],[b,c],[b,d],[a,d]]),mat,k,{cell:4,step:12})
+ const from=hull.level(766,120),to=hull.whole-107,fold=m.panel((u,y)=>hull.spot(u,y),[(from+to)/2,120],[.4,0,1]),part=hull.whole-134.5,lay=(a,b,c,d,mat,k)=>w.art(fold,bend([[a,c],[b,c],[b,d],[a,d]]),mat,k,{cell:4,step:12})
  lay(from-1.6,to+1.6,95,142.4,ink,.7)
- for(const [a,b] of [[from,part-1.2],[part+1.2,to]]){const at=t=>lerp(a,b,t);lay(a,b,97.6,140.4,red,1.3);lay(a,b,134,140.4,redLow,2.1);lay(at(.84),b,108,134,redLow,2.1);lay(a,b,98.4,107.6,salmon,2.1)}
- m.line(fold,bend([[hull.level(766,150),141],[hull.level(766,150),163]],true),2,line,{n:1,lift:1})
+ for(const [a,b] of [[from,part-1.2],[part+1.2,to]]){const at=t=>lerp(a,b,t);lay(a,b,97.6,140.4,red,1.3);lay(a,b,134,140.4,redLow,2.1);lay(at(.84),b,108,134,redLow,2.1);lay(a,b,97.6,107.6,salmon,2.1)}
+ w.line(fold,bend([[hull.level(773,150),143],[hull.level(774,150),164.4]],true),2.2,line,{n:1,lift:1,taper:t=>min(1,.2+1.6*t)})
  // The step where the hatch meets the bumper, and the valance below it.
  const under=m.panel((x,y)=>hang(keel.behind(x,y)),[60,60],[0,.2,1]),[paint,rule]=brushes(m,under,R,12,7)
  paint([[752,1048],[895,1048],[891,1059.6,5],[752,1059.6]],coal,.7);{const round=m.panel((u,y)=>hang(keel.spot(u,y)),[keel.aft(150,70),70],[.7,0,1]),end=keel.whole,a=keel.aft(128,88),b=keel.aft(134,91),c=keel.aft(156,74)
-  m.line(round,[...seq(14,i=>[lerp(end,a,i/13),86.6]),...seq(16,i=>[lerp(b,4,i/15),90.4])],1.8,line,{n:1,lift:1});m.line(round,seq(24,i=>[lerp(end,3,i/23),67]),1.4,pitch,{n:1,lift:1})
-  m.art(round,[[c-2.4,88.8],[c+2.4,88.8],[c+1.2,82],[c+.5,70],[c-.5,70],[c-1,82]],edge,.9,{cell:4,step:8})}
+  w.line(round,[...seq(14,i=>[lerp(end,a,i/13),86.6]),...seq(16,i=>[lerp(b,4,i/15),90.4])],1.8,line,{n:1,lift:1});w.line(round,seq(24,i=>[lerp(end,3,i/23),67]),1.4,pitch,{n:1,lift:1})
+  w.art(round,[[c-2.4,88.8],[c+2.4,88.8],[c+1.2,82],[c+.5,70],[c-.5,70],[c-1,82]],edge,.9,{cell:4,step:8})}
 }
 
 function sills(m){
@@ -5807,10 +5817,13 @@ function sills(m){
 
 function mirrors(m){
  const ring=(x,k,s,y,w,h)=>seq(20,i=>{const a=tau*i/20,c=cos(a),d=sin(a),r=v=>Math.sign(v)*abs(v)**.5;return [x,y+k*h*r(d),s+k*w*r(c)-3*r(d)*k]})
- const stops=[[143,.84,299,175,8,10.4],[145,1,299,175,8.4,11],[154,1,300.4,175,8.6,11.2],[166,.98,302.6,174.8,8.6,11],[172,.92,304,174.6,8.2,10.6],[174.6,.74,305,174.6,8,10]]
+ const stops=[[147.6,.84,299.4,175,8,10.4],[149.4,1,299.6,175,8.4,11],[156,1,300.6,175,8.6,11.2],[166,.98,302.6,174.8,8.6,11],[172,.92,304,174.6,8.2,10.6],[174.6,.74,305,174.6,8,10]]
  m.prism(stops.map(p=>ring(...p)),(j,i)=>i<8&&i>1?j>3?edge:lid:base,{ends:[low,face]})
- m.wire([[146,184.4,291.6],[166,184.2,295],[171.4,182.6,296.6]],.8,line)
- const stalk=(x,y,s,a,b)=>seq(8,i=>[x+a*cos(tau*i/8),y+b*.6*sin(tau*i/8),s+b*sin(tau*i/8)]);m.prism([stalk(138,162.4,283,3,11),stalk(144,161.4,289,4,10.4),stalk(151,163.4,296,5,9),stalk(155,167,299,5,8)],low,{ends:[low,low]})
+ // Light along the front edge of its lid, and down the outer corner.
+ m.wire([[151,182.4,288],[156,182.5,288.4],[166,182.2,290.6],[170.6,181.6,292],[171.6,178.4,292.2]],.6,line);m.wire([[171.6,178.4,292.2],[171.5,174.6,293.4],[171.3,170,295]],.5,grey)
+ // Its arm: a black foot on the door, at the corner of the window.
+ const arm=(x,y,s,h,w)=>seq(14,i=>[x,y+h*sin(tau*i/14),s+w*cos(tau*i/14)]);m.prism([arm(138,160.6,286.4,6,10.6),arm(149,160.8,287.4,6.2,10.8),arm(154,162.6,291.6,5.8,9),arm(160,167,300,5,7)],pitch+.5,{ends:[pitch+.5,pitch+.5]})
+ m.wire([[150,166.4,284],[154,167.8,288]],.7,edge)
 }
 
 // The bar of lights on its two feet: blue in the middle, then two lenses of red.
@@ -5826,7 +5839,7 @@ function beacon(m){
 
 function floor(m){
  const box=(x,lo,hi,a,b)=>m.brick([-x,x],[lo,hi],[a,b],{top:pitch,wall:pitch,under:pitch},{b:.5,sides:once})
- box(104,24,130,96,232);box(140,22,130,228,570);box(104,36,130,560,712);box(140,30,90,30,92);box(134,54,96,706,770)
+ box(104,24,130,96,232);box(140,22,130,228,570);box(104,36,130,560,712);box(112,20.6,90,40,116);box(118,38,80,688,716);box(134,54,96,706,770)
  for(const f of flares)for(const k of both){const n=[0,0,0],v=f.map(([,,s,y])=>m.add([106,y,s],n,ink,k));for(let i=2;i<v.length;i++)m.indices.push(v[0],v[i-1],v[i])}
  // Exhausts: a dull pipe that ends in a bright tip.
  const round=(s,r)=>seq(16,i=>[97+r*cos(tau*i/16),35.6+r*sin(tau*i/16),s])
@@ -5843,7 +5856,7 @@ function wheel(side,s,detail){
  const plate=(x,k=0)=>m.panel((u,v)=>[x,hub+v,s-u],[0,0],[1,0,0],sides,.3),o={cell:40,sides},ring=(r,x=0,y=0,k=8)=>seq(k,i=>[x+r*cos(tau*i/k),y+r*sin(tau*i/k)]);m.art(plate(163),ring(7,0,0,14),alloy,.4,o)
  if(detail){
   for(const x of [126,137,148])m.turn(spun(s),[[x-.8,54.2],[x+.8,54.2]],[ink],{n,sides,bare:()=>true})
-  for(let i=0;i<8;i++){const w=tau*i/8,at=(r,b)=>[r*cos(w+b),r*sin(w+b)];m.art(plate(160.6),[at(26.4,-.07),at(29,-.11),at(29,.11),at(26.4,.07)],ink,.7,o)}
+  for(let i=0;i<8;i++){const w=tau*i/8,at=(r,b)=>[r*cos(w+b),r*sin(w+b)];m.art(plate(160.6),[at(26.8,-.05),at(28.8,-.08),at(28.8,.08),at(26.8,.05)],ink,.7,o)}
   for(let i=0;i<5;i++){const w=tau*i/5+.3;m.art(plate(158),ring(1.5,12.3*cos(w),12.3*sin(w)),iron,.6,o)}
  }
  return m.finish()
@@ -5857,7 +5870,9 @@ function drum(side,s){
 
 function createPolice(){
  const shell=new Wagon(),fore=new Wagon(),rump=new Wagon(),cover=new Wagon(),under=new Wagon(),wheels=[]
- body(shell);arches(shell);flanks(shell);cabin(shell);mirrors(shell);beacon(shell);nose(fore);chin(fore);tailgate(rump);top(cover);sills(under);floor(under)
+ // The bumpers and the lamps that reach round the corners belong to the shell: they are
+ // wide enough to show from the far end, where the painter leaves out the nose or the tail.
+ body(shell);arches(shell);flanks(shell);cabin(shell);mirrors(shell);beacon(shell);nose(fore,shell);chin(fore,shell);tailgate(rump,shell);top(cover);sills(under);floor(under)
  for(const s of axles)for(const k of both){
   const [x,y,z]=place([k*138,hub,s])
   wheels.push({x,y,z,front:s===axles[0],mesh:wheel(k,s,true),low:wheel(k,s,false),line:drum(k,s)})
