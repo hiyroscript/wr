@@ -91,12 +91,19 @@ const timeFormat=secs=>{
  const pad=n=>String(n).padStart(2,'0')
  return pad(Math.floor(hundredths/6000))+':'+pad(Math.floor(hundredths/100)%60)+'.'+pad(hundredths%100)
 }
-let context,playMusic,playBloom,playCoupe,electric,playBox,playGraphite,musicOn=true,effectsOn=true
+let context,playMusic,playBloom,playCoupe,electric,playBox,playGraphite,playHotRod,musicOn=true,effectsOn=true
 function updateMusic(){
  if(!race)return
  const driving=!paused&&!draw&&!document.hidden&&!race.done
  if(context)modules.music.mix(context).drain(driving?race.player.pallor:0)
  // Load each bank once after a draw that includes its car.
+ if(context&&!draw&&!playHotRod&&race.cars.some(c=>c.ultimate==='missile')){
+  playHotRod=()=>{}
+  modules.music.createHotRodAudio(context).then(ready=>{playHotRod=ready;updateMusic()}).catch(error=>{
+   console.warn('Hot rod audio unavailable',error)
+  })
+ }
+ playHotRod?.(race,driving&&effectsOn,brake)
  if(context&&!draw&&!playGraphite&&race.cars.some(c=>c.ultimate==='oil')){
   playGraphite=()=>{}
   modules.music.createGraphiteAudio(context).then(ready=>{playGraphite=ready;updateMusic()}).catch(error=>{
