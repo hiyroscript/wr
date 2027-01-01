@@ -41,23 +41,23 @@ function seedFor(level,key,sound,circuit,pick=()=>true){
 both('a bubble holds a stop sign or the Racer Chaser at random, and any number of racers can have a sign',circuit=>{
  const row=bubbleRows[0],found={sign:0,chaser:0}
  for(let seed=1;seed<=200;seed++){
-  const r=scene(circuit,[{s:row-5},{s:row+300}],{bubbles:true,seed});run(r,.15)
+  const r=scene(circuit,[{s:row-5,x:4.3},{s:row+300}],{bubbles:true,seed});run(r,.15)
   found[r.player.item]++;assert.equal(r.player.itemAt>20,true)
  }
  assert.ok(found.sign>75&&found.chaser>75&&found.sign+found.chaser===200,JSON.stringify(found))
  // All four take one at once, and only one of them could have the Racer Chaser.
  for(const seed of [drawing('sign',4),drawing('chaser',4)]){
-  const r=scene(circuit,[{s:row-6,x:-4.3},{s:row-6},{s:row-6,x:4.3},{s:2*row-6}],{bubbles:true,seed});run(r,.2)
+  const r=scene(circuit,[-4.3,4.3].flatMap(x=>bubbleRows.slice(0,2).map(s=>({s:s-6,x}))),{bubbles:true,seed});run(r,.2)
   const items=r.cars.map(c=>c.item)
   assert.equal(items.filter(k=>k==='chaser').length,seed===drawing('sign',4)?0:1)
   assert.equal(items.filter(k=>k==='sign').length,seed===drawing('sign',4)?4:3)
  }
  // Whoever still holds one keeps it, and whoever has finished gets none.
  for(const item of ['sign','chaser']){
-  const r=scene(circuit,[{s:row-6,item,itemAt:7},{s:row+300}],{bubbles:true});run(r,.2)
+  const r=scene(circuit,[{s:row-6,x:4.3,item,itemAt:7},{s:row+300}],{bubbles:true});run(r,.2)
   assert.ok(r.player.item===item&&r.player.itemAt===7&&r.bubbles.some(b=>!floating(r,b)))
  }
- const r=scene(circuit,[{},{s:finish+row-6,finishTime:19}],{bubbles:true});run(r,.2);assert.equal(r.cars[1].item,null)
+ const r=scene(circuit,[{},{s:finish+row-6,x:4.3,finishTime:19}],{bubbles:true});run(r,.2);assert.equal(r.cars[1].item,null)
 })
 
 both('it fades in on the road behind whoever puts it up, in any place, and is used up',circuit=>{
@@ -258,7 +258,7 @@ both('in whole races the CPU drivers use both items, and several signs stand at 
   return JSON.stringify(trail)
  }
  const once=go(1),counted=signs;assert.equal(go(1),once,'the same seed gives the same race');assert.equal(signs,2*counted)
- go(2)
+ go(2);go(3)
  assert.ok(signs>8&&most>=3&&slowed>0&&cops>0,`${signs} ${most} ${slowed} ${cops}`)
 })
 

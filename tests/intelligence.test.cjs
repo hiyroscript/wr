@@ -785,7 +785,7 @@ test('a car that has finished rolls on and leaves everybody alone',()=>{
 
 test('the same seed gives the same race, and the frame rate does not change its character',()=>{
  const run=(hz,level=2)=>{
-  const r=newRace({level,seed:12});r.cars.forEach((c,i)=>{seat(c,[turtle,truck,cloud,box][i]);c.ultimateAt=1e9})
+  const r=newRace({level,seed:11});r.cars.forEach((c,i)=>{seat(c,[turtle,truck,cloud,box][i]);c.ultimateAt=1e9})
   let i=0
   while(r.time<70){const dt=hz==='mixed'?[1/120,1/60,1/90,1/240][i++%4]:1/hz;step(r,basic(r.player),dt)}
   return r
