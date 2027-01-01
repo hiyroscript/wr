@@ -572,10 +572,10 @@ function jets(g,flames,time,strength,size=1,tones=['#ff4f1c','#ffb01f','#fff7cf'
 const lit=c=>c.flame>.05&&!c.respawnAt
 const passing=(cam,c)=>clamp((cam.locate(c.s-2.2,c.x)[3]-1.5)/2,0,1)
 function tailpipes(g,cam,c,time){
- const {pipes,jet}=models[c.model]
+ const {pipes,jet,pipeSides=[-1,1]}=models[c.model]
  const t=road(c.s),hs=sin(c.heading),hc=cos(c.heading),grade=t.grade*cos(c.heading-t.angle)
  g.save();g.globalAlpha*=(c.blink??1)*passing(cam,c)
- jets(g,pipes.flatMap(([across,height,behind,wide],i)=>[-1,1].map(side=>({phase:i*2.1+side,wide,at:(d,k)=>{
+ jets(g,pipes.flatMap(([across,height,behind,wide],i)=>pipeSides.map(side=>({phase:i*2.1+side,wide,at:(d,k)=>{
   const z=behind-d,x=side*across,lift=height-x*c.roll+z*c.pitch+z*grade+.1*k*k
   return cam.project(t.x+t.cos*c.x+hs*z+hc*x,t.h+lift,t.z-t.sin*c.x+hc*z-hs*x,t)
  }}))),time,c.flame,1,jet)

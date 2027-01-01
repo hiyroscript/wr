@@ -3588,3 +3588,19 @@ test('the countdown never triggers the respawn blink, even with reduced motion',
   assert.equal(blink({time:4},{blinkEnd:4}),1)
  }
 })
+
+test('Tusker has a single left exhaust and its boost outlet clears the rear tyres',()=>{
+ const {shell,pipes,pipeSides,wheels}=garage[tusker]
+ assert.deepEqual(pipeSides,[-1])
+ assert.equal(pipes.length,1)
+ const [[offset,y,z]]=pipes
+ const rear=wheels.at(-1)
+ const lip=[]
+ for(let i=0;i<shell.data.length;i+=7){
+  const [x,h,s]=shell.data.subarray(i,i+3)
+  if(s<z+.025)lip.push([x,h,s])
+ }
+ assert.ok(lip.length>20)
+ const inside=Math.max(...Array.from({length:rear.mesh.data.length/7},(_,i)=>rear.mesh.data[i*7]))
+ assert.ok(lip.every(([x,h])=>x>inside&&x<0&&Math.hypot(x+offset,h-y)<.11))
+})
