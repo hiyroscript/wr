@@ -48,10 +48,10 @@ both('a bubble holds a cone as often as any other item, and any number of racers
   found[r.player.item]=(found[r.player.item]||0)+1
  }
  assert.ok(Object.keys(found).length===4&&Object.values(found).every(n=>n>70&&n<130),JSON.stringify(found))
- // All four racers have one at once, first place as well, and there are some on the road already.
+ // All five racers have one at once, first place as well, and there are some on the road already.
  for(let seed=1,all=false;!all;seed++){
   assert.ok(seed<400)
-  const r=scene(circuit,[-4.3,4.3].flatMap(x=>bubbleRows.slice(0,2).map(s=>({s:s-6,x}))),{bubbles:true,seed});put(r,r.player,900);put(r,r.cars[1],950);run(r,.2)
+  const r=scene(circuit,[-4.3,4.3].flatMap(x=>bubbleRows.slice(0,3).map(s=>({s:s-6,x}))),{bubbles:true,seed});put(r,r.player,900);put(r,r.cars[1],950);run(r,.2)
   all=r.cars.every(c=>c.item==='cone')
  }
  // Without the cone there is none in the bubbles.
@@ -73,9 +73,9 @@ both('it fades in on the road right behind whoever drops it, in any place, and i
   run(r,2*tick);assert.equal(erected(r,b),1);assert.ok(b.s===s-droppedAt&&b.x===x&&p.struckAt<0)
  }
  // Everybody can have one on the road, and more than one.
- const r=scene(circuit,[{s:300},{s:400},{s:500},{s:600}])
+ const r=scene(circuit,[{s:300},{s:400},{s:500},{s:600},{s:700}])
  for(let i=0;i<3;i++){for(const c of r.cars){c.item='cone';assert.equal(summon(r,c),'cone')}run(r,.5)}
- assert.equal(r.cones.length,12);assert.ok(r.cones.every(b=>firm(r,b)))
+ assert.equal(r.cones.length,15);assert.ok(r.cones.every(b=>firm(r,b)))
  // Not from a wreck, which keeps the item, and not after the finish.
  const w=scene(circuit,[{s:300,item:'cone',respawnAt:20.5}]);assert.ok(!canSummon(w)&&!summon(w)&&!w.cones.length)
  run(w,1);assert.ok(w.player.item==='cone'&&canSummon(w))
@@ -282,7 +282,7 @@ both('in whole races the CPU drivers use all four items, and nobody waits at a c
  let dropped=0,most=0,hits=0,longest=0
  const go=seed=>{
   const r=newRace({circuit,level:2,seed,wagon,sign,signal,cone}),p=r.player,trail=[],slow=new Map()
-  r.cars.forEach((c,i)=>seat(c,(seed*3+i*(1+seed%3))%garage.length));p.mind=mind(intelligence[2].units,seed+7919*3,circuit)
+  r.cars.forEach((c,i)=>seat(c,(seed*3+i*(1+seed%3))%garage.length));p.mind=mind(intelligence[2].units,seed+7919*4,circuit)
   r.player={...p,s:-1e4,mind:null};r.rivals=r.cars.slice()
   const known=new Set(),used=new Set()
   for(let i=0;i<80*hz;i++){

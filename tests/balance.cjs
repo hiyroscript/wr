@@ -193,11 +193,11 @@ function chance({level,name,from,to}){
 
 // ---- The Racer Chaser ----
 
-// Four CPU drivers of the same level race each other. The player is only a stand-in far
+// Five CPU drivers of the same level race each other. The player is only a stand-in far
 // behind them, so that nobody leads who does not know how to get away.
 function chaser({level,seed}){
  const r=newRace({level,seed,wagon,sign,signal,cone,cart}),p=r.player
- lineup(r,seed);p.mind=mind(intelligence[level].units,seed+3*7919,circuit)
+ lineup(r,seed);p.mind=mind(intelligence[level].units,seed+4*7919,circuit)
  r.player={...p,s:-1e4,mind:null};r.rivals=[...r.cars]
  const out={level,seed,taken:0,calls:[],done:false}
  let holder=null,cop=null,call=null
@@ -220,7 +220,7 @@ function chaser({level,seed}){
 
 // ---- Steering alone ----
 
-// The comparison grid: the first four cars of the garage, no ultimates, 120 steps a second.
+// The comparison grid: the first five cars of the garage, no ultimates, 120 steps a second.
 // It ran over eight phases of the old drivers. These eight seeds take their place.
 const grids=[11,22,33,44,55,66,77,88]
 function steering({level,seed}){
@@ -281,10 +281,10 @@ async function main(){
   for(let i=0;i<n;i++)for(let level=0;level<4;level++)for(const player in players)if(player!=='steering only')jobs.push({level,player,seed:101+i})
   const all=await spread('race',jobs)
   console.log(`\nWhole races with every ultimate, ${n} for each pair of level and player`)
-  table([['places 1/2/3/4 of the player',...names],...Object.keys(players).filter(p=>p!=='steering only').map(p=>[p,...names.map((_,l)=>{const v=all.filter(x=>x.player===p&&x.level===l);return [1,2,3,4].map(k=>v.filter(x=>x.place===k).length).join('/')})])])
+  table([['places 1/2/3/4/5 of the player',...names],...Object.keys(players).filter(p=>p!=='steering only').map(p=>[p,...names.map((_,l)=>{const v=all.filter(x=>x.player===p&&x.level===l);return [1,2,3,4,5].map(k=>v.filter(x=>x.place===k).length).join('/')})])])
   table([['mean time of the player',...names],...Object.keys(players).filter(p=>p!=='steering only').map(p=>[p,...names.map((_,l)=>mean(all.filter(x=>x.player===p&&x.level===l),x=>x.time).toFixed(1))])])
   console.log()
-  const by=names.map((_,l)=>all.filter(v=>v.level===l)),cars=l=>3*by[l].length
+  const by=names.map((_,l)=>all.filter(v=>v.level===l)),cars=l=>by[l].reduce((n,x)=>n+x.rivals.length,0)
   const kind=(v,who,what)=>sum(v,x=>x.moves[who][what])/sum(v,x=>x.near[who][what])*60
   table([['for each rival in a race',...names],
    ['finish time in s',...by.map(v=>mean(v,x=>mean(x.rivals,t=>t)).toFixed(2))],
@@ -309,7 +309,7 @@ async function main(){
   const n=Number(a)||24,all=await spread('chaser',Array.from({length:4*n},(_,i)=>({level:i%4,seed:1+Math.floor(i/4)})))
   const by=names.map((_,l)=>all.filter(v=>v.level===l)),calls=by.map(v=>v.flatMap(x=>x.calls)),caught=calls.map(v=>v.filter(c=>c.hits.length))
   const middle=list=>list.length?list.sort((x,y)=>x-y)[Math.floor(list.length/2)].toFixed(1):'–'
-  console.log(`\nThe Racer Chaser at ${(3.6*chaserSpeed).toFixed(1)} km/h ${circuit==='kumo'?'on Kumo':'in the city'}, ${n} races of four CPU drivers on every level`)
+  console.log(`\nThe Racer Chaser at ${(3.6*chaserSpeed).toFixed(1)} km/h ${circuit==='kumo'?'on Kumo':'in the city'}, ${n} races of five CPU drivers on every level`)
   table([['',...names],
    ['summoned in a race',...calls.map(v=>(v.length/n).toFixed(1))],
    ['caught first place',...calls.map((v,l)=>`${caught[l].length} of ${v.length}`)],
@@ -323,9 +323,9 @@ async function main(){
  }
  if(wants('steering')){
   const all=await spread('steering',names.flatMap((_,level)=>grids.map(seed=>({level,seed}))))
-  console.log('\nSteering alone against the first four cars without ultimates, seeds '+grids.join(', '))
+  console.log('\nSteering alone against the first five cars without ultimates, seeds '+grids.join(', '))
   table([['',...names],['place',...names.map((_,l)=>all.filter(v=>v.level===l).map(v=>v.place).join(' '))],
-   ['seconds behind the next, the last',...names.map((_,l)=>{const v=all.filter(x=>x.level===l),s=v.map(x=>[...x.gaps].sort((a,b)=>a-b));return mean(s,g=>g[0]).toFixed(1)+' '+mean(s,g=>g[2]).toFixed(1)})]])
+   ['seconds behind the next, the last',...names.map((_,l)=>{const v=all.filter(x=>x.level===l),s=v.map(x=>[...x.gaps].sort((a,b)=>a-b));return mean(s,g=>g[0]).toFixed(1)+' '+mean(s,g=>g.at(-1)).toFixed(1)})]])
   console.log('time of the player',mean(all,v=>v.time).toFixed(2))
  }
  if(part==='trace'){
@@ -341,7 +341,7 @@ async function main(){
  }
  if(wants('cost')){
   // One at a time, so that nothing else gets in the way.
-  const grid=[['without an autopilot',[0,1,2,3]],['with an autopilot',[0,5,6,8]],['player on autopilot',[5,2,7,9]]]
+  const grid=[['without an autopilot',[0,1,2,3,4]],['with an autopilot',[0,5,6,8,1]],['player on autopilot',[5,2,7,9,1]]]
   const all=await spread('cost',grid.flatMap(([,seats])=>[{level:3,seats},...names.map((_,level)=>({level,seats}))]),1)
   console.log('\nMilliseconds for a second of the race (longest single step)')
   table([['',...names],...grid.map(([name],i)=>[name,...names.map((_,l)=>{const v=all[i*5+1+l];return `${v.ms.toFixed(2)} (${v.worst.toFixed(1)})`})])])

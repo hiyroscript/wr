@@ -7,7 +7,7 @@ function scene(circuit='city'){
  r.time=10
  r.cars.forEach((c,i)=>{
   seat(c,i)
-  const s=[0,-6,6,13][i],x=[0,-3,3,0][i],a=road(s).angle
+  const s=[0,-6,6,13,-300][i],x=[0,-3,3,0,0][i],a=road(s).angle
   Object.assign(c,{s,x,heading:a,view:a,course:a,input:{},mind:null})
  })
  return r

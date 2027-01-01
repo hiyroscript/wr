@@ -243,9 +243,10 @@ function makeWorld(circuit){
   box(P,side*(8.23+reach)/2,-.54,0,reach-8.23,.47,.67,0x74788b,0x434c64,0xb1bccc)
   beam(P(side*8.3,-1.18),P(side*(reach-.12),-.4),.15,0x606582)
  }
- // Grid rectangles, chevrons and trackside wayfinding.
+ // Grid rectangles in the lanes where newRace() lines up the cars, chevrons and trackside
+ // wayfinding.
  for(let s=-6;s>=-84;s-=6){
-  const P=(x,z=0)=>paint(s,x,z),x=s%12===0?-1.65:1.65
+  const P=(x,z=0)=>paint(s,x,z),x=s%12===0?1.65:-1.65
   quad(P(x-1.5),P(x+1.5),P(x+1.5,.18),P(x-1.5,.18),white)
   for(let dir of [-1,1]){
    const a=x+dir*1.5

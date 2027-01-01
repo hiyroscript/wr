@@ -147,7 +147,7 @@ const checks={
   let v=await look(p)
   await p.touchscreen.tap(v.stops[3].x,v.stops[3].y);await start(p,tap,'kumo')
   await p.waitForFunction(()=>window.peek().time>.5,null,{timeout:60000})
-  assert.deepEqual(await minds(),[1331,1331,1331])
+  assert.deepEqual(await minds(),[1331,1331,1331,1331])
   assert.equal(await circuit(),'kumo')
   await picture(p,'race brutal')
   const end=async()=>{
@@ -169,14 +169,14 @@ const checks={
   await picture(p,'home again')
   await p.touchscreen.tap(v.stops[0].x,v.stops[0].y);await start(p,tap)
   await p.waitForFunction(()=>window.peek().time>.5,null,{timeout:60000})
-  assert.deepEqual(await minds(),[1000,1000,1000])
+  assert.deepEqual(await minds(),[1000,1000,1000,1000])
   // A tap anywhere else on the result still starts the next race on the same level.
   await end();await p.touchscreen.tap(195,700);await p.waitForTimeout(200)
-  v=await look(p);assert.ok(!v.home&&!await p.evaluate(()=>window.peek().done));assert.deepEqual(await minds(),[1000,1000,1000])
+  v=await look(p);assert.ok(!v.home&&!await p.evaluate(()=>window.peek().done));assert.deepEqual(await minds(),[1000,1000,1000,1000])
   // The other button keeps the level too.
   await p.waitForFunction(()=>window.peek().time>.5,null,{timeout:60000});await end();await other.tap();await p.waitForTimeout(350)
   v=await look(p);assert.ok(v.home&&v.tracks);await tap(v.kumo.x,v.kumo.y);await p.waitForTimeout(200)
-  assert.ok(!(await look(p)).home&&await circuit()==='kumo');assert.deepEqual(await minds(),[1000,1000,1000])
+  assert.ok(!(await look(p)).home&&await circuit()==='kumo');assert.deepEqual(await minds(),[1000,1000,1000,1000])
   await close()
  },
  async 'the circle for the item sits next to the ultimate, and a tap on it never steers'(browser){

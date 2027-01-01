@@ -152,16 +152,16 @@ function car(s,x){
  const heading=road(s).angle
  return {s,x,model:0,hitbox:null,travel:0,v:0,heading,course:heading,view:heading,yaw:0,lock:0,steer:0,slide:0,slip:0,shove:0,roll:0,sway:0,pitch:0,dive:0,rumble:0,bump:0,blocked:0,propped:0,fuel:1,spent:false,oiled:false,boost:false,boostHeld:false,flame:0,surge:0,blaze:0,petals:0,pallor:0,shell:0,veil:0,finishTime:null,ultimateAt:cooldown,ultimateStart:0,ultimateEnd:0,item:null,itemAt:-9,rate:1,struckAt:-9,spin:0,spinWay:1,drainAt:0,canTeleport:false,canPlant:false,ghost:false,light:null,stood:false,leaks:0,leakedAt:-9,slick:0,plan:null,warpedAt:-9,wreckedAt:-9,respawnAt:0,blinkEnd:0}
 }
-// Four racers line up in staggered boxes. The player starts from the back.
+// Five racers line up in staggered boxes. The player starts from the back.
 // Rivals use the same controls as the player, and each has a mind of its own. LEVEL is
 // how well they think and SEED makes a race of theirs come out the same again. WAGON is the
 // police wagon, SIGN the stop sign, CONE the traffic cone and CART the shopping cart, for their
 // hitboxes, and SIGNAL the traffic light. Without one there is no such item in the bubbles.
 function newRace({circuit='city',level=0,seed=Math.floor(Math.random()*2**31),wagon=null,sign=null,signal=null,cone=null,cart=null,horn=null}={}){
  course=circuits[circuit]
- const player=car(-24,-1.65)
- const rivals=[[-18.5,1.65],[-12.5,-1.65],[-6.5,1.65]].map(([s,x])=>car(s,x))
- return brief({circuit,time:-3,player,rivals,cars:[player,...rivals],puddles:[],sword:null,wagon:wagon&&wagon.hitbox,placard:sign&&sign.hitbox,chaser:null,signs:[],pylon:cone&&cone.hitbox,cones:[],horn:!!horn,waves:[],trolley:cart&&cart.hitbox,carts:[],signal:!!signal,light:null,opened:0,missiles:[],bubbles:bubbleRows.flatMap(s=>bubbleLanes.map(x=>({s,x,by:null,takenAt:-refilling,backAt:-refilling,ahead:0}))),splits:[],clock:0,place:4,won:false,done:false,contacts:{},shake:0},level,seed)
+ const player=car(-30,-1.65)
+ const rivals=[[-24.5,1.65],[-18.5,-1.65],[-12.5,1.65],[-6.5,-1.65]].map(([s,x])=>car(s,x))
+ return brief({circuit,time:-3,player,rivals,cars:[player,...rivals],puddles:[],sword:null,wagon:wagon&&wagon.hitbox,placard:sign&&sign.hitbox,chaser:null,signs:[],pylon:cone&&cone.hitbox,cones:[],horn:!!horn,waves:[],trolley:cart&&cart.hitbox,carts:[],signal:!!signal,light:null,opened:0,missiles:[],bubbles:bubbleRows.flatMap(s=>bubbleLanes.map(x=>({s,x,by:null,takenAt:-refilling,backAt:-refilling,ahead:0}))),splits:[],clock:0,place:1+rivals.length,won:false,done:false,contacts:{},shake:0},level,seed)
 }
 
 // Race time starts at GO and stops while paused.
@@ -1422,7 +1422,7 @@ function space(r,a,b){
 
 // CPU Intelligence. These whole numbers are the only measure of how well the rivals
 // think, and each is exactly a tenth more than the one before. They never touch a car:
-// all four always have the same engine, grip, tank and ultimates.
+// all of them always have the same engine, grip, tank and ultimates.
 const intelligence=[['Easy',1000],['Medium',1100],['Hard',1210],['Brutal',1331]].map(([name,units])=>({name,units}))
 // Every real decision draws one of 100,000 equally likely numbers. Below this limit
 // the driver finds the best plan that it can see and carries it out. From the limit on
@@ -1464,7 +1464,7 @@ function refresh(c){
  m.calls.clear()
  Object.assign(m,blank(),{refills:refills+1,uses,items,model:c.model,hitbox:c.hitbox})
 }
-// Give the three rivals in race R their level and an empty head each. The seats, the
+// Give the rivals in race R their level and an empty head each. The seats, the
 // draw and everything else about the race stay as they are.
 function brief(r,level=r.level,seed=r.seed){
  r.level=clamp(Math.round(level)||0,0,intelligence.length-1);r.seed=seed

@@ -14,15 +14,15 @@ function place(c,s,x=c.x,v=c.v){
  const {angle}=road(s)
  return Object.assign(c,{s,x,v,heading:angle,course:angle,view:angle,lock:0,yaw:0,slip:0})
 }
-// Four cars at the given places, with nobody behind the wheel yet. They drive straight
+// Up to four cars at the given places, with nobody behind the wheel yet. They drive straight
 // on until they get other INPUT, and never use an ultimate. Cars that are not given are
-// far away. HUMAN says which of them the player drives.
+// far away, and the fifth always is. HUMAN says which of them the player drives.
 function scene(spots,{time=80,human=0,order=[0,1,2,3]}={}){
  const r=newRace({level:brutal,seed:1})
  r.time=time
- for(const i of order){
+ for(const i of [...order,4]){
   const {model=truck,s,x=0,v=58,...more}=spots[i]||{s:Math.min(...spots.map(q=>q.s))-900-60*i}
-  const c=r.cars[order.indexOf(i)]
+  const c=r.cars[i<4?order.indexOf(i):4]
   seat(c,model)
   Object.assign(place(c,s,x,v),{mind:null,input:{},ultimateAt:1e9},more)
  }
@@ -159,9 +159,9 @@ test('a level changes nobody’s car, and every rival gets the same one',()=>{
 
 test('a race can be started without a word, and then the rivals are on Easy',()=>{
  const r=newRace()
- assert.ok(r.level===0&&r.rivals.length===3&&r.rivals.every(c=>c.mind.units===1000))
- assert.equal(new Set(r.rivals.map(c=>c.mind.seed)).size,3,'each with a head of its own')
- assert.equal(newRace({level:3}).rivals[2].mind.units,1331)
+ assert.ok(r.level===0&&r.rivals.length===4&&r.rivals.every(c=>c.mind.units===1000))
+ assert.equal(new Set(r.rivals.map(c=>c.mind.seed)).size,4,'each with a head of its own')
+ assert.equal(newRace({level:3}).rivals[3].mind.units,1331)
 })
 
 test('nobody thinks before GO, and a race that stands still goes nowhere',()=>{
@@ -350,7 +350,7 @@ test('with every way blocked a driver waits, and it goes as soon as there is roo
  const r=scene([{s:last+16,x:-4.6,v:50},{s:last,x:0,v:58},{s:last+16,x:0,v:50},{s:last+16,x:4.6,v:50}]),c=wake(r.cars[1])
  let least=99
  r.log=[]
- drive(r,3,()=>{r.cars.forEach((q,i)=>{if(q!==c)place(q,q.s,[-4.6,0,0,4.6][i],50)});least=Math.min(least,gap(r.cars[2],c));assert.ok(!Object.entries(r.contacts).some(([k,t])=>t===.35&&least>4.6))})
+ drive(r,3,()=>{r.cars.forEach((q,i)=>{if(q!==c)place(q,q.s,[-4.6,0,0,4.6,0][i],50)});least=Math.min(least,gap(r.cars[2],c));assert.ok(!Object.entries(r.contacts).some(([k,t])=>t===.35&&least>4.6))})
  assert.ok(c.s<r.cars[2].s&&Math.abs(c.v-50)<8,'it is still behind them')
  // One of them drops back.
  drive(r,7,()=>{r.cars.forEach((q,i)=>{if(q!==c)place(q,q.s,[-4.6,0,0,4.6][i],i===3?42:50)})})
@@ -741,7 +741,7 @@ test('a driver holds its boost behind a bumper and lets go before a tight bend',
  // must not burn its tank against them.
  const stuck=scene([{s:last+5.6,x:-4.6,v:50},{s:last,v:50},{s:last+5.6,v:50},{s:last+5.6,x:4.6,v:50}]),c=wake(stuck.cars[1])
  let on=0
- drive(stuck,3,()=>{stuck.cars.forEach((q,i)=>{if(q!==c)place(q,q.s,[-4.6,0,0,4.6][i],50)});if(c.boost&&stuck.cars.some(q=>q!==c&&gap(q,c)<8))on++})
+ drive(stuck,3,()=>{stuck.cars.forEach((q,i)=>{if(q!==c)place(q,q.s,[-4.6,0,0,4.6,0][i],50)});if(c.boost&&stuck.cars.some(q=>q!==c&&Math.abs(gap(q,c))<8))on++})
  assert.ok(on<60,`boosted for ${on/120} seconds with nowhere to go`)
  // With an empty road it gets going at once.
  const free=scene([{s:last+900},{s:last,v:20}]),d=wake(free.cars[1])
@@ -785,7 +785,7 @@ test('a car that has finished rolls on and leaves everybody alone',()=>{
 
 test('the same seed gives the same race, and the frame rate does not change its character',()=>{
  const run=(hz,level=2)=>{
-  const r=newRace({level,seed:11});r.cars.forEach((c,i)=>{seat(c,[turtle,truck,cloud,box][i]);c.ultimateAt=1e9})
+  const r=newRace({level,seed:11});r.cars.forEach((c,i)=>{seat(c,[turtle,truck,cloud,box,gray][i]);c.ultimateAt=1e9})
   let i=0
   while(r.time<70){const dt=hz==='mixed'?[1/120,1/60,1/90,1/240][i++%4]:1/hz;step(r,basic(r.player),dt)}
   return r
@@ -850,7 +850,7 @@ test('all four levels race through the loop of Kumo without a scrape, and the sm
   let least=99,most=0,rail=0
   const start=r.time
   while(r.rivals.some(c=>c.s<2*lapLength)&&r.time<140){
-   place(r.player,-24,-1.65,0);r.player.ghost=true
+   place(r.player,-30,-1.65,0);r.player.ghost=true
    const before=r.rivals.map(c=>c.s)
    step(r,0,1/60)
    r.rivals.forEach((c,i)=>{
@@ -862,7 +862,7 @@ test('all four levels race through the loop of Kumo without a scrape, and the sm
   }
   assert.ok([...loops.values()].every(n=>n>=2),'twice round the loop')
   assert.ok(rail<30&&most<7.4&&least>38,`${rail} ${most} ${least}`)
-  return r.rivals.reduce((t,c)=>t+r.time-start-(c.s-2*lapLength)/60,0)/3
+  return r.rivals.reduce((t,c)=>t+r.time-start-(c.s-2*lapLength)/60,0)/r.rivals.length
  })
  assert.ok(times[0]>times[1]&&times[1]>times[3]&&times[2]>times[3],times.join())
  newRace()

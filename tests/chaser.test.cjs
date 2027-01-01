@@ -54,20 +54,20 @@ const wake=(c,level=3,seed=1,circuit='city')=>{c.mind=mind(intelligence[level].u
 function seedFor(level,key,sound,circuit,pick=()=>true){
  for(let seed=1;;seed++){const call=judge(mind(intelligence[level].units,seed,circuit),key,0);if(call.sound===sound&&pick(call.pick))return seed}
 }
-// Four CPU drivers, and nobody who stands about at the start.
+// Five CPU drivers, and nobody who stands about at the start.
 function field(circuit,level,seed){
  const r=newRace({circuit,level,seed,wagon,sign:garage.sign}),p=r.player
  r.cars.forEach((c,i)=>seat(c,(seed*3+i*(1+seed%3))%garage.length))
- p.mind=mind(intelligence[level].units,seed+7919*3,circuit)
+ p.mind=mind(intelligence[level].units,seed+7919*4,circuit)
  r.player={...p,s:-1e4,mind:null};r.rivals=r.cars.slice()
  return r
 }
 
-both('second, third and fourth place can get it and first place cannot, player and CPU alike',circuit=>{
+both('every place but the first can get it, player and CPU alike',circuit=>{
  // The luck of the draw is on its side here. Whoever cannot get it has a stop sign.
  const seed=drawing('chaser')
- for(const row of bubbleRows)for(const place of [1,2,3,4])for(const i of [0,2]){
-  const spots=[0,1,2,3].map(j=>({s:j===i?row-6:0,x:j===i?4.3:0}))
+ for(const row of bubbleRows)for(const place of [1,2,3,4,5])for(const i of [0,2]){
+  const spots=[0,1,2,3,4].map(j=>({s:j===i?row-6:0,x:j===i?4.3:0}))
   let ahead=place-1
   spots.forEach((q,j)=>{if(j!==i)q.s=ahead-->0?row+200+40*j:row-300-40*j})
   const r=scene(circuit,spots,{bubbles:true,seed}),c=r.cars[i]
@@ -387,14 +387,14 @@ both('the end of a race takes the item and the Racer Chaser away, and a new one 
 })
 
 both('it never has a place, and changes neither the result nor the number of racers',circuit=>{
- // Four racers hold their lanes to the end, once with it and once without. They keep to one
+ // Five racers hold their lanes to the end, once with it and once without. They keep to one
  // side, so that it can get by.
  const [on,off]=[true,false].map(there=>{
-  const start=finish-900,r=scene(circuit,[{s:start,x:-5,v:52},{s:start+60,x:-5,v:53},{s:start+30,x:-5,v:51},{s:start-30,x:-5,v:54}])
+  const start=finish-900,r=scene(circuit,[{s:start,x:-5,v:52},{s:start+60,x:-5,v:53},{s:start+30,x:-5,v:51},{s:start-30,x:-5,v:54},{s:start+90,x:-5,v:52}])
   const places=[],back=r.cars[3]
   if(there)out(r,back,start-60)
   // It may overtake everybody and cross the line itself.
-  run(r,25,()=>{if(r.chaser&&!r.chaser.goneAt)place(r.chaser,r.chaser.s,4,chaserSpeed);places.push(r.place,...r.cars.map(c=>rank(r,c)));assert.equal(r.cars.length,4);assert.ok(!r.cars.includes(r.chaser)&&!r.rivals.includes(r.chaser));if(r.chaser)assert.equal(r.chaser.finishTime,null);return !r.done})
+  run(r,25,()=>{if(r.chaser&&!r.chaser.goneAt)place(r.chaser,r.chaser.s,4,chaserSpeed);places.push(r.place,...r.cars.map(c=>rank(r,c)));assert.equal(r.cars.length,5);assert.ok(!r.cars.includes(r.chaser)&&!r.rivals.includes(r.chaser));if(r.chaser)assert.equal(r.chaser.finishTime,null);return !r.done})
   assert.ok(r.done)
   return {places,times:r.cars.map(c=>c.finishTime),won:r.won,clock:r.clock,splits:r.splits,time:r.time}
  })

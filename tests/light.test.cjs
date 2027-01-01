@@ -50,10 +50,10 @@ both('a bubble holds one of the three items at random, and everybody can have a 
  const row=bubbleRows[0],found={sign:0,chaser:0,light:0}
  for(let seed=1;seed<=300;seed++)found[run(scene(circuit,[{s:row-5,x:4.3},{s:row+300}],{bubbles:true,seed}),.15).player.item]++
  assert.ok(Object.values(found).every(n=>n>70&&n<130),JSON.stringify(found))
- // First place gets it as well, and so do all four at the same time.
+ // First place gets it as well, and so do all five at the same time.
  let all=false
  for(let seed=1;seed<400&&!all;seed++){
-  const r=run(scene(circuit,[-4.3,4.3].flatMap(x=>bubbleRows.slice(0,2).map(s=>({s:s-6,x}))),{bubbles:true,seed}),.2)
+  const r=run(scene(circuit,[-4.3,4.3].flatMap(x=>bubbleRows.slice(0,3).map(s=>({s:s-6,x}))),{bubbles:true,seed}),.2)
   all=r.cars.every(c=>c.item==='light')
  }
  assert.ok(all)
@@ -87,10 +87,10 @@ both('everybody but its user gets a light: three seconds of green, yellow and re
 
 both('whoever still moves when it is red explodes, and is back two seconds after the light is gone',circuit=>{
  const r=use(scene(circuit,[{s:300},{s:500},{s:700,v:30}])),born=r.time,went=[]
- // Two of them drive on, and the player stops.
+ // Three of them drive on, and the player stops.
  r.cars[1].item='sign'
  run(r,12,()=>{for(const c of r.cars)if(c.wreckedAt===r.time)went.push([c,r.time-born,c.respawnAt-born])},()=>age(r)>1)
- assert.deepEqual(went.map(([c])=>r.cars.indexOf(c)).sort(),[1,2])
+ assert.deepEqual(went.map(([c])=>r.cars.indexOf(c)).sort(),[1,2,4])
  for(const [c,at,back] of went){
   assert.ok(Math.abs(at-2*dwell)<2*tick,`${at}`)
   assert.ok(Math.abs(back-(3*dwell+dimming+2))<1e-6,`${back}`)
@@ -164,7 +164,7 @@ both('nobody who has finished gets one, and the end of the race takes it away',c
  assert.ok(r.player.finishTime!==null&&r.player.light===null&&r.player.wreckedAt<0)
  assert.ok(r.done&&r.light===null&&r.cars.every(c=>c.light===null))
  // With nobody left to stop it is of no use.
- const alone=scene(circuit,[{item:'light',s:300},...[1,2,3].map(i=>({s:finish+20*i,finishTime:19}))]);assert.ok(!canSummon(alone)&&!summon(alone))
+ const alone=scene(circuit,[{item:'light',s:300},...[1,2,3,4].map(i=>({s:finish+20*i,finishTime:19}))]);assert.ok(!canSummon(alone)&&!summon(alone))
 })
 
 both('a wreck of another kind keeps its light, and comes back to it blinking',circuit=>{
@@ -248,7 +248,7 @@ both('in whole races the CPU drivers use it, most of them stop, and every race i
  let uses=0,faced=0,booms=0
  const go=seed=>{
   const r=newRace({circuit,level:3,seed,wagon,sign:garage.sign,signal:garage.signal}),p=r.player,trail=[]
-  r.cars.forEach((c,i)=>seat(c,(seed*3+i*(1+seed%3))%garage.length));p.mind=mind(intelligence[3].units,seed+7919*3,circuit)
+  r.cars.forEach((c,i)=>seat(c,(seed*3+i*(1+seed%3))%garage.length));p.mind=mind(intelligence[3].units,seed+7919*4,circuit)
   r.player={...p,s:-1e4,mind:null};r.rivals=r.cars.slice()
   let last=null,i=0
   for(;i<400*hz&&r.cars.some(c=>c.finishTime===null);i++){
