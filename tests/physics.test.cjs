@@ -2077,7 +2077,7 @@ test('the missile stays in the car until the second tap, and is gone if there is
  assert.equal(activateUltimate(swap),'missile')
  assert.equal(swap.missiles[0].target,two)
  // The button follows the same rule, and says so.
- assert.match(html,/ultimate\.disabled=!!p\.respawnAt\|\|\(active\?!tapAgain\(race,p\):left>0\)/)
+ assert.match(html,/ultimate\.disabled=!!p\.respawnAt\|\|!!p\.spin\|\|\(active\?!tapAgain\(race,p\):left>0\)/)
  assert.match(html,/active&&missile\?p\.armed\?'LAUNCH':'MISSILE'/)
 })
 

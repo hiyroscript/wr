@@ -101,8 +101,8 @@ button:active{transform:scale(.95)}
 #ultimate.missile b{font-size:calc(var(--pedal)*.1)}
 #ultimate #stolen{position:absolute;bottom:108%;pointer-events:none;color:var(--cyan);font:700 calc(var(--pedal)*.24)/1 Condensed,sans-serif;filter:var(--hudShadow);transform:skew(-9deg)}
 /* The item waits left of the ultimate. The ring is dim while there is nothing to use. It is
-   red for a stop sign, yellow for a Red Light, orange for a traffic cone, and turns from red to
-   blue and back for the Racer Chaser. */
+   red for a stop sign, yellow for a Red Light, orange for a traffic cone, silver for a shopping
+   cart, and turns from red to blue and back for the Racer Chaser. */
 #item{
  right:calc(var(--inset) + var(--pedal)*.82 + clamp(8px,1.6vmin,18px));
  bottom:calc(var(--lift) + var(--pedal)*.862 + clamp(12px,2.4vmin,24px));
@@ -115,8 +115,9 @@ button:active{transform:scale(.95)}
 #item canvas{display:none;width:92%;pointer-events:none;transform:translate(5%,-7%)}
 #item.light{--ring:#ffc21c}
 #item.cone{--ring:#ff8420}
-#item #placard,#item #lantern,#item #pylon{width:100%;transform:none}
-#item.chaser #badge,#item.sign #placard,#item.light #lantern,#item.cone #pylon{display:block}
+#item.cart{--ring:#dbe6f2}
+#item #placard,#item #lantern,#item #pylon,#item #trolley{width:100%;transform:none}
+#item.chaser #badge,#item.sign #placard,#item.light #lantern,#item.cone #pylon,#item.cart #trolley{display:block}
 #item:disabled canvas{opacity:.6;filter:saturate(.4)}
 #prize{
  right:calc(var(--inset) + var(--pedal)*.82 + clamp(8px,1.6vmin,18px));
@@ -515,7 +516,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 </style>
 </head>
 <body>
-<main id="game" class="home" aria-label="Sunset Sprint. Three laps. Four racers. A box draws your car at random before the countdown, and no two racers share a car. You drive the car nearest the camera. Your opponents are marked CPU 1, CPU 2 and CPU 3. They race each other as hard as they race you, and CPU Intelligence on the first screen sets how well they think: Easy, Medium, Hard or Brutal. Their cars are never faster than yours. Hold the left or right half of the screen, the arrow keys, or A and D to steer. Press either brake pedal, the down arrow or S to brake, and brake in a turn to powerslide. Hold the flame button, the up arrow or W to boost. Emptying the boost bar locks it until it refills. Every car charges its ultimate in 60 seconds. Tap ULT or press E for 10% extra speed for 15 seconds. The red coupe catches fire immediately. Its fire bursts missiles and burns off oil. The cloud car fades until it is half transparent, and no car can hit it or be hit by it. Flowers, the brown circle, oil, missiles and the sword pass it by as well. It fades back in just before it turns solid again. Cars explode if they touch the burning coupe, or if the cloud car is inside them when it turns solid again. They respawn one second later and blink for three seconds, in which nothing can hurt them. If one of them is still inside another car after that, the other car explodes. In the black car, tap again while active to teleport forward once. Any car that it lands in explodes, but a raised green shield, the burning coupe or a missile destroys the black car instead. The flower monster truck carries a large pink circle. Pink flowers block the view of other drivers and Monster Luau takes over their music while they are inside, unless they have a green shield up, are a ghost or drive on autopilot. The cardboard box car carries a brown circle. Rivals inside see everything but their own car in grayscale. Every second, each rival with more than 5 seconds of active ultimate time or stored charge loses 5 seconds. The box car adds that time to its active ultimate. The turtle car raises a green shield that rivals bounce off. Fire, flowers, drain, oil, missiles and the sword cannot harm it. The shield blinks for its last three seconds and still protects. A cloud car that turns solid inside the shield or the burning coupe explodes instead. The violet car drives itself until its ultimate ends. It avoids every car, barrier, puddle and sword, except for a ghost and a black car that teleports into it. It dodges missiles as well, but they keep coming back and can catch up with it. It boosts whenever it can, for 15% extra speed, but ignores your controls. The gray car leaks a puddle of oil behind it right away, with 10 seconds left and with 5 seconds left. Whoever drives on one drags it along, and for 5 seconds left and right are swapped for them and their boost stays empty. In the blue hot rod, tap again while active to call in a missile. It flies in over your roof, locks on to the next car ahead and blows it up, or the first car behind if nobody is ahead. If it loses that car, or after 15 seconds, it explodes without hurting anyone. A green shield or the burning coupe stops it as well. A blue and yellow glow at the bottom of the screen means that a missile is after you. In the flying clock car, a yellow circle appears on the road just ahead of the next racer. Tap again to plant a sword in it. The first rival to drive through picks it up, and it ends in the roof of their car until the clock car's ultimate is over. It turns their own ultimate around: the red coupe explodes, the blue hot rod is hit by its own missile, the black car jumps backwards, the truck is caught in its own flowers, the box car loses the seconds that it has gained and would gain, the gray car slides on its own oil and the violet autopilot shuts down. A shield or a ghost makes the sword disappear. With nobody in front, it goes through the clock car's own roof and makes its ultimate last 15 seconds longer. Mystery bubbles hang over the road in rows of three, and each one is back ten seconds after somebody took it. Drive through one to get an item at random, unless you still hold one: a stop sign, a traffic cone, a Red Light or the Racer Chaser. It waits in the round button left of the ultimate, and a wreck does not cost you the item. Tap the button or press Q to use it. Any number of racers can have a stop sign at the same time. It fades in on the road behind you, in the middle of a red circle, and fades away after 15 seconds. Everybody else who drives through the circle has 20% less speed until they leave it. The sign itself is solid. Whoever runs into it loses about half their speed and is thrown to the side. A green shield, a ghost and a blinking car pass through both. Any number of racers can have a traffic cone at the same time too, and as many as they like can stand on the road. It fades in on the road right behind your car and fades away after 15 seconds. It is a barrier: nobody can drive through it, not you, a green shield, a ghost, a blinking car or the Racer Chaser. Whoever drives straight into it stops dead and has to steer away from it, to either side, and whoever clips it loses less speed. There is only one Racer Chaser in a race at a time, first place does not get it and cannot summon it. A police car without a driver appears behind you, fades in and hunts whoever is in first place, and once that racer has finished, whoever comes next. Every racer who touches it explodes, except for you. It drives around the others. Oil, fire, missiles, the sword and circles do nothing to it. Only a raised green shield stops it, and ghosts and blinking cars pass through it. It leaves when it loses its target, and when you take the lead. A red and blue glow at the bottom of the screen means that a Racer Chaser is close behind you. It is faint if the Racer Chaser is your own. Any number of racers can have a Red Light, but only one can be in use at a time. A traffic light fades in in front of every racer except for the one who used it. It is green for 3 seconds, then yellow for 3 seconds, then red for 3 seconds, and then it fades away. Whoever still moves while it is red explodes, and is back two seconds after the light is gone. A stop from full speed takes longer than the light is yellow, and longer still in a bend, where the brakes make the car slide. So brake while it is still green if you are fast, until you stand still, and stay there until the light fades away. A raised green shield, a ghost and a blinking car can drive on, but only for as long as that lasts. CPU cars use their ultimates and all four items too, and can blow you up. Only acceleration is automatic. Steer through every bend and away from barriers.">
+<main id="game" class="home" aria-label="Sunset Sprint. Three laps. Four racers. A box draws your car at random before the countdown, and no two racers share a car. You drive the car nearest the camera. Your opponents are marked CPU 1, CPU 2 and CPU 3. They race each other as hard as they race you, and CPU Intelligence on the first screen sets how well they think: Easy, Medium, Hard or Brutal. Their cars are never faster than yours. Hold the left or right half of the screen, the arrow keys, or A and D to steer. Press either brake pedal, the down arrow or S to brake, and brake in a turn to powerslide. Hold the flame button, the up arrow or W to boost. Emptying the boost bar locks it until it refills. Every car charges its ultimate in 60 seconds. Tap ULT or press E for 10% extra speed for 15 seconds. The red coupe catches fire immediately. Its fire bursts missiles and burns off oil. The cloud car fades until it is half transparent, and no car can hit it or be hit by it. Flowers, the brown circle, oil, missiles and the sword pass it by as well. It fades back in just before it turns solid again. Cars explode if they touch the burning coupe, or if the cloud car is inside them when it turns solid again. They respawn one second later and blink for three seconds, in which nothing can hurt them. If one of them is still inside another car after that, the other car explodes. In the black car, tap again while active to teleport forward once. Any car that it lands in explodes, but a raised green shield, the burning coupe or a missile destroys the black car instead. The flower monster truck carries a large pink circle. Pink flowers block the view of other drivers and Monster Luau takes over their music while they are inside, unless they have a green shield up, are a ghost or drive on autopilot. The cardboard box car carries a brown circle. Rivals inside see everything but their own car in grayscale. Every second, each rival with more than 5 seconds of active ultimate time or stored charge loses 5 seconds. The box car adds that time to its active ultimate. The turtle car raises a green shield that rivals bounce off. Fire, flowers, drain, oil, missiles and the sword cannot harm it. The shield blinks for its last three seconds and still protects. A cloud car that turns solid inside the shield or the burning coupe explodes instead. The violet car drives itself until its ultimate ends. It avoids every car, barrier, puddle and sword, except for a ghost and a black car that teleports into it. It dodges missiles as well, but they keep coming back and can catch up with it. It boosts whenever it can, for 15% extra speed, but ignores your controls. The gray car leaks a puddle of oil behind it right away, with 10 seconds left and with 5 seconds left. Whoever drives on one drags it along, and for 5 seconds left and right are swapped for them and their boost stays empty. In the blue hot rod, tap again while active to call in a missile. It flies in over your roof, locks on to the next car ahead and blows it up, or the first car behind if nobody is ahead. If it loses that car, or after 15 seconds, it explodes without hurting anyone. A green shield or the burning coupe stops it as well. A blue and yellow glow at the bottom of the screen means that a missile is after you. In the flying clock car, a yellow circle appears on the road just ahead of the next racer. Tap again to plant a sword in it. The first rival to drive through picks it up, and it ends in the roof of their car until the clock car's ultimate is over. It turns their own ultimate around: the red coupe explodes, the blue hot rod is hit by its own missile, the black car jumps backwards, the truck is caught in its own flowers, the box car loses the seconds that it has gained and would gain, the gray car slides on its own oil and the violet autopilot shuts down. A shield or a ghost makes the sword disappear. With nobody in front, it goes through the clock car's own roof and makes its ultimate last 15 seconds longer. Mystery bubbles hang over the road in rows of three, and each one is back ten seconds after somebody took it. Drive through one to get an item at random, unless you still hold one: a stop sign, a traffic cone, a shopping cart, a Red Light or the Racer Chaser. It waits in the round button left of the ultimate, and a wreck does not cost you the item. Tap the button or press Q to use it. Any number of racers can have a stop sign at the same time. It fades in on the road behind you, in the middle of a red circle, and fades away after 15 seconds. Everybody else who drives through the circle has 20% less speed until they leave it. The sign itself is solid. Whoever runs into it loses about half their speed and is thrown to the side. A green shield, a ghost and a blinking car pass through both. Any number of racers can have a traffic cone at the same time too, and as many as they like can stand on the road. It fades in on the road right behind your car and fades away after 15 seconds. It is a barrier: nobody can drive through it, not you, a green shield, a ghost, a blinking car or the Racer Chaser. Whoever drives straight into it stops dead and has to steer away from it, to either side, and whoever clips it loses less speed. First place does not get a shopping cart, but everybody else can, and as many as they like can be on the road. It fades in at the front of your car and rolls off straight ahead the way that your car points, faster than any car. It does not steer, so in a bend it runs into the barrier. The first rival that it hits spins round once and can neither steer, brake nor boost until then, nor use an ultimate or an item. It fades away once it has hit something, whatever that is. A green shield stops it, and ghosts and blinking cars pass through it. A white glow at the bottom of the screen means that one is rolling towards you from behind. There is only one Racer Chaser in a race at a time, first place does not get it and cannot summon it. A police car without a driver appears behind you, fades in and hunts whoever is in first place, and once that racer has finished, whoever comes next. Every racer who touches it explodes, except for you. It drives around the others. Oil, fire, missiles, the sword and circles do nothing to it. Only a raised green shield stops it, and ghosts and blinking cars pass through it. It leaves when it loses its target, and when you take the lead. A red and blue glow at the bottom of the screen means that a Racer Chaser is close behind you. It is faint if the Racer Chaser is your own. Any number of racers can have a Red Light, but only one can be in use at a time. A traffic light fades in in front of every racer except for the one who used it. It is green for 3 seconds, then yellow for 3 seconds, then red for 3 seconds, and then it fades away. Whoever still moves while it is red explodes, and is back two seconds after the light is gone. A stop from full speed takes longer than the light is yellow, and longer still in a bend, where the brakes make the car slide. So brake while it is still green if you are fast, until you stand still, and stay there until the light fades away. A raised green shield, a ghost and a blinking car can drive on, but only for as long as that lasts. CPU cars use their ultimates and all five items too, and can blow you up. Only acceleration is automatic. Steer through every bend and away from barriers.">
   <canvas id="world" aria-hidden="true"></canvas>
   <div class="vignette"></div>
   <div id="position" class="display">
@@ -523,7 +524,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     <div class="rank"><strong id="place">4</strong><span>/</span>4</div>
   </div>
   <div id="lap" class="display">LAP <b id="lapNow">1</b><span>/</span>3</div>
-  <canvas id="map" width="300" height="340" aria-label="Circuit map. You are yellow. CPU 1 is cyan, CPU 2 is pink and CPU 3 is orange. A small red and blue dot is the Racer Chaser, a small red octagon is a stop sign, and a small yellow triangle is a traffic cone."></canvas>
+  <canvas id="map" width="300" height="340" aria-label="Circuit map. You are yellow. CPU 1 is cyan, CPU 2 is pink and CPU 3 is orange. A small red and blue dot is the Racer Chaser, a small red octagon is a stop sign, a small yellow triangle is a traffic cone, and a small white square is a shopping cart."></canvas>
   <div class="distance">
     <div class="time display">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="14" r="8.5"/><path d="M10 2h4m-2 1v2m6.7 2.6 1.7-1.8M12 9.5V14l2.6 1.5"/></svg>
@@ -632,7 +633,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     </svg>
     <span id="cooldown">60</span><b id="ultLabel">ULT</b><small id="stolen" aria-hidden="true"></small>
   </button>
-  <button id="item" aria-label="Item" aria-keyshortcuts="Q" hidden disabled><canvas id="badge" width="320" height="200" aria-hidden="true"></canvas><canvas id="placard" width="256" height="256" aria-hidden="true"></canvas><canvas id="lantern" width="256" height="256" aria-hidden="true"></canvas><canvas id="pylon" width="256" height="256" aria-hidden="true"></canvas></button>
+  <button id="item" aria-label="Item" aria-keyshortcuts="Q" hidden disabled><canvas id="badge" width="320" height="200" aria-hidden="true"></canvas><canvas id="placard" width="256" height="256" aria-hidden="true"></canvas><canvas id="lantern" width="256" height="256" aria-hidden="true"></canvas><canvas id="pylon" width="256" height="256" aria-hidden="true"></canvas><canvas id="trolley" width="256" height="256" aria-hidden="true"></canvas></button>
   <div id="prize" class="display" role="status"></div>
   <svg class="hint" id="hintLeft" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 13 14 32l18 19M51 13 33 32l18 19"/></svg>
   <svg class="hint" id="hintRight" viewBox="0 0 64 64" aria-hidden="true"><path d="m32 13 18 19-18 19M13 13l18 19-18 19"/></svg>
@@ -7030,18 +7031,18 @@ function gap(a,b){
 }
 function car(s,x){
  const heading=road(s).angle
- return {s,x,model:0,hitbox:null,travel:0,v:0,heading,course:heading,view:heading,yaw:0,lock:0,steer:0,slide:0,slip:0,shove:0,roll:0,sway:0,pitch:0,dive:0,rumble:0,bump:0,blocked:0,propped:0,fuel:1,spent:false,oiled:false,boost:false,boostHeld:false,flame:0,surge:0,blaze:0,petals:0,pallor:0,shell:0,veil:0,finishTime:null,ultimateAt:cooldown,ultimateStart:0,ultimateEnd:0,item:null,itemAt:-9,rate:1,struckAt:-9,drainAt:0,canTeleport:false,canPlant:false,ghost:false,light:null,stood:false,leaks:0,leakedAt:-9,slick:0,plan:null,warpedAt:-9,wreckedAt:-9,respawnAt:0,blinkEnd:0}
+ return {s,x,model:0,hitbox:null,travel:0,v:0,heading,course:heading,view:heading,yaw:0,lock:0,steer:0,slide:0,slip:0,shove:0,roll:0,sway:0,pitch:0,dive:0,rumble:0,bump:0,blocked:0,propped:0,fuel:1,spent:false,oiled:false,boost:false,boostHeld:false,flame:0,surge:0,blaze:0,petals:0,pallor:0,shell:0,veil:0,finishTime:null,ultimateAt:cooldown,ultimateStart:0,ultimateEnd:0,item:null,itemAt:-9,rate:1,struckAt:-9,spin:0,spinWay:1,drainAt:0,canTeleport:false,canPlant:false,ghost:false,light:null,stood:false,leaks:0,leakedAt:-9,slick:0,plan:null,warpedAt:-9,wreckedAt:-9,respawnAt:0,blinkEnd:0}
 }
 // Four racers line up in staggered boxes. The player starts from the back.
 // Rivals use the same controls as the player, and each has a mind of its own. LEVEL is
 // how well they think and SEED makes a race of theirs come out the same again. WAGON is the
-// police wagon, SIGN the stop sign and CONE the traffic cone, for their hitboxes, and SIGNAL the
-// traffic light. Without one there is no such item in the bubbles.
-function newRace({circuit='city',level=0,seed=Math.floor(Math.random()*2**31),wagon=null,sign=null,signal=null,cone=null}={}){
+// police wagon, SIGN the stop sign, CONE the traffic cone and CART the shopping cart, for their
+// hitboxes, and SIGNAL the traffic light. Without one there is no such item in the bubbles.
+function newRace({circuit='city',level=0,seed=Math.floor(Math.random()*2**31),wagon=null,sign=null,signal=null,cone=null,cart=null}={}){
  course=circuits[circuit]
  const player=car(-24,-1.65)
  const rivals=[[-18.5,1.65],[-12.5,-1.65],[-6.5,1.65]].map(([s,x])=>car(s,x))
- return brief({circuit,time:-3,player,rivals,cars:[player,...rivals],puddles:[],sword:null,wagon:wagon&&wagon.hitbox,placard:sign&&sign.hitbox,chaser:null,signs:[],pylon:cone&&cone.hitbox,cones:[],signal:!!signal,light:null,opened:0,missiles:[],bubbles:bubbleRows.flatMap(s=>bubbleLanes.map(x=>({s,x,by:null,takenAt:-refilling,backAt:-refilling,ahead:0}))),splits:[],clock:0,place:4,won:false,done:false,contacts:{},shake:0},level,seed)
+ return brief({circuit,time:-3,player,rivals,cars:[player,...rivals],puddles:[],sword:null,wagon:wagon&&wagon.hitbox,placard:sign&&sign.hitbox,chaser:null,signs:[],pylon:cone&&cone.hitbox,cones:[],trolley:cart&&cart.hitbox,carts:[],signal:!!signal,light:null,opened:0,missiles:[],bubbles:bubbleRows.flatMap(s=>bubbleLanes.map(x=>({s,x,by:null,takenAt:-refilling,backAt:-refilling,ahead:0}))),splits:[],clock:0,place:4,won:false,done:false,contacts:{},shake:0},level,seed)
 }
 
 // Race time starts at GO and stops while paused.
@@ -7075,6 +7076,17 @@ function chaserWarning(r){
   side:clamp((hunter.x-p.x)*.09,-.35,.35),
   strength:presence(r)*(hunter.target===p?1:hunter.by===p?.3:.6)*(.6+.4*(1-behind/45))*Math.min(1,(45-behind)/4)
  }
+}
+// Nor a shopping cart. It warns whoever is in its way, and the more so the closer it is.
+function cartWarning(r){
+ const p=r.player
+ if(p.respawnAt||p.finishTime!==null||r.done)return
+ let best
+ for(const b of r.carts){
+  const behind=gap(p,b),strength=b.by===p||b.goneAt||behind<0||behind>70?0:clamp((6-Math.abs(b.x-p.x))/3,0,1)*(.5+.5*(1-behind/70))*Math.min(1,(70-behind)/6)
+  if(strength>(best?best.strength:0))best={side:clamp((b.x-p.x)*.09,-.35,.35),strength}
+ }
+ return best
 }
 // Leave room for the turtle's rear feet even as it leans into a slide.
 const shieldRadius=2.8,shieldHeight=1.15
@@ -7411,15 +7423,16 @@ function collect(r){
 }
 // Whoever takes a bubble gets an item, unless they still hold one or have finished. Which one
 // is luck, and every item that they could get is as likely as the others. Anybody can get a
-// stop sign, a Red Light or a traffic cone, however many there are. There is only one Racer
-// Chaser in a race, whether somebody holds it or it is on the road, and it is not for whoever
-// is in the lead.
+// stop sign, a Red Light or a traffic cone, however many there are. A shopping cart hits whoever
+// is ahead, so it is not for the leader, and neither is the Racer Chaser. There is only one of
+// those in a race, whether somebody holds it or it is on the road.
 function earn(r,c){
  if(c.item||c.finishTime!==null)return
  const prizes=r.placard?['sign']:[]
  if(r.wagon&&!r.chaser&&!r.cars.some(q=>q.item==='chaser')&&!leads(r,c))prizes.push('chaser')
  if(r.signal)prizes.push('light')
  if(r.pylon)prizes.push('cone')
+ if(r.trolley&&!leads(r,c))prizes.push('cart')
  if(!prizes.length)return
  c.item=prizes[Math.floor(luck(r.seed,'bubble:'+r.opened++)*prizes.length)];c.itemAt=r.time
 }
@@ -7558,7 +7571,7 @@ const touching=.01
 // Three cars get a second action during the speed bonus: the hoop-wing car jumps
 // ahead, the clock car plants its sword and the blue car launches its missile.
 function activateUltimate(r,c=r.player){
- if(r.done||!c.ultimate||c.respawnAt||c.finishTime!==null||cooldownLeft(r,c)>0)return
+ if(r.done||!c.ultimate||c.respawnAt||c.spin||c.finishTime!==null||cooldownLeft(r,c)>0)return
  if(!c.ultimateEnd){
   c.ultimateStart=r.time
   c.ultimateEnd=r.time+ultimateDuration
@@ -7649,7 +7662,7 @@ function wreck(r,c,by){
  if(c.mind)refresh(c)
  r.puddles=r.puddles.filter(p=>p.holder!==c)
  if(r.sword?.holder===c)vanish(r)
- Object.assign(c,{wreckedAt:r.time,respawnAt:r.time+respawnDelay,v:0,boost:false,flame:0,slide:0,bump:0,rumble:0,blocked:0,propped:0,slick:0})
+ Object.assign(c,{wreckedAt:r.time,respawnAt:r.time+respawnDelay,v:0,boost:false,flame:0,slide:0,bump:0,rumble:0,blocked:0,propped:0,slick:0,spin:0})
 }
 function burnOnContact(r,c,q){
  if(!solid(c)||!solid(q)||shielded(r,q)||!contact(c,q,touching))return false
@@ -7710,13 +7723,14 @@ function leader(r){
  return cars.find(c=>leads({cars},c))
 }
 // Whether a tap on the item would do anything now.
-const canSummon=(r,c=r.player)=>!r.done&&!!c.item&&!c.respawnAt&&c.finishTime===null&&(c.item==='sign'||c.item==='cone'||(c.item==='light'?!r.light&&r.cars.some(q=>q!==c&&q.finishTime===null):!r.chaser&&!leads(r,c)))
+const canSummon=(r,c=r.player)=>!r.done&&!!c.item&&!c.respawnAt&&!c.spin&&c.finishTime===null&&(['sign','cone','cart'].includes(c.item)||(c.item==='light'?!r.light&&r.cars.some(q=>q!==c&&q.finishTime===null):!r.chaser&&!leads(r,c)))
 function summon(r,c=r.player){
  if(!canSummon(r,c))return
  const {item}=c
  c.item=null
  if(item==='sign'){putUp(r,c);return item}
  if(item==='cone'){drop(r,c);return item}
+ if(item==='cart'){push(r,c);return item}
  if(item==='light'){halt(r,c);return item}
  const p=r.chaser=vacant(r,c.s-behind,c.x,{hitbox:r.wagon,v:chaserSpeed,flame:1,by:c,born:r.time,blinkEnd:r.time+arriving,target:null,reach:0,farAt:0,caught:null,goneAt:0})
  // In a bend it is already turning, as a car is that has come this far at full speed.
@@ -7876,7 +7890,7 @@ function ram(r,c,b,before,turn,dt){
    if(into>4)c.shove=-.16*into*u
    c.sway+=u*Math.min(1.2,into*.08);c.dive-=w*Math.min(.9,into*.02)
   }
-  c.course=c.v>.5?t.angle+Math.atan2(across,along):c.heading
+  c.course=c.v>.5||c.spin?t.angle+Math.atan2(across,along):c.heading
  }
  c.struckAt=r.time
  const lean=turned(c.heading-normal),away=Math.abs(lean)<.1?turn:turn*lean>0
@@ -7889,6 +7903,72 @@ function propping(r,c){
   return hit&&cos(c.heading-Math.atan2(hit.x,hit.z))>.3
  })
  return b?c.propped||detour(c,b)[0]:0
+}
+
+// The shopping cart: it comes out of the nose of whoever uses it, BY, fades in for EMERGING seconds
+// and rolls off dead straight the way that the car points, at CARTSPEED, which is more than any car
+// can do. It never steers, so in a bend it ends up at the rail. Nothing but a collision stops it,
+// however long that takes: with a racer, the rail, a traffic cone, a stop sign, the sword, the
+// Racer Chaser or another cart. Then it bounces off and fades away for TUMBLING seconds, in which
+// it touches nobody. It counts from the first moment. Only its owner never gets in its way, and it
+// passes through a ghost, a wreck and a blinking car like any other car does.
+const cartSpeed=1.5*topSpeed,emerging=.35,tumbling=.7
+// Any racer that it hits spins round once, for SPINNING seconds, and has no control of the car at
+// all until then. The tyres take off SKID metres a second every second. A shield keeps it off.
+const spinning=1.2,skid=16
+const rolls=b=>!b.goneAt
+// How much of a cart there is, from 0 to 1.
+const solidity=(r,b)=>clamp((r.time-b.born)/emerging,0,1)*(rolls(b)?1:clamp(1-(r.time-b.goneAt)/tumbling,0,1))
+// A cart with its middle right at the front bumper of car C.
+function ready(r,c){
+ const t=road(c.s),off=c.heading-t.angle,front=Math.max(...c.hitbox.pieces.flat().map(p=>p[1]))
+ return {by:c,hitbox:r.trolley,s:c.s+front*cos(off)/(1-t.k*c.x),x:c.x+front*sin(off),heading:c.heading,course:c.heading,v:cartSpeed,travel:0,born:r.time,goneAt:0,way:1}
+}
+function push(r,c){
+ r.carts.push(ready(r,c))
+ // The autopilot sees it at once.
+ for(const q of r.cars)if(q.plan)q.think=0
+}
+// Roll on in a straight line, whatever the road does.
+function trundle(b,dt){
+ const t=road(b.s),far=b.v*dt,delta=b.course-t.angle,ds=far*cos(delta)/(1-t.k*b.x)
+ b.s+=ds;b.x+=far*sin(delta-.5*t.k*ds);b.travel+=far
+}
+const offRoad=b=>Math.abs(b.x)>=clearance(b,Math.sign(b.x)||1)
+function roll(r,dt){
+ for(const b of r.carts){
+  trundle(b,dt)
+  if(!rolls(b)){
+   // It slows down and turns as it fades.
+   b.v*=Math.exp(-3*dt);b.heading+=b.way*3*Math.exp(-3*(r.time-b.goneAt))*dt
+   b.x=clamp(b.x,-clearance(b,-1),clearance(b,1))
+  }
+ }
+ for(const b of r.carts)if(rolls(b))bump(r,b)
+ r.carts=r.carts.filter(b=>rolls(b)||r.time-b.goneAt<tumbling-1e-9)
+}
+// What cart B runs into, if anything. It is over for the cart with the first contact.
+function bump(r,b){
+ const {heading}=b,end=(v,course=heading,way=Math.sign(b.x)||1)=>Object.assign(b,{goneAt:r.time,v,course,way})
+ const hit=r.cars.filter(c=>c!==b.by&&solid(c)&&contact(b,shielded(r,c)?guarded(c):c,touching))
+ for(const c of hit)if(!shielded(r,c))topple(r,c,b)
+ if(hit.length)return end(.7*hit[0].v,hit[0].course,Math.sign(b.x-hit[0].x)||1)
+ const cop=r.chaser,{sword}=r,post=r.signs.find(q=>rooted(r,q)&&contact(b,q)),other=r.carts.find(q=>q!==b&&rolls(q)&&contact(b,q))
+ if(post){post.struckAt=r.time;post.way=Math.sign(post.x-b.x)||1}
+ if(other)Object.assign(other,{goneAt:r.time,v:8,course:other.heading+pi,way:-1})
+ if(post||other||r.cones.some(q=>firm(r,q)&&contact(b,q))||sword&&!sword.holder&&!sword.goneAt&&Math.abs(gap(b,sword))<8&&distance(b,sword)<swordReach)return end(8,heading+pi)
+ if(cop&&solid(cop)&&contact(b,cop,touching))return end(.7*cop.v,cop.course)
+ if(!offRoad(b))return
+ const {angle}=road(b.s),along=cos(heading-angle)
+ end(.35*cartSpeed*Math.abs(along),along<0?angle+pi:angle,-Math.sign(b.x))
+}
+// Car C spins away from the side that cart B has hit it on. Whoever was braking for a light cannot
+// help it, see touch().
+function topple(r,c,b){
+ Object.assign(c,{spin:spinning,spinWay:Math.sign(c.x-b.x)||1,plan:null,boost:false,propped:0,blocked:0,bump:.8})
+ c.dive-=.45;c.sway+=.3*c.spinWay
+ if(c.mind)refresh(c)
+ if(facing(c))c.stood=true
 }
 
 // The Red Light: a traffic light appears in front of everybody who is still racing, except for
@@ -7929,7 +8009,8 @@ function shining(r){
 function caughtMoving(r,inputs){
  if(!r.light)return
  r.cars.forEach((c,i)=>{
-  if(!c.light)return
+  // Nobody can brake in a spin. What counts is what they do after it.
+  if(!c.light||c.spin)return
   if(!inputs[i]?.brake)c.stood=false
   else if(c.v<=crawl)c.stood=true
   if(c.light!=='red'||c.stood||c.v<=crawl||!solid(c)||shielded(r,c))return
@@ -8065,7 +8146,7 @@ function rehearse(r,c,near,plan,best,factor){
  const me={...c,mind:null},drill={...plan},others=near.map(foresee),prey=c.target&&foresee(c.target)
  // Oil, circles and the sword do not know the Chaser, so it is among the others but not in
  // the world. When it plans for itself, it goes round them like anybody else.
- const traffic=prey?[...others,prey]:others,ahead=r.signs.filter(b=>gap(b,c)>-signRadius&&gap(b,c)<200),world={time:r.time,cars:[me,...traffic.filter(q=>!q.by)],puddles:r.puddles.map(p=>({...p,own:false})),signs:c.by?[]:ahead.filter(b=>b.by!==c),cones:r.cones.filter(b=>standsUp(r,b)&&gap(b,c)>-20&&gap(b,c)<200).map(b=>({...b,firm:true})),sword:null,light:r.light,missiles:[],berth:1.15,done:false}
+ const traffic=prey?[...others,prey]:others,ahead=r.signs.filter(b=>gap(b,c)>-signRadius&&gap(b,c)<200),world={time:r.time,cars:[me,...traffic.filter(q=>!q.by)],puddles:r.puddles.map(p=>({...p,own:false})),signs:c.by?[]:ahead.filter(b=>b.by!==c),cones:r.cones.filter(b=>standsUp(r,b)&&gap(b,c)>-20&&gap(b,c)<200).map(b=>({...b,firm:true})),sword:null,light:r.light,missiles:[],carts:c.by?[]:r.carts.filter(b=>rolls(b)&&b.by!==c).map(b=>({...b})),berth:1.15,done:false}
  // The sword may be in the roof of a car that is far from here. It must not pierce the
  // real one a dozen times over, so that car gets a copy as well.
  const {holder}=r.sword||{}
@@ -8121,6 +8202,12 @@ function rehearse(r,c,near,plan,best,factor){
   // takes over, so go round it and leave a little room.
   leak(world);soak(world,tick)
   if(me.slick!==slick)risk+=12*Math.exp(-t)
+  // A shopping cart rolls on until it hits somebody or the rail.
+  for(const b of world.carts)if(rolls(b)){
+   trundle(b,tick)
+   if(offRoad(b))b.goneAt=world.time
+   else if(!(me.blinkEnd>world.time)&&contact(me,b,.3)){b.goneAt=world.time;risk+=60*Math.exp(-t)}
+  }
   // The later steps are too long to notice every drop, so keep well clear of it.
   for(const p of world.puddles)if(!p.holder&&onOil({time:world.time,berth:1.45},me,p))cost+=2*weight
   // The sword would put an end to the autopilot. Even if it looks too late to miss it,
@@ -8203,7 +8290,7 @@ function mind(units,seed,circuit='city'){
  const lean=name=>2*luck(seed,name)-1
  const limit=soundBelow(units,circuit)
  return {units,seed,limit,...wit(limit/sound.city),taste:{attack:lean('attack'),defend:lean('defend'),save:lean('save'),side:lean('side')},
-  look:0,next:.1*luck(seed,'beat'),sights:[],oil:[],sword:null,chaser:null,missiles:[],bubbles:[],signs:[],cones:[],fog:false,seen:new Map(),calls:new Map(),counts:{},...blank()}
+  look:0,next:.1*luck(seed,'beat'),sights:[],oil:[],sword:null,chaser:null,missiles:[],bubbles:[],signs:[],cones:[],carts:[],fog:false,seen:new Map(),calls:new Map(),counts:{},...blank()}
 }
 // The part of it that a wreck, a new car or the autopilot wipes out.
 const blank=()=>({plan:null,slip:null,bend:null,halt:null,burn:null,tap:null,brakeUntil:0,restUntil:0,readyAt:0,fullAt:0,slickAt:0,slowAt:0,tapAt:-9,call:false,callAt:-9,shyUntil:0,refills:0,uses:0,items:0,waiting:null,holding:null,keeping:null,said:null,input:{turn:0,brake:false,boost:false}})
@@ -8276,12 +8363,12 @@ const odds=(lead,left)=>1/(1+Math.exp(-lead/(3+.6*left**.9)))
 // A place is worth as much as PLACE metres of open road, and those count a bit for
 // themselves too. A wreck costs about WRECKED metres and a slide on oil SMEARED. A bubble is
 // always worth a small detour of TREAT metres, and one of PRIZE metres to a driver who could
-// get the Racer Chaser, a Red Light or a traffic cone out of it. Nobody likes to be held up
+// get more than a stop sign out of it. A shopping cart costs TOPPLED. Nobody likes to be held up
 // either, so the circle of a stop sign is worth a detour of SHUN metres, although it costs about
 // three. Running into the sign itself costs about BUMPED, and into a traffic cone JAMMED, because
 // that means to start again from rest. Whoever stops for a Red Light from full speed loses
 // STOPPED metres.
-const placeWorth=60,openRoad=.3,wrecked=220,smeared=45,treat=5,prize=20,shun=6,bumped=75,jammed=150,stopped=420
+const placeWorth=60,openRoad=.3,wrecked=220,smeared=45,toppled=55,treat=5,prize=20,shun=6,bumped=75,jammed=150,stopped=420
 // The most speed that a car can still have AT a time if it stops for the light in front of it.
 // UNTIL is when its shield, its ghost or its blinking is over.
 const braced=c=>c.light==='yellow'||c.light==='red'
@@ -8321,11 +8408,11 @@ function glance(r,c,m){
  m.sights.push({at:r.time,fog:inBloom(r,c),x:c.x,
   cars:r.cars.filter(q=>q!==c).map(q=>{
    const t=road(q.s),off=turned(q.course-t.angle)
-   return {car:q,near:gap(q,c),s:q.s,x:q.x,v:q.v,drift:q.v*sin(off),tilt:turned(q.heading-t.angle),boost:q.boost,active:q.ultimateEnd>0,ghost:q.ghost,shield:shielded(r,q),fire:onFire(r,q),blink:q.blinkEnd>0,out:q.respawnAt>0,done:q.finishTime!==null,slick:q.slick>r.time,drained:inDrain(r,q),pierced:pierced(r,q),light:q.light}
+   return {car:q,near:gap(q,c),s:q.s,x:q.x,v:q.v,drift:q.v*sin(off),tilt:q.spin?sin(q.heading-t.angle):turned(q.heading-t.angle),boost:q.boost,active:q.ultimateEnd>0,ghost:q.ghost,shield:shielded(r,q),fire:onFire(r,q),blink:q.blinkEnd>0,out:q.respawnAt>0,done:q.finishTime!==null,slick:q.slick>r.time,drained:inDrain(r,q),pierced:pierced(r,q),light:q.light}
   }),
   // Everybody knows their own Chaser. Nobody can tell who summoned another.
   chaser:cop&&{car:cop,mine:cop.by===c,near:gap(cop,c),s:cop.s,x:cop.x,v:cop.v,drift:cop.v*sin(turned(cop.course-road(cop.s).angle)),solidAt:cop.blinkEnd},
-  oil:r.puddles.filter(p=>!p.holder&&p.end>r.time),bubbles:r.bubbles.filter(b=>floating(r,b)),signs:r.signs.filter(b=>standsUp(r,b)),cones:r.cones.filter(b=>standsUp(r,b)),
+  oil:r.puddles.filter(p=>!p.holder&&p.end>r.time),bubbles:r.bubbles.filter(b=>floating(r,b)),signs:r.signs.filter(b=>standsUp(r,b)),cones:r.cones.filter(b=>standsUp(r,b)),carts:r.carts.filter(rolls).map(({by,s,x,course,hitbox})=>({by,s,x,course,hitbox,v:cartSpeed,travel:0,at:r.time})),
   sword:r.sword&&!r.sword.holder&&!r.sword.goneAt?{s:r.sword.s,x:r.sword.x,by:r.sword.by}:null,swordBy:r.sword?.by,
   missiles:r.missiles.filter(d=>!d.burst).map(d=>({to:d.target,by:d.owner,s:d.s,x:d.x,y:d.y}))})
 }
@@ -8377,8 +8464,8 @@ function recall(m,shot){
  }
  if(!shot.fog){
   if(!cop)m.chaser=null
-  if(shot.oil.length>m.oil.length||shot.cones.length>m.cones.length||shot.sword&&!m.sword)alarm=true
-  Object.assign(m,{oil:shot.oil,sword:shot.sword,bubbles:shot.bubbles,signs:shot.signs,cones:shot.cones})
+  if(shot.oil.length>m.oil.length||shot.cones.length>m.cones.length||shot.carts.length>m.carts.length||shot.sword&&!m.sword)alarm=true
+  Object.assign(m,{oil:shot.oil,sword:shot.sword,bubbles:shot.bubbles,signs:shot.signs,cones:shot.cones,carts:shot.carts})
  }
  if(shot.missiles.length>m.missiles.length)alarm=true
  Object.assign(m,{missiles:shot.missiles,fog:shot.fog})
@@ -8428,7 +8515,7 @@ function survey(r,c,m){
   // Everybody knows whom it is after.
   if(!q.mine&&w.leads&&w.chaser.ds<0&&w.chaser.ds>-60&&w.chaser.conf>.15)w.chased=w.chaser
  }
- w.treat=!c.item&&(r.signal||r.pylon||r.wagon&&!w.leads&&!w.chaser)?prize:treat
+ w.treat=!c.item&&(r.signal||r.pylon||r.trolley&&!w.leads||r.wagon&&!w.leads&&!w.chaser)?prize:treat
  // The cars whose finish it could still change, and what a metre and a place are worth
  // against them at this point of the race.
  for(const q of w.others)q.odds=q.done?0:odds(q.lead,w.left)
@@ -8449,6 +8536,13 @@ function survey(r,c,m){
  w.hazards=[...w.oil,...w.blade?[w.blade]:[],...placards.map(b=>({kind:'post',ds:b.ds,spans:[[b.x-b.wide,b.x+b.wide]],gone:b.gone,cost:bumped})),
   // Nobody gets through a traffic cone, whoever dropped it.
   ...m.cones.map(b=>({kind:'cone',ds:gap(b,c),spans:[[b.x-b.hitbox.wide,b.x+b.hitbox.wide]],gone:b.end,cost:jammed})).filter(b=>b.ds>-3&&b.ds<reach)]
+ // Where the shopping carts of others will be, step by step. They all roll straight on.
+ w.carts=m.carts.filter(b=>b.by!==c).map(b=>{
+  const p={...b},path=[],{front,wide}=build(b.hitbox)
+  trundle(p,now-b.at)
+  for(let i=0;i<m.far/pace&&!offRoad(p);i++){trundle(p,pace);path.push({ds:gap(p,c),x:p.x})}
+  return {path,front,wide}
+ }).filter(b=>b.path.length&&Math.abs(b.path[0].ds)<reach)
  // The bubbles that it can still get to first. One with a car right in front of it is as
  // good as gone.
  w.bubbles=m.bubbles.map(b=>({bubble:b,ds:gap(b,c),x:b.x})).filter(b=>b.ds>w.front&&b.ds<reach&&!w.others.some(q=>q.ds>0&&q.ds<b.ds&&!q.out&&!q.done&&Math.abs(q.x-b.x)<build(q.car.hitbox).wide+bubbleSize))
@@ -8477,7 +8571,7 @@ function project(w,plan){
   near.push({q,ds:q.ds,x:q.x,v:q.v,drift:q.drift,lost:0,met:false})
  }
  const most=plan.tau<.5?.32:.22
- let x=c.x,drift=w.drift,{lean,nose,lock}=w,was=plan.live?plan.live(c.s+.3*c.v-.15*c.v):0,v=c.v,run=0,risk=0,treats=0,stop=null,worst=0,why=null,whom=null,blockedBy=null
+ let x=c.x,drift=w.drift,{lean,nose,lock}=w,was=plan.live?plan.live(c.s+.3*c.v-.15*c.v):0,v=c.v,run=0,risk=0,treats=0,stop=null,spun=null,worst=0,why=null,whom=null,blockedBy=null
  const pay=(much,name,q)=>{risk+=much;if(much>worst){worst=much;why=name;whom=q}}
  const cop=w.chaser&&!w.chaser.mine&&w.chaser.conf>.12&&Math.abs(w.chaser.ds)<60?{...w.chaser,met:false}:null
  const burning=plan.boost&&!c.spent,rail=wall-build(c.hitbox).wide-.2
@@ -8566,6 +8660,13 @@ function project(w,plan){
     if(along<.25&&side<.25){if(!cop.met)pay(wrecked*cop.conf*(1-.4*t/m.far),'chaser',cop);cop.met=true}
     else if(along<4&&side<2.2)pay((9*(1-Math.max(0,side)/2.2)+2)*pace*cop.conf,'chaser',cop)
    }
+  }
+  // A shopping cart only counts once, and only if it is where the car is at that moment.
+  if(!phantom&&!(w.shield&&c.ultimateEnd>at))for(const b of w.carts){
+   const p=b.path[i]
+   if(!p||spun===b||Math.abs(p.ds-run)>b.front+Math.max(w.front,w.back)+.5)continue
+   const side=Math.abs(p.x-x)-w.wide-b.wide
+   if(side<.3){pay(toppled*(side<0?1:.4),'cart');spun=b}
   }
   for(const h of w.hazards){
    // The bumper has to clear a stop sign or a cone, which is there before the middle of the
@@ -8678,6 +8779,14 @@ function choices(w){
    if(Math.abs(by)>edge+.1)continue
    add('dodge',by+side*extra,{side,tau:hard&&h.ds<c.v?.4:.5,hazard:h.kind})
    if(h.ds<c.v)add('dodge',by+side*extra,{side,tau:.5,hazard:h.kind,brake:.3})
+  }
+ }
+ // Out of the way of a shopping cart, which comes up too fast to outrun.
+ if(!w.shield&&!w.ghost)for(const b of w.carts){
+  const p=b.path.find((p,i)=>p.ds-c.v*(i+1)*pace>-b.front-w.back-2&&p.ds-c.v*(i+1)*pace<b.front+w.front)
+  if(p&&Math.abs(p.x-c.x)<w.wide+b.wide+2.5)for(const side of [-1,1]){
+   const lane=p.x+side*(w.wide+b.wide+.7)
+   if(Math.abs(lane)<edge+.1)add('dodge',lane,{side,tau:.4,hazard:'cart'})
   }
  }
  // Round the whole circle of a stop sign, wherever the road leaves room next to it.
@@ -9043,6 +9152,20 @@ function fencing(w){
  const spare=!first&&w.bubbles.length>0
  return {first,need:0,good:!!first||spare,why:spare?'makes room for the next bubble':first===cop?'the Racer Chaser is right behind':'somebody is right behind',rash:'drops the cone too early'}
 }
+// A shopping cart is for somebody whom it would hit if it set off right now, within AIMING seconds.
+// Everybody is taken to drive on as they do. The rail, a cone or a sign on the way would stop it.
+const aiming=1.6
+function shoving(w){
+ const {r,c,m,now}=w,b=ready(r,c),{front,wide}=build(b.hitbox),step=.05
+ let first=null
+ for(let t=step;t<aiming&&!first&&!offRoad(b);t+=step){
+  trundle(b,step)
+  if([...m.cones,...m.signs].some(q=>Math.abs(gap(b,q))<front+1&&Math.abs(b.x-q.x)<wide+q.hitbox.wide))break
+  first=w.others.find(q=>q.conf>.3&&hittable(q,now+t)&&Math.abs(gap(b,{s:q.s+q.v*t}))<front+q.back&&Math.abs(b.x-clamp(q.x+q.drift*Math.min(t,.6),-7,7))<wide+q.wide-.3)
+ }
+ const spare=!first&&w.bubbles.length>0
+ return {first,need:0,good:!!first||spare,why:spare?'makes room for the next bubble':'somebody is right in its way',rash:'pushes the shopping cart off too early'}
+}
 // A Red Light is worth the most to a driver who can pass somebody while they stand, or who has
 // somebody close behind. It does nothing to those who are about to finish, or who are ghosts or
 // under a shield until it is over. Nobody waits beyond the next bubbles, which may hold another.
@@ -9068,7 +9191,7 @@ function regard(w){
 function hail(w){
  const {c,m,now}=w
  if(!c.item||c.finishTime!==null||c.respawnAt)return
- const {first,need,good,idle,why:reason,rash}=c.item==='sign'?blocking(w):c.item==='cone'?fencing(w):c.item==='light'?stopping(w):hunting(w)
+ const {first,need,good,idle,why:reason,rash}=c.item==='sign'?blocking(w):c.item==='cone'?fencing(w):c.item==='cart'?shoving(w):c.item==='light'?stopping(w):hunting(w)
  const hold=(why,mistake)=>{if(m.keeping!==why){m.keeping=why;note(w,{action:'hold item',why,mistake})}}
  const call=(why,mistake)=>{m.call=true;m.callAt=now;m.items++;m.keeping=null;note(w,{action:'item',item:c.item,why,target:first?.car||null,need,mistake})}
  if(idle)return hold(idle)
@@ -9140,10 +9263,10 @@ function decide(r,c){
  if(r.time>=m.look-1e-9){m.look=Math.max(m.look+glimpse,r.time+.5*glimpse);glance(r,c,m)}
  while(m.sights.length&&m.sights[0].at<=r.time-m.lag+1e-9)alarm=recall(m,m.sights.shift())||alarm
  m.tap=null;m.call=false
- if(c.respawnAt||onAutopilot(c)){
+ if(c.respawnAt||c.spin||onAutopilot(c)){
   m.plan=m.burn=m.bend=null;m.brakeUntil=0
   // The autopilot leaves the item to its driver.
-  if(!c.item||c.respawnAt||r.time<m.next-1e-9)return null
+  if(!c.item||c.respawnAt||c.spin||r.time<m.next-1e-9)return null
   m.next=Math.max(m.next+beat,r.time+.5*beat)
   hail(survey(r,c,m))
   return m.call?m:null
@@ -9250,6 +9373,39 @@ function nitro(c,pressed,dt,active){
  c.surge=clamp(c.surge+(c.boost?dt/swell:-dt/settle),0,1)
 }
 
+// Soft springs let the body lean out of a corner and settle with a wobble.
+function spring(c,lean,nod,dt){
+ c.sway+=(150*(lean-c.roll)-13*c.sway)*dt
+ c.roll+=c.sway*dt
+ c.dive+=(150*(nod-c.pitch)-13*c.dive)*dt
+ c.pitch+=c.dive*dt
+}
+// A car that a shopping cart has hit turns round once, fast at first, while it slides on down the
+// road. So it ends up pointing the way that it goes, and costs as much in a bend as anywhere else.
+// Nothing that its driver does has any effect.
+function whirl(c,t,dt,speedFactor){
+ const previous=c.s,{v}=c,turnLeft=()=>c.spinWay*2*pi*(c.spin/spinning)**2
+ // How far the nose is off the way that it should point by now. That goes away in the end.
+ const was=c.spin,off=turned(c.heading+turnLeft()-c.course)
+ c.spin=was-dt>1e-9?was-dt:0
+ steering(c,0,dt);nitro(c,false,dt,speedFactor>1)
+ c.v=Math.max(0,v-skid*dt)
+ spring(c,0,0,dt)
+ const distance=(v+c.v)*.5*dt,delta=turned(c.course-t.angle)*Math.exp(-3*dt)
+ c.travel+=distance
+ c.s+=distance*cos(delta)/(1-t.k*c.x)
+ c.x+=distance*sin(delta)+c.shove*dt
+ c.shove=Math.abs(c.shove)<.2?0:c.shove*Math.exp(-6*dt)
+ c.course=road(c.s).angle+delta
+ c.heading=c.course-turnLeft()+off*c.spin/was
+ Object.assign(c,{yaw:0,blocked:0,slip:turned(c.heading-c.course),slide:Math.min(1,3*c.spin/spinning),steer:0})
+ // Its corners scrape along the rail as it turns.
+ if(shift(c,0)){c.course=road(c.s).angle;c.shove=0}
+ // The camera does not turn with it.
+ c.view+=turned(c.course-c.view)*(1-Math.exp(-6.5*dt))
+ checkFinish(c,previous)
+}
+
 function drive(c,turn,dt,brake=false,boost=false,speedFactor=1){
  if(c.s>finish+230)return
  // A stop sign scales the whole speed range like the ultimate does, but downwards.
@@ -9258,6 +9414,7 @@ function drive(c,turn,dt,brake=false,boost=false,speedFactor=1){
  const rough=clamp((Math.abs(c.x)-5.87)/.68,0,1)
  c.rumble=rough
  c.bump=Math.max(0,c.bump-3.5*dt)
+ if(c.spin)return whirl(c,t,dt,speedFactor)
 
  steering(c,turn,dt)
  powerslide(c,turn,brake,dt)
@@ -9275,11 +9432,7 @@ function drive(c,turn,dt,brake=false,boost=false,speedFactor=1){
  // The autopilot adds the two bonuses up to 15%.
  const most=c.boost&&onAutopilot(c)?(boosted+topSpeed*(speedFactor-1))*c.rate:limit*scale
  c.v=clamp(v+acceleration*dt,0,most)
- // Soft springs let the body lean out of a corner and settle with a wobble.
- c.sway+=(150*(clamp(-.0019*corner,-.1,.1)-c.roll)-13*c.sway)*dt
- c.roll+=c.sway*dt
- c.dive+=(150*(clamp(acceleration*.0026,-.05,.036)-c.pitch)-13*c.dive)*dt
- c.pitch+=c.dive*dt
+ spring(c,clamp(-.0019*corner,-.1,.1),clamp(acceleration*.0026,-.05,.036),dt)
 
  // Project the actual distance onto the circuit. An inside line is
  // shorter, and motion across the road no longer counts as forward travel.
@@ -9422,6 +9575,8 @@ function step(r,turn,dt,brake=false,boost=false){
  // a player just keeps the controls that it has been given.
  const inputs=cars.map(c=>{
   if(c.respawnAt)return null
+  // In a spin nobody has any, not even the autopilot.
+  if(c.spin)return {turn:0,brake:false,boost:false}
   if(onAutopilot(c))return autopilot(r,c,dt)
   const input=c===p?{turn,brake,boost}:c.mind?c.mind.input:{turn:0,...c.input}
   return {...input,turn:steered(c,input.turn,prev)}
@@ -9447,6 +9602,7 @@ function step(r,turn,dt,brake=false,boost=false){
  for(const c of cars)c.propped=propping(r,c)
  fly(r,dt)
  chase(r,dt)
+ roll(r,dt)
  caughtMoving(r,inputs)
  for(const c of cars)if(c.respawnAt&&c.respawnAt-r.time<1e-9)respawn(r,c)
  leak(r)
@@ -9484,7 +9640,7 @@ function progress(r,previous,dt){
  if(p.recorded){r.won=r.place===1;r.done=true;r.time=p.finishTime;r.sword=r.chaser=r.light=null;for(const c of cars){c.ghost=false;c.blinkEnd=0;c.item=c.light=null}}
 }
 
-return {intelligence,soundBelow,isSound,luck,brief,mind,judge,ponder,rank,odds,line,cornerAhead,road,routeFor:name=>s=>road(s,circuits[name]),clamp,lapLength,loopStart,loopEnd,smoking,gap,finish,newRace,step,activateUltimate,tapAgain,summon,canSummon,presence,flash,beacon,chaserWarning,chaserSpeed,signRadius,slowdown,standing,rising,sinking,standsUp,rooted,erected,heldUp,droppedAt,firm,contact,dwell,dimming,shining,mustStop,onFire,fireHeat,fireWarning,shielded,shieldRadius,shieldHeight,circleOwner,inCircle,ringRadius,inBloom,inDrain,onAutopilot,steered,lie,spread,wetness,onOil,aim,pierced,floating,bubbleSize,bubbleRows,bubbleLanes,refilling,landing,pull,plunge,vanishing,reward,ultimateDuration,cooldown,cooldownLeft,blinkTime,topSpeed,boosted,burn,refill,swell,settle,raising,wilting,fading,laps,teleportDistance,sidestep,clearOf,missileNose}
+return {intelligence,soundBelow,isSound,luck,brief,mind,judge,ponder,rank,odds,line,cornerAhead,road,routeFor:name=>s=>road(s,circuits[name]),clamp,lapLength,loopStart,loopEnd,smoking,gap,finish,newRace,step,activateUltimate,tapAgain,summon,canSummon,presence,flash,beacon,chaserWarning,cartWarning,cartSpeed,spinning,emerging,tumbling,solidity,rolls,chaserSpeed,signRadius,slowdown,standing,rising,sinking,standsUp,rooted,erected,heldUp,droppedAt,firm,contact,dwell,dimming,shining,mustStop,onFire,fireHeat,fireWarning,shielded,shieldRadius,shieldHeight,circleOwner,inCircle,ringRadius,inBloom,inDrain,onAutopilot,steered,lie,spread,wetness,onOil,aim,pierced,floating,bubbleSize,bubbleRows,bubbleLanes,refilling,landing,pull,plunge,vanishing,reward,ultimateDuration,cooldown,cooldownLeft,blinkTime,topSpeed,boosted,burn,refill,swell,settle,raising,wilting,fading,laps,teleportDistance,sidestep,clearOf,missileNose}
 })();
 // The loop turns the local road plane about the X axis. Apply this
 // rotation after steering, and undo the camera's rotation before yaw.
@@ -10935,8 +11091,8 @@ function hardware(canvas,gl,world,models){
  in vec2 tex;
  in vec3 ground;
  uniform vec3 eye;
- uniform vec4 cars[5];
- uniform vec3 girth[5],deck[5];
+ uniform vec4 cars[7];
+ uniform vec3 girth[7],deck[7];
  // Up to three puddles. TURN holds the sine and cosine of the way each is
  // turned, its size and how wet it is. The rest is its shape, see splash().
  uniform vec3 oilPlace[3],oilDrops[12];
@@ -11000,7 +11156,7 @@ function hardware(canvas,gl,world,models){
   if(oils>0)color=oily(color,dFdx(ground),dFdy(ground));
   if(tint.a>.5&&(clouds||tex.x<.5&&tex.y<.75)){
    float lit=1.;
-   for(int i=0;i<5;i++)lit=min(lit,mix(1.,shadow(cars[i],girth[i].xy,deck[i]),girth[i].z));
+   for(int i=0;i<7;i++)lit=min(lit,mix(1.,shadow(cars[i],girth[i].xy,deck[i]),girth[i].z));
    color*=mix(vec3(.23,.21,.31),vec3(1.),lit);
   }
   result=vec4(mix(color,vec3(.70,.845,1.),clamp((1./gl_FragCoord.w-40.)*.00128,0.,1.)),1.);
@@ -11032,7 +11188,7 @@ function hardware(canvas,gl,world,models){
   gl.vertexAttribPointer(i,[3,2,1][i],gl.FLOAT,false,24,[0,12,20][i])
  }
  const eye=gl.getUniformLocation(program,'eye'),direction=gl.getUniformLocation(program,'direction'),level=gl.getUniformLocation(program,'level'),lens=gl.getUniformLocation(program,'lens')
- const shade=[0,1,2,3,4].map(i=>['cars','girth','deck'].map(name=>gl.getUniformLocation(program,name+'['+i+']')))
+ const shade=[0,1,2,3,4,5,6].map(i=>['cars','girth','deck'].map(name=>gl.getUniformLocation(program,name+'['+i+']')))
  const oil=[0,1,2].map(i=>['Place','Turn','Lie','Wave','Phase','Pitch'].map(name=>gl.getUniformLocation(program,'oil'+name+'['+i+']')))
  const clouds=gl.getUniformLocation(program,'clouds'),oils=gl.getUniformLocation(program,'oils'),drops=[0,4,8].map(i=>gl.getUniformLocation(program,'oilDrops['+i+']'))
  function pour(puddles){
@@ -11350,7 +11506,7 @@ function draw(g,x,y,r,turn=0){
 return {draw,drawMark,prepare:()=>{sheet(0)},back,mark,front}
 })();
 modules.renderer=(()=>{
-const {clamp,road,lapLength,smoking,gap,shielded,shieldRadius,shieldHeight,circleOwner,ringRadius,lie,spread,wetness,aim,landing,pull,plunge,swell,settle,raising,floating,bubbleSize,presence,beacon,chaserWarning,signRadius,erected,shining,dwell}=modules.race
+const {clamp,road,lapLength,smoking,gap,shielded,shieldRadius,shieldHeight,circleOwner,ringRadius,lie,spread,wetness,aim,landing,pull,plunge,swell,settle,raising,floating,bubbleSize,presence,beacon,chaserWarning,signRadius,erected,shining,dwell,solidity,rolls}=modules.race
 const {makeWorld,tunnelStart,tunnelEnd}=modules.city
 const {raster,opacity,stamp}=modules.raster
 const {poly,makeSky,random}=modules.scenery
@@ -11390,13 +11546,15 @@ const sword=createSword(),carried=.62
 sword.extent=[[-sword.wide-.05,sword.wide+.05],[-sword.tip,sword.top],[-.2,.2]]
 for(const car of [...garage,...fleet])car.crown=crown(car)
 // So are the missile, the stop sign and the traffic light. Both car painters get the sword and
-// the missile after the cars, then the fleet, the sign, the light and the traffic cone. The face
+// the missile after the cars, then the fleet, which has the shopping cart in it, the sign, the
+// light and the traffic cone. The face
 // of the sign looks back down the road at whoever comes up to it, and so does the side of the cone
 // that its drawing shows. The cone brings its own shadow.
 const missile=createMissile(),sign=createStopSign(),signal=createSignal(),cone=createCone(),models=[...garage,sword,missile,...fleet,sign,signal,cone]
 // The Racer Chaser drives the police wagon. PATROL is its place among the models, and PLACARD
-// that of the stop sign, LANTERN that of the traffic light and PYLON that of the traffic cone.
-const [wagon]=fleet,patrol=models.indexOf(wagon),placard=models.indexOf(sign),lantern=models.indexOf(signal),pylon=models.indexOf(cone)
+// that of the stop sign, LANTERN that of the traffic light, PYLON that of the traffic cone and
+// TROLLEY that of the shopping cart.
+const [wagon,cart]=fleet,patrol=models.indexOf(wagon),trolley=models.indexOf(cart),placard=models.indexOf(sign),lantern=models.indexOf(signal),pylon=models.indexOf(cone)
 missile.extent=[missile.half[0]+.13,missile.height,missile.half[1]+.14].map(d=>[-d,d])
 // Every car is taller than the lower edge of its plate, so all of it is in the way.
 sign.hitbox=measure(sign)
@@ -12241,6 +12399,19 @@ function makeRenderer(canvas){
    const alpha=ease(erected(r,b))*clamp((150-delta)/25,0,1)*clamp(cam.locate(b.s,b.x,.4)[3]-1,0,1)
    if(alpha)layers.push({at:delta,car:{model:pylon,s:b.s,x:b.x,heading:b.heading,roll:0,pitch:0,float:0,travel:0,steer:0,rumble:0,alpha},dull:true})
   }
+  // A shopping cart fades in as it comes out of the car. When it has hit something, it hops, turns
+  // and fades away.
+  const carts=[]
+  for(const b of r.carts){
+   const delta=gap(b,p)
+   if(delta<2-cam.distance||delta>190||!visibleRoof(cam,p,b,delta,cart.height-.3))continue
+   const alpha=ease(solidity(r,b))*clamp((190-delta)/30,0,1)*clamp((cam.locate(b.s,b.x,1)[3]-1.6)/2,0,1),since=r.time-b.goneAt
+   if(!alpha)continue
+   const hop=rolls(b)||reduced.matches?0:Math.max(0,2.6*since-7*since*since)
+   carts.push({...b,model:trolley,float:hop,roll:.16*b.way*Math.min(1,3*hop),pitch:0,steer:0,rumble:0,alpha})
+   layers.push({at:delta,car:carts.at(-1),dull:true})
+  }
+  carts.sort((a,b)=>Math.abs(gap(a,p))-Math.abs(gap(b,p)))
   // Everybody's light shows, also that of a rival who is behind the camera.
   if(r.light){
    const shown=ease(shining(r))
@@ -12332,7 +12503,7 @@ function makeRenderer(canvas){
   // Oil on the road, or under the car that has picked it up.
   const puddles=r.puddles.filter(({holder})=>!holder?.recorded).slice(-3).map(p=>({...p,...lie(p,p.holder===r.player?player:p.holder),base:road(p.holder?.s??p.s),size:spread(r,p),wet:wetness(r,p)}))
   for(const layer of layers)if(layer.effect&&!layer.vivid){const {effect}=layer;layer.effect=()=>both(effect)}
-  if(world.draw(g,cam,[player,...rivals.map(q=>q.car),...cop?[cop.car]:[]],layers,puddles,mask)){
+  if(world.draw(g,cam,[player,...rivals.map(q=>q.car),...cop?[cop.car]:[],...carts],layers,puddles,mask)){
    for(const q of rivals)q.tag=cam.locate(q.car.s,q.car.x,garage[q.car.model].height+.04)
   }else{
    for(const p of puddles)puddle(g,cam,p)
@@ -12429,6 +12600,13 @@ function makeRenderer(canvas){
    glow(g,x,h,w*.46,h*.4,siren.strength,tone==='red'?[[0,'#ff3038'],[.4,'#ff0a1ea8'],[1,'#ff001000']]:[[0,'#2f74ff'],[.4,'#0a48ffa8'],[1,'#0030ff00']])
    glow(g,x,h,w*.24,h*.14,siren.strength,tone==='red'?[[0,'#ff2433'],[.35,'#ff2433b0'],[1,'#ff243300']]:[[0,'#2a62ff'],[.35,'#2a62ffb0'],[1,'#2a62ff00']],'source-over')
   }
+  // A shopping cart that rolls towards the player warns in white.
+  const rattle=!cam.inspect&&modules.race.cartWarning(r)
+  if(rattle){
+   const x=w*(.5+rattle.side)
+   glow(g,x,h,w*.42,h*.34,rattle.strength,[[0,'#dfe9f6'],[.4,'#8fa6c2a0'],[1,'#7088a800']])
+   glow(g,x,h,w*.2,h*.11,rattle.strength,[[0,'#ffffff'],[.35,'#f2f7ffc8'],[1,'#dfe9f600']],'source-over')
+  }
   // The player's own flash lights up the whole view for an instant.
   if(p.flare&&!cam.inspect&&!reduced.matches){g.globalAlpha=.62*p.flare**1.5;g.fillStyle='#fff';g.fillRect(0,0,w,h);g.globalAlpha=1}
   if(zoom&&!reduced.matches)speedLines(g,cam,r.time,zoom,garage[p.model].streaks)
@@ -12504,7 +12682,7 @@ function makeRenderer(canvas){
  return {draw,resize,portrait,preview}
 }
 
-return {makeRenderer,garage,fleet,wagon,patrol,sign,placard,signal,lantern,cone,pylon}
+return {makeRenderer,garage,fleet,wagon,patrol,sign,placard,signal,lantern,cone,pylon,cart,trolley}
 })();
 modules.music=(()=>{
 // Waterfront Shift. Keep the stereo loop in the offline build.
@@ -12951,8 +13129,8 @@ async function createBoxAudio(ctx){
 return {create,mix,createBoxAudio,createBloomAudio,createCoupeAudio,createElectricAudio}
 })();
 modules.game=(()=>{
-const {clamp,newRace,intelligence,step,activateUltimate,tapAgain,summon,canSummon,presence,erected,flash,beacon,onAutopilot,pierced,reward,ultimateDuration,cooldown,cooldownLeft,steered,topSpeed,lapLength,laps,road,wilting,fading}=modules.race
-const {makeRenderer,garage,wagon,patrol,sign,placard,signal,lantern,cone,pylon}=modules.renderer
+const {clamp,newRace,intelligence,step,activateUltimate,tapAgain,summon,canSummon,presence,erected,flash,beacon,onAutopilot,pierced,reward,ultimateDuration,cooldown,cooldownLeft,steered,topSpeed,lapLength,laps,road,wilting,fading,solidity}=modules.race
+const {makeRenderer,garage,wagon,patrol,sign,placard,signal,lantern,cone,pylon,cart,trolley}=modules.renderer
 const el=id=>document.getElementById(id)
 const view=makeRenderer(el('world'))
 const game=el('game'),pause=el('pause'),music=el('music'),effects=el('effects'),result=el('result'),callout=el('callout')
@@ -12973,6 +13151,7 @@ view.portrait(el('badge'),patrol)
 view.portrait(el('placard'),placard,{turn:-.3,distance:2.9,near:0,foot:1.45})
 view.portrait(el('lantern'),lantern,{turn:Math.PI-.3,distance:2.2,near:0,foot:.9})
 view.portrait(el('pylon'),pylon,{turn:0,distance:3.7,near:0,foot:.74,shadow:false})
+view.portrait(el('trolley'),trolley,{turn:.3-Math.PI/2,distance:6.3,near:0,foot:.84})
 // The cards on Home show cars from the garage. They wait for this script, so that
 // a card on screen always answers a tap.
 for(const c of el('home').querySelectorAll('canvas[data-car]'))view.portrait(c,garage.findIndex(car=>car.name===c.dataset.car))
@@ -13002,7 +13181,7 @@ function seat(car,i){
 function grid(){
  const n=garage.length,pick=Math.floor(Math.random()*n)
  flashedAt=-Infinity
- race=newRace({circuit:selected,level,wagon,sign,signal,cone});draw={t:0,stop:(spinTime>1?5:1)*n+pick,leads:shuffle(garage.slice(1).map((_,i)=>i+1)),at:-1}
+ race=newRace({circuit:selected,level,wagon,sign,signal,cone,cart});draw={t:0,stop:(spinTime>1?5:1)*n+pick,leads:shuffle(garage.slice(1).map((_,i)=>i+1)),at:-1}
  el('drawn').textContent=''
  spin(0)
 }
@@ -13162,6 +13341,13 @@ function drawMap(p,rivals,cop){
   for(const [tone,w] of [['#161533',8],['#fff',3.5]]){map.strokeStyle=tone;map.lineWidth=w;map.stroke()}
   map.fillStyle='#ffc400';map.fill();map.restore()
  }
+ // And shopping carts.
+ for(const b of race.carts){
+  const [x,y]=point(b.s)
+  map.save();map.globalAlpha=solidity(race,b)
+  for(const [tone,r] of [['#161533',9.5],['#fff',6.5]]){map.fillStyle=tone;map.fillRect(x-r,y-r,2*r,2*r)}
+  map.restore()
+ }
  // The Racer Chaser lies under the racers, in step with its light bar.
  if(cop){
   const [x,y]=point(cop.s),r=9
@@ -13194,14 +13380,14 @@ function showHUD(){
  const grey=paused?0:p.pallor*p.pallor*(3-2*p.pallor)
  game.classList.toggle('drained',grey>0)
  if(grey)game.style.setProperty('--drained',grey.toFixed(3))
- for(const name of ['brakeLeft','brakeRight'])el(name).classList.toggle('held',brake&&!auto)
+ for(const name of ['brakeLeft','brakeRight'])el(name).classList.toggle('held',brake&&!auto&&!p.spin)
  ultimate.hidden=!!draw||paused||race.done||!p.ultimate
  const active=!!p.ultimateEnd
  el('meter').classList.toggle('active',active&&!ultimate.hidden)
  el('meter').classList.toggle('stacked',auto&&p.boost)
  if(!ultimate.hidden){
   const left=active?p.ultimateEnd-race.time:cooldownLeft(race)
-  ultimate.disabled=!!p.respawnAt||(active?!tapAgain(race,p):left>0)
+  ultimate.disabled=!!p.respawnAt||!!p.spin||(active?!tapAgain(race,p):left>0)
   const fire=p.ultimate==='fire',ghost=p.ultimate==='ghost',oil=p.ultimate==='oil',bloom=p.ultimate==='bloom',shield=p.ultimate==='shield',drain=p.ultimate==='drain',sword=p.ultimate==='sword',missile=p.ultimate==='missile',turned=pierced(race,p)
   ultimate.classList.toggle('active',active)
   ultimate.classList.toggle('long',active&&(ghost||bloom||shield||drain||sword||missile))
@@ -13230,11 +13416,11 @@ function showHUD(){
  // use right now.
  item.hidden=ultimate.hidden
  item.disabled=!canSummon(race,p)
- const cop=p.item==='chaser',halt=p.item==='light',block=p.item==='cone',name=cop?'Racer Chaser':halt?'Red Light':block?'Traffic Cone':'Stop sign'
- for(const kind of ['chaser','sign','light','cone'])item.classList.toggle(kind,p.item===kind)
+ const cop=p.item==='chaser',halt=p.item==='light',block=p.item==='cone',shove=p.item==='cart',name=cop?'Racer Chaser':halt?'Red Light':block?'Traffic Cone':shove?'Shopping Cart':'Stop sign'
+ for(const kind of ['chaser','sign','light','cone','cart'])item.classList.toggle(kind,p.item===kind)
  item.classList.toggle('steady',cop&&!item.disabled&&calm.matches)
  item.classList.toggle('blue',cop&&flash(race.time)==='blue')
- const about=!p.item?'Item. Empty. Take a mystery bubble to get one.':name+'. '+(p.respawnAt?'You can use it once you are back on the road.':halt?race.light?'There is a Red Light on the road already. Wait until it is gone.':item.disabled?'There is nobody left to stop.':'A traffic light appears in front of everybody else. Six seconds later it turns red for three seconds, and whoever still moves then explodes.':block?'Drop it on the road behind you. It is a barrier for 15 seconds, and nobody can drive through it.':!cop?'Put it up on the road behind you. Everybody else drives 20% slower inside the red circle around it.':race.place===1?'You cannot summon it in first place.':item.disabled?'There is nobody left ahead of you to hunt.':'Summon a police car without a driver that hunts whoever is in first place.')
+ const about=!p.item?'Item. Empty. Take a mystery bubble to get one.':name+'. '+(p.respawnAt?'You can use it once you are back on the road.':p.spin?'You can use it once your car has stopped spinning.':shove?'Push it off straight ahead, the way that your car points. The first rival that it hits spins round once and has no control of the car until then.':halt?race.light?'There is a Red Light on the road already. Wait until it is gone.':item.disabled?'There is nobody left to stop.':'A traffic light appears in front of everybody else. Six seconds later it turns red for three seconds, and whoever still moves then explodes.':block?'Drop it on the road behind you. It is a barrier for 15 seconds, and nobody can drive through it.':!cop?'Put it up on the road behind you. Everybody else drives 20% slower inside the red circle around it.':race.place===1?'You cannot summon it in first place.':item.disabled?'There is nobody left ahead of you to hunt.':'Summon a police car without a driver that hunts whoever is in first place.')
  item.setAttribute('aria-label',about)
  item.title=about+(item.disabled?'':' (Q)')
  setText(el('prize'),!item.hidden&&p.item&&race.time-p.itemAt<1.5?name:'')

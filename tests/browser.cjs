@@ -189,16 +189,18 @@ const checks={
     r.time=Math.max(r.time,1);r.chaser=null
     place(r.player,60,0);r.rivals.forEach((c,i)=>place(c,i||!ahead?-300-40*i:140,3))
     Object.assign(r.player,{item,itemAt:r.time})
-    r.signs=[];r.cones=[]
+    window.pushed=[];r.signs=[];r.cones=[];r.carts=[];for(const c of r.cars)c.spin=0
    },[item,ahead]);await drawn()}
    // Wait until the page has drawn what is there now, however busy the machine is.
    const drawn=()=>p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(done)))))
    const state=()=>p.evaluate(()=>{
     const {race:r}=window.peek(),e=document.getElementById('item'),box=id=>{const {left,top,right,bottom}=document.getElementById(id).getBoundingClientRect();return {left,top,right,bottom,x:(left+right)/2,y:(top+bottom)/2}}
     return {item:box('item'),others:['ultimate','brakeLeft','brakeRight','boost','speed','map'].filter(id=>document.getElementById(id)).map(id=>({id,...box(id)})),off:e.disabled,hidden:e.hidden,shown:[...e.children].filter(c=>getComputedStyle(c).display!=='none').map(c=>c.id).join(),
-     label:e.getAttribute('aria-label'),prize:document.getElementById('prize').textContent,lock:r.player.lock,age:r.time-r.player.itemAt,has:r.player.item,out:!!r.chaser,mine:r.chaser?.by===r.player,signs:r.signs.map(b=>b.by===r.player),cones:r.cones.map(b=>b.by===r.player)}
+     label:e.getAttribute('aria-label'),prize:document.getElementById('prize').textContent,lock:r.player.lock,age:r.time-r.player.itemAt,has:r.player.item,out:!!r.chaser,mine:r.chaser?.by===r.player,signs:r.signs.map(b=>b.by===r.player),cones:r.cones.map(b=>b.by===r.player),carts:window.pushed||[]}
    })
    const what=v=>`${name} ${JSON.stringify(v)}`
+   // A shopping cart can be gone again before a busy machine looks, so the page remembers it.
+   await p.evaluate(()=>{const watch=()=>{const {race:r}=window.peek();if(r.carts.length)window.pushed=r.carts.map(b=>b.by===r.player);requestAnimationFrame(watch)};watch()})
    // Once the ultimates are drawn, the circle is there.
    assert.ok((await state()).hidden,name)
    await p.waitForFunction(()=>!document.getElementById('ultimate').hidden,null,{timeout:60000})
@@ -236,6 +238,21 @@ const checks={
     v=await state();assert.ok(!v.off&&v.shown==='pylon'&&v.prize===(v.age<1.5?'Traffic Cone':'')&&/^Traffic Cone\. .*15 seconds/.test(v.label),what(v))
     if(ahead)await picture(p,`item cone ${name}`)
     v=await press();assert.ok(!v.has&&!v.out&&!v.signs.length&&v.off&&v.cones.join()==='true',what(v))
+   }
+   // And a shopping cart, which can wait, but not be used in a spin.
+   for(const ahead of [true,false]){
+    await setUp('cart',ahead)
+    v=await state();assert.ok(!v.off&&v.shown==='trolley'&&v.prize===(v.age<1.5?'Shopping Cart':'')&&/^Shopping Cart\. .*straight ahead/.test(v.label),what(v))
+    if(ahead)await picture(p,`item cart ${name}`)
+    // It goes on spinning for as many frames as the page needs to show it.
+    const held=await p.evaluate(()=>new Promise(done=>{
+     let n=0;const e=id=>document.getElementById(id)
+     const turn=()=>{if(n++<4){Object.assign(window.peek().race.player,{spin:1.2,ultimateAt:0});return requestAnimationFrame(turn)}done({item:e('item').disabled,label:e('item').getAttribute('aria-label'),ultimate:e('ultimate').disabled})}
+     turn()
+    }))
+    assert.ok(held.item&&held.ultimate&&/stopped spinning/.test(held.label),JSON.stringify(held))
+    await setUp('cart',ahead)
+    v=await press();assert.ok(!v.has&&!v.out&&!v.signs.length&&!v.cones.length&&v.off&&v.carts.join()==='true',what(v))
    }
    // The keyboard does the same: Q from anywhere, and Enter or Space on the circle.
    for(const key of ['q','Enter','Space']){
@@ -283,6 +300,54 @@ const checks={
     assert.ok(f.far.n<.5*f.all.n,what)
     if(s===300&&x>0)await picture(p,`stop sign ${track}${plain?' plain':''}`)
    }
+   await close()
+  })))
+ },
+ async 'a shopping cart fades in and away on the road and on the map, and glows white from behind, on both tracks'(browser){
+  await Promise.all(['city','kumo'].flatMap(track=>[false,true].map(async plain=>{
+   const {p,close}=await staged(browser,track,{width:640,height:400},plain)
+   for(const s of [300,900,1700])for(const x of [-4,4]){
+    const f=await p.evaluate(([s,x])=>{
+     const {race:r,view,seat,road}=window.peek(),canvas=document.getElementById('world'),copy=document.createElement('canvas').getContext('2d',{willReadFrequently:true})
+     const place=(c,s)=>{const {angle}=road(s);Object.assign(c,{s,x:0,v:60,heading:angle,course:angle,view:angle,flame:0,ultimateEnd:0,respawnAt:0})}
+     seat(r.player,3);place(r.player,s);r.rivals.forEach((c,k)=>place(c,s-600-40*k));r.time=50;r.bubbles=[];r.signs=[];r.cones=[]
+     const shot=()=>{
+      view.draw(r,null);copy.canvas.width=canvas.width;copy.canvas.height=canvas.height;copy.drawImage(canvas,0,0)
+      return copy.getImageData(0,0,canvas.width,canvas.height).data
+     }
+     // How many pixels a cart of this AGE changes, and how much in all. OVER seconds ago it hit something.
+     r.carts=[];const off=shot(),look=(age,over,ds=14,across=x)=>{
+      const {angle}=road(s+ds);r.carts=[{by:r.rivals[0],s:s+ds,x:across,heading:angle,course:angle,hitbox:r.trolley,v:90,travel:3,born:50-age,goneAt:over?50-over:0,way:1}]
+      const on=shot();let n=0,much=0,low=0,grey=0
+      for(let k=0;k<on.length;k+=4){
+       const d=Math.abs(on[k]-off[k])+Math.abs(on[k+1]-off[k+1])+Math.abs(on[k+2]-off[k+2])
+       if(d<12)continue
+       n++;much+=d;if(k>.8*on.length)low++
+       if(Math.max(on[k],on[k+1],on[k+2])-Math.min(on[k],on[k+1],on[k+2])<60)grey++
+      }
+      return {n,much,low,grey}
+     }
+     return {new:look(0,0),half:look(.175,0),all:look(2,0),going:look(2,.35),gone:look(2,.699),far:look(2,0,40),away:look(2,0,400),behind:look(2,0,-25,0),other:look(2,0,-25,7),shown:look(2,0)}
+    },[s,x])
+    const what=`${track} ${plain} ${s} ${x} ${JSON.stringify(f)}`
+    assert.ok(f.new.n===0&&f.gone.much<.02*f.all.much&&f.away.n===0,what)
+    // Steel wire, which shows the road through it.
+    assert.ok(f.all.n>500&&f.all.grey>.6*f.all.n,what)
+    assert.ok(f.half.much>.2*f.all.much&&f.half.much<.8*f.all.much&&f.going.much>.15*f.all.much&&f.going.much<.95*f.all.much,what)
+    assert.ok(f.far.n>0&&f.far.n<.5*f.all.n,what)
+    // One that comes up from behind is out of sight, but its glow is not, unless it passes well clear.
+    assert.ok(f.behind.low>3000&&f.behind.n<2*f.behind.low&&f.other.n===0,what)
+    if(s===300&&x>0)await picture(p,`shopping cart ${track}${plain?' plain':''}`)
+   }
+   // A white square with a dark edge on the map.
+   const marks=await p.evaluate(()=>new Promise(done=>{
+    const {race:r,road}=window.peek(),map=document.getElementById('map'),g=map.getContext('2d')
+    r.cars.forEach((c,i)=>Object.assign(c,{s:-400-40*i,v:0,mind:null,input:{}}));r.cones=[];r.signs=[]
+    const count=carts=>new Promise(next=>{r.carts=carts;requestAnimationFrame(()=>requestAnimationFrame(()=>{const {data}=g.getImageData(0,0,map.width,map.height);let n=0;for(let k=0;k<data.length;k+=4)if(data[k]===22&&data[k+1]===21&&data[k+2]===51&&data[k+3]===255)n++;next(n)}))})
+    const cart=()=>({by:r.player,s:1900,x:0,heading:road(1900).angle,course:road(1900).angle,hitbox:r.trolley,v:0,travel:0,born:r.time-1,goneAt:0,way:1})
+    count([]).then(none=>count([cart()]).then(one=>done({none,one})))
+   }))
+   assert.ok(marks.one>marks.none+20,`${track} ${plain} ${JSON.stringify(marks)}`)
    await close()
   })))
  },
@@ -463,8 +528,8 @@ const checks={
  const run=async([name,check])=>{
   try{await check(browser);console.log('ok   ',name)}catch(error){bad++;console.log('FAIL ',name,'\n',error.stack)}
  }
- // The last six keep the machine so busy that they would slow the gestures in the others.
- const all=Object.entries(checks),busy=all.splice(-6)
+ // The last seven keep the machine so busy that they would slow the gestures in the others.
+ const all=Object.entries(checks),busy=all.splice(-7)
  await Promise.all(all.map(run))
  for(const check of busy)await run(check)
  await browser.close();process.exitCode=bad?1:0
