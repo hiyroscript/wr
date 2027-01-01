@@ -390,7 +390,7 @@ const checks={
     await p.evaluate(side=>{
      const {race:r,road}=window.peek(),c=r.player,{angle}=road(95)
      r.time=Math.max(r.time,1);r.rivals.forEach((c,i)=>Object.assign(c,{s:-400-40*i,x:0,v:0,mind:null,input:{}}))
-     Object.assign(c,{s:96.6,x:.5*side,v:0,lock:0,heading:angle,course:angle,view:angle,mind:null,respawnAt:0})
+     Object.assign(c,{s:96.6,x:.5*side,v:0,lock:0,propped:0,heading:angle,course:angle,view:angle,mind:null,respawnAt:0})
      // The dot of the player covers this one on the map, but not the one on the other side.
      r.cones=[100,1900].map(s=>({by:c,s,x:0,heading:road(s).angle,hitbox:r.pylon,born:r.time-1,end:r.time+14,firm:true}))
     },side)
