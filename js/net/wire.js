@@ -9,7 +9,7 @@
 modules.wire=(()=>{
 const {splash,refilling}=modules.race
 // Both sides have to speak the same language. Raise this with every change to it.
-const version=1
+const version=2
 // The race runs at TICKS steps a second on the server and on every screen.
 const ticks=60,tick=1/ticks
 const buttons={left:1,right:2,brake:4,boost:8,ultimate:16,item:32},held=15
@@ -33,7 +33,7 @@ const fields=text=>text.trim().split(/\s+/).flatMap(part=>{const [kind,names]=pa
 // What everybody can see of a car, and then what only its driver knows.
 const body=fields(`d:s f:x,v,heading,course,view,yaw,shove,spin,rate,travel q:lock,slide,slip,steer,rumble,bump,roll,sway,pitch,dive,flame,surge,blaze,petals,pallor,shell,veil
  i:blocked,propped,spinWay d:slick,ultimateStart,ultimateEnd,respawnAt,blinkEnd f:struckAt,warpedAt,wreckedAt,leakedAt,blastSpeed i:warpDirection n:finishTime b:boost,oiled,ghost,canPlant,recorded tone:light`)
-const secrets=fields('f:fuel,itemAt b:spent,boostHeld,canTeleport,armed item:item d:ultimateAt')
+const secrets=fields('f:fuel,itemAt b:spent,boostHeld,canTeleport,armed item:item d:ultimateAt n:rungAt')
 const unknown={fuel:1,itemAt:-9,spent:false,boostHeld:false,canTeleport:false,armed:false,item:null,ultimateAt:Infinity}
 const hands=fields('q:turn b:brake,boost')
 const things={
@@ -68,7 +68,7 @@ function picture(r,me,at,spare){
   const does=c.hands||c.input
   // Whether somebody else holds the button of an empty tank is their own business.
   all(body,c);all(hands,c===me?does:{...does,boost:c.boost})
-  if(c===me)all(secrets,c)
+  if(c===me)all(secrets,{...c,rungAt:c.shieldHitAt})
  }
  put('i',me.splits.length);for(const t of me.splits)put('d',t)
  for(const b of r.bubbles){put('car',b.by);if(b.by){put('d',b.takenAt);put('f',b.ahead)}}
@@ -91,7 +91,12 @@ function develop(r,buffer){
  const spare=get('f')
  for(const c of r.cars){
   all(body,c);all(hands,c.input)
-  if(c===me)all(secrets,c);else Object.assign(c,unknown)
+  if(c===me){
+   // We may have heard this hit on our shield already.
+   const {rungAt,...mine}=all(secrets)
+   Object.assign(c,mine)
+   if(rungAt!==null&&!(rungAt-c.shieldHitAt<.3))c.shieldHitAt=rungAt
+  }else Object.assign(c,unknown)
  }
  const splits=Array.from({length:get('i')},()=>get('d'))
  r.splits.splice(0,Infinity,...splits)
@@ -113,6 +118,8 @@ function develop(r,buffer){
    if(kind==='missiles')e.trail=(e.trail||[]).filter(p=>p.time<=r.time)
    return e
   })
+  // One that is gone without a burst has hit its target.
+  if(kind==='missiles')for(const m of old)if(!m.burst&&m.target?.respawnAt&&!r.missiles.includes(m))m.hit=true
  }
  r.sword=get('b')?all(sword,same(r.sword,get('u'))):null
  r.light=get('b')?all(light,same(r.light,get('u'))):null

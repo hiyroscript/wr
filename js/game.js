@@ -105,12 +105,47 @@ const timeFormat=secs=>{
  const pad=n=>String(n).padStart(2,'0')
  return pad(Math.floor(hundredths/6000))+':'+pad(Math.floor(hundredths/100)%60)+'.'+pad(hundredths%100)
 }
-let context,playMusic,playBloom,playCoupe,electric,playBox,musicOn=true,effectsOn=true
+let context,playMusic,playBloom,playCoupe,electric,playBox,playGraphite,playHotRod,playTurtle,playClock,playRaider,musicOn=true,effectsOn=true
 function updateMusic(){
  if(!race)return
  const driving=!home&&!paused&&!draw&&!document.hidden&&!race.done
  if(context)modules.music.mix(context).drain(driving?race.player.pallor:0)
  // Load each bank once after a draw that includes its car.
+ if(context&&!draw&&!playRaider&&race.player.ultimate==='autopilot'){
+  playRaider=()=>{}
+  modules.music.createRaiderAudio(context).then(ready=>{playRaider=ready;updateMusic()}).catch(error=>{
+   console.warn('RC audio unavailable',error)
+  })
+ }
+ playRaider?.(race,driving&&effectsOn)
+ if(context&&!draw&&!playClock&&race.cars.some(c=>c.ultimate==='sword')){
+  playClock=()=>{}
+  modules.music.createClockAudio(context).then(ready=>{playClock=ready;updateMusic()}).catch(error=>{
+   console.warn('Clock car audio unavailable',error)
+  })
+ }
+ playClock?.(race,driving&&effectsOn,brake)
+ if(context&&!draw&&!playTurtle&&race.player.ultimate==='shield'){
+  playTurtle=()=>{}
+  modules.music.createTurtleAudio(context).then(ready=>{playTurtle=ready;updateMusic()}).catch(error=>{
+   console.warn('Turtle audio unavailable',error)
+  })
+ }
+ playTurtle?.(race,driving&&effectsOn,brake)
+ if(context&&!draw&&!playHotRod&&race.cars.some(c=>c.ultimate==='missile')){
+  playHotRod=()=>{}
+  modules.music.createHotRodAudio(context).then(ready=>{playHotRod=ready;updateMusic()}).catch(error=>{
+   console.warn('Hot rod audio unavailable',error)
+  })
+ }
+ playHotRod?.(race,driving&&effectsOn,brake)
+ if(context&&!draw&&!playGraphite&&race.cars.some(c=>c.ultimate==='oil')){
+  playGraphite=()=>{}
+  modules.music.createGraphiteAudio(context).then(ready=>{playGraphite=ready;updateMusic()}).catch(error=>{
+   console.warn('Graphite audio unavailable',error)
+  })
+ }
+ playGraphite?.(race,driving&&effectsOn,brake)
  if(context&&!draw&&!playBox&&race.player.ultimate==='drain'){
   playBox=()=>{}
   modules.music.createBoxAudio(context).then(ready=>{playBox=ready;updateMusic()}).catch(error=>{

@@ -11,7 +11,7 @@ const halo=garage.indexOf('black hoop-wing car')
 const physics=html.slice(html.indexOf('modules.race='),html.indexOf('modules.motor='))
 const settle=()=>new Promise(resolve=>setImmediate(resolve))
 const advance=html.slice(html.indexOf('function advance(now,tap)'),html.indexOf('function frame(){',html.indexOf('function advance(now,tap)')))
-async function setup(truck,coupe,electric=false,box=false){
+async function setup(truck,coupe,electric=false,box=false,graphite,hotRod,turtle=false,clock,raider=false){
  const started=[],decoded=[],panners=[]
  const outputs=[],filters=[]
  const ctx={
@@ -46,6 +46,11 @@ async function setup(truck,coupe,electric=false,box=false){
   race.rivals.length=0
   race.cars.length=1
  }
+ if(raider)race.player.ultimate='autopilot'
+ if(clock)clock(race).ultimate='sword'
+ if(turtle)race.player.ultimate='shield'
+ if(hotRod)hotRod(race).ultimate='missile'
+ if(graphite)graphite(race).ultimate='oil'
  if(box)race.player.ultimate='drain'
  if(truck)truck(race).ultimate='bloom'
  if(coupe)coupe(race).ultimate='fire'
@@ -494,4 +499,337 @@ test('Drain crossfades the shared music and effects outputs with player pallor w
  assert.equal(wet.value,0)
  assert.equal(started.length,count)
  assert.ok(started.every(s=>!s.stopped))
+})
+
+test('graphite shifts and boosts but all three oil releases stay silent',async()=>{
+ const {race,started,update,toggleEffects}=await setup(null,null,false,false,r=>r.player)
+ const p=race.player
+ assert.equal(started.length,5)
+ const low=started[1]
+ race.time=1;p.v=18;update()
+ const track=started.at(-1)
+ race.time=2;p.v=21;update()
+ assert.ok(!started.at(-1).loop)
+ race.time=5;p.v=60;update()
+ const speed=low.playbackRate.value
+ p.boost=true;race.time=6;update()
+ assert.ok(low.playbackRate.value>speed)
+ p.boost=false;race.time=7;update()
+ const count=started.length
+ p.ultimateEnd=75
+ for(const time of [60,65,70]){
+  race.time=p.leakedAt=time
+  race.puddles.push({born:time,holder:null})
+  update()
+  assert.equal(started.length,count)
+ }
+ assert.ok(low.playbackRate.value>speed)
+ toggleEffects()
+ assert.ok(started.every(s=>s===track||s.stopped))
+})
+
+test('only the local pickup splashes, with tyre slip until dry and no replay on resume',async()=>{
+ const {race,started,update,toggleEffects}=await setup(null,null,false,false,r=>r.rivals[0])
+ const p=race.player
+ race.time=61;race.rivals[1].slick=66;update()
+ assert.equal(started.length,1)
+ p.slick=race.time;update()
+ assert.equal(started.length,1)
+ p.slick=66;update();update()
+ const [song,splash,slide]=started
+ assert.equal(started.length,3)
+ assert.ok(!splash.loop&&slide.loop&&slide.level.value>0)
+ toggleEffects()
+ assert.ok(splash.stopped&&slide.stopped&&!song.stopped)
+ toggleEffects()
+ assert.equal(started.length,4)
+ const resumed=started.at(-1)
+ assert.ok(resumed.loop)
+ race.time=63;p.slick=68;update();update()
+ assert.equal(started.length,5)
+ assert.equal(started.at(-1).offset,splash.offset)
+ race.time=68;update()
+ assert.ok(resumed.stopped)
+})
+
+const hotRod=select=>setup(null,null,false,false,null,select)
+
+test('hot rod shifts, winds up for boost, and launches only on a successful second tap',async()=>{
+ const {race,started,update,tap,toggleEffects}=await hotRod(r=>r.player)
+ const p=race.player
+ assert.equal(started.filter(s=>s.loop).length,5)
+ race.time=5;p.v=56;update()
+ const growl=started[1],fast=growl.playbackRate.value,song=started.at(-1)
+ p.boost=true;race.time=6;update()
+ assert.ok(growl.playbackRate.value>fast)
+ p.boost=false;race.time=59;update()
+ const count=started.length
+ race.time=60;tap();update()
+ assert.ok(p.armed)
+ for(const q of race.rivals)q.ghost=true
+ tap();update()
+ assert.equal(started.length,count)
+ race.rivals[0].ghost=false
+ tap();update();update()
+ const launch=started.at(-1)
+ assert.equal(started.length,count+1)
+ assert.ok(!launch.loop)
+ race.missiles[0].hit=true;race.missiles=[]
+ update();update()
+ assert.ok(launch.stopped)
+ assert.equal(started.length,count+2)
+ toggleEffects()
+ assert.ok(started.every(s=>s===song||s.stopped))
+})
+
+test('incoming rocket follows the local warning, dives again after a miss and hits once through respawn',async()=>{
+ const {race,started,update,panners,toggleEffects}=await hotRod(r=>r.rivals[0])
+ const p=race.player,owner=race.rivals[0]
+ race.time=61;p.s=3601;p.x=0
+ const m={owner,target:race.rivals[1],since:60,misses:0,x:-2,s:-100}
+ race.missiles=[m];update()
+ assert.equal(started.length,1)
+ m.target=p;update()
+ const warning=started.at(-1)
+ assert.ok(warning.loop&&panners[0].value<0)
+ m.s=-10;m.x=2;update()
+ const dive=started.at(-1)
+ assert.ok(!dive.loop&&dive.level.value>0&&panners[0].value>0)
+ m.misses++;m.since=race.time;update()
+ assert.ok(dive.stopped)
+ race.time+=.7;update()
+ const again=started.at(-1)
+ assert.notEqual(again,dive)
+ assert.equal(again.offset,dive.offset)
+ m.hit=true;race.missiles=[];p.respawnAt=race.time+1
+ update();update()
+ assert.ok(warning.stopped&&again.stopped)
+ const boom=started.at(-1)
+ assert.ok(!boom.stopped&&!boom.loop&&boom.level.value>.4)
+ toggleEffects()
+ assert.ok(boom.stopped)
+})
+
+test('a paused missile resumes without another launch, a burst ends the warning and mute stays silent',async()=>{
+ const {race,started,update,toggleEffects}=await hotRod(r=>r.player)
+ const p=race.player,q=race.rivals[0]
+ race.time=61;update()
+ const m={owner:p,target:q,called:true,since:61,misses:0,s:p.s-8,x:0}
+ race.missiles=[m];update()
+ const launch=started.at(-1)
+ update({paused:true});update()
+ assert.ok(launch.stopped)
+ assert.equal(started.filter(s=>s.offset===launch.offset).length,1)
+ m.burst=61.2;race.time=61.2;update()
+ const burst=started.at(-1)
+ assert.ok(!burst.loop&&burst.level.value<.4)
+ toggleEffects()
+ const count=started.length
+ race.missiles=[];update()
+ assert.ok(burst.stopped)
+ assert.equal(started.length,count)
+})
+
+const turtleAudio=()=>setup(null,null,false,false,null,null,true)
+
+test('turtle winds up under boost, warns faster near expiry and pops once',async()=>{
+ const {race,started,update,tap,toggleEffects}=await turtleAudio()
+ const p=race.player,roll=started[0]
+ race.time=1;update()
+ const song=started.at(-1)
+ p.v=60;race.time=4;update()
+ const rate=roll.playbackRate.value
+ p.boost=true;race.time=5;update()
+ assert.ok(roll.playbackRate.value>rate)
+ p.boost=false;race.time=60;update()
+ const before=started.length
+ tap();update();update()
+ assert.equal(started.length,before+2)
+ const since=started.length
+ for(let i=1;i<1800;i++){
+  race.time=60+i/120
+  update()
+ }
+ const warnings=started.slice(since)
+ assert.equal(warnings.filter(s=>s.level.value===.148).length,6)
+ assert.equal(warnings.filter(s=>s.level.value===.119).length,6)
+ assert.equal(warnings.filter(s=>s.level.value===.103).length,1)
+ race.time=75;p.ultimateEnd=0;update();update()
+ assert.equal(started.filter(s=>s.level.value===.298).length,1)
+ toggleEffects()
+ assert.ok(started.every(s=>s===song||s.stopped))
+})
+
+test('shield contacts share three pitches, never repeat in a row and do not replay after mute',async()=>{
+ const {race,started,update,tap,toggleEffects}=await turtleAudio()
+ const p=race.player
+ race.time=60;tap();update()
+ let last
+ for(let i=1;i<=12;i++){
+  const before=started.length
+  race.time=p.shieldHitAt=60+i/2
+  p.bump=i/12
+  update();update()
+  assert.equal(started.length,before+1)
+  const hit=started.at(-1)
+  assert.ok([1,1.035/.83,.691/.83].includes(hit.playbackRate.value))
+  if(last){
+   assert.equal(hit.offset,last.offset)
+   assert.notEqual(hit.playbackRate.value,last.playbackRate.value)
+  }
+  last=hit
+ }
+ toggleEffects()
+ assert.ok(last.stopped)
+ race.time=p.shieldHitAt=67;update()
+ const count=started.length
+ toggleEffects()
+ assert.equal(started.length,count+4)
+})
+
+const clockAudio=(select,turtle=false)=>setup(null,null,false,false,null,null,turtle,select)
+
+test('clock car flies continuously, boosts and brakes, with separate plant, pull and strike sounds',async()=>{
+ const {race,started,update,tap,toggleEffects}=await clockAudio(r=>r.player)
+ const p=race.player,[core,,,jet]=started,idle=core.playbackRate.value
+ assert.equal(started.length,4)
+ race.time=5;p.v=60;update()
+ const fast=core.playbackRate.value,song=started.at(-1)
+ assert.ok(fast>idle)
+ race.time=6;p.boost=true;update()
+ assert.ok(core.playbackRate.value>fast)
+ const level=jet.level.value
+ race.time=7;p.boost=false;p.slide=.8;update({braking:true})
+ assert.ok(jet.level.value>level)
+ assert.equal(started.length,5)
+ p.bump=.6;update();update()
+ assert.equal(started.length,6)
+ race.time=60;tap();update();update()
+ assert.equal(started.length,7)
+ race.time=62;tap();update();update()
+ assert.equal(started.length,8)
+ const b=race.sword
+ assert.equal(b.holder,null)
+ race.time=b.takenAt=62.3;b.holder=race.rivals[0];update();update()
+ assert.equal(started.at(-1).level.value,.27)
+ race.time=63.15;b.stuck=true;update();update()
+ assert.equal(started.at(-1).level.value,.25)
+ assert.equal(new Set(started.slice(6).map(s=>s.offset)).size,4)
+ assert.equal(started.length,10)
+ toggleEffects()
+ assert.ok(started.every(s=>s===song||s.stopped))
+})
+
+test('a leader hears the bonus only once the sword sticks, with no replay after pause',async()=>{
+ const {race,started,update,tap}=await clockAudio(r=>r.player)
+ race.player.s=100
+ race.time=60;tap();update()
+ race.time=62;tap();update()
+ assert.equal(race.sword.holder,race.player)
+ const count=started.length
+ race.time=62.45;race.sword.stuck=true;update();update()
+ assert.equal(started.length,count+1)
+ assert.notEqual(started.at(-1).offset,started.at(-2).offset)
+ update({paused:true});update()
+ assert.equal(started.length,count+1+5)
+})
+
+test('only a nearby rival hears planting, only the holder hears the pull and a wreck preserves the strike',async()=>{
+ const {race,started,update,toggleEffects}=await clockAudio(r=>r.rivals[0])
+ const p=race.player,by=race.rivals[0]
+ race.time=62;by.ultimateEnd=75
+ race.sword={by,born:62,s:p.s+100,holder:null,stuck:false}
+ update()
+ assert.equal(started.length,1)
+ race.sword.holder=race.rivals[1];update()
+ assert.equal(started.length,1)
+ const b=race.sword={by,born:62,s:p.s+16,holder:null,stuck:false}
+ update();update()
+ assert.equal(started.at(-1).level.value,.385)
+ race.time=62.28;b.holder=p;update();update()
+ assert.equal(started.length,3)
+ race.time=b.goneAt=63.13;b.stuck=true;p.respawnAt=64.13;update();update()
+ assert.equal(started.length,4)
+ const strike=started.at(-1)
+ assert.ok(!strike.stopped&&strike.level.value===.5)
+ toggleEffects();toggleEffects()
+ assert.ok(strike.stopped)
+ assert.equal(started.length,4)
+})
+
+test('blocking a sword with the turtle shield plays one bounce without a pull or pierce',async()=>{
+ const {race,started,update}=await clockAudio(r=>r.rivals[0],true)
+ const p=race.player,by=race.rivals[0]
+ race.time=p.ultimateStart=60;p.ultimateEnd=75;update()
+ const b=race.sword={by,born:60,s:p.s+16,holder:null,stuck:false}
+ update()
+ const count=started.length
+ b.holder=p;race.time=p.shieldHitAt=b.goneAt=60.25;update();update()
+ assert.equal(started.length,count+1)
+ race.sword=null;update()
+ assert.equal(started.length,count+1)
+})
+
+const raiderAudio=()=>setup(null,null,false,false,null,null,false,null,true)
+
+test('RC drive eases at cruise and follows boost, applied braking, sliding and hits',async()=>{
+ const {race,started,decoded,update,toggleEffects}=await raiderAudio()
+ const p=race.player,[pinion,,,,rub,regen]=started
+ assert.equal(decoded.length,2)
+ assert.equal(started.filter(s=>s.loop).length,6)
+ assert.equal(pinion.level.value,0)
+ race.time=1;p.v=30;update()
+ const song=started.at(-1),mid=pinion.level.value
+ race.time=4;p.v=60;update()
+ const fast=pinion.playbackRate.value
+ assert.ok(pinion.level.value<mid)
+ p.boost=true;race.time=5;update()
+ assert.ok(pinion.playbackRate.value>fast)
+ p.boost=false;race.playerBraking=true;p.slide=.6;race.time=6;update()
+ assert.ok(pinion.playbackRate.value<fast&&rub.level.value>0&&regen.level.value>0)
+ assert.equal(started.at(-1),song)
+ p.bump=.8;update();update()
+ assert.equal(started.length,10)
+ toggleEffects()
+ assert.ok(started.every(s=>s===song||s.stopped))
+})
+
+test('RC steering check runs once and only substantial steering movements pan the servo',async()=>{
+ const {race,started,panners,update}=await raiderAudio()
+ assert.deepEqual(panners.map(p=>p.value),[-.33,.33])
+ update({paused:true});update()
+ assert.equal(panners.length,2)
+ race.time=1;race.player.lock=.3;update()
+ assert.equal(panners.length,2)
+ race.player.lock=.75;update();update()
+ assert.equal(panners.at(-1).value,.33)
+ race.time=1.2;race.player.lock=-.8;update()
+ assert.equal(panners.length,3)
+ race.time=1.6;update()
+ assert.equal(panners.at(-1).value,-.33)
+ race.player.respawnAt=2;update()
+ assert.ok(started.filter(s=>s.buffer===started[0].buffer).every(s=>s.stopped))
+})
+
+test('RC control cues follow real autopilot transitions once and never replay on resume',async()=>{
+ const {race,started,tap,update,toggleEffects}=await raiderAudio()
+ const p=race.player
+ race.time=60;update()
+ const count=started.length
+ tap();update();update()
+ const engage=started.at(-1)
+ assert.equal(started.length,count+1)
+ assert.ok(!engage.loop)
+ update({hidden:true});update()
+ assert.equal(started.filter(s=>s.offset===engage.offset).length,1)
+ p.lock=-.9;race.time=61;update()
+ const servo=started.at(-1)
+ assert.equal(servo.offset,started[6].offset)
+ p.ultimateEnd=0;race.time=75;update();update()
+ const release=started.at(-1)
+ assert.ok(!release.loop&&release!==servo&&release.offset!==engage.offset)
+ toggleEffects()
+ p.ultimateEnd=95;race.time=80;update()
+ toggleEffects()
+ assert.equal(started.filter(s=>s.offset===engage.offset).length,1)
 })

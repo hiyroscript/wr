@@ -232,6 +232,11 @@ const raising=.45
 function shielded(r,c=r.player){
  return c.ultimate==='shield'&&!r.done&&c.ultimateEnd>0&&c.ultimateEnd-r.time>1e-9&&!c.respawnAt&&c.finishTime===null
 }
+// Something has hit the shield of car C. A guest goes through the same moment several times and a little
+// differently each time, and that is still one hit.
+function clang(r,c){
+ if(!r.guest||!(Math.abs(r.time-c.shieldHitAt)<.3))c.shieldHitAt=r.time
+}
 // All circles use the same ground coordinates as the wheels, so the
 // boundary holds on bends and across the start line. A ghost and a blinking car feel
 // none of them.
@@ -424,6 +429,7 @@ function fly(r,dt){
   }
   // It bursts on the outside of a shield, or on the bumper of a burning car, and
   // its target drives on.
+  if(block)clang(r,q)
   if(block||onFire(r,q)){m.burst=r.time;m.blastSpeed=q.v}
   else if(!r.guest){m.hit=true;wreck(r,q,m)}
  }
@@ -491,6 +497,7 @@ function soak(r,dt){
   if(!c)continue
   const {x,z,turn}=lie(p,p.holder,c.s),t=ground(c.s),dx=x-t.x-c.x*t.cos,dz=z-t.z+c.x*t.sin,u=cos(c.heading),v=sin(c.heading)
   Object.assign(p,{holder:c,across:dx*u-dz*v,along:dx*v+dz*u,turn:turn-c.heading,end:r.time+(spotless(r,c)?0:oilLife)})
+  if(shielded(r,c))clang(r,c)
   c.slick=p.end
  }
  r.puddles=r.puddles.filter(p=>wetness(r,p)>0)
@@ -625,7 +632,7 @@ function wield(r,boost){
    const t=ground(q.s),o=ground(b.s,q.s)
    return Math.hypot(t.x+t.cos*q.x-o.x-o.cos*b.x,t.z-t.sin*q.x-o.z+o.sin*b.x)<shieldRadius+.2
   })
-  if(turtle){take(r,turtle);return vanish(r,blip)}
+  if(turtle){clang(r,turtle);take(r,turtle);return vanish(r,blip)}
   if(!r.cars.some(q=>seize(r,q)))return
  }
  const c=b.holder
@@ -797,7 +804,10 @@ function solidify(r,back){
   const victor=r.cars.find(q=>q!==c&&solid(q)&&(shielded(r,q)&&insideShield(c,q)||onFire(r,q)&&!shielded(r,c)&&contact(c,q)))
   return victor?[[c,victor]]:r.cars.filter(q=>q!==c&&solid(q)&&contact(c,q)).map(q=>[q,c])
  })
- for(const [c,by] of hits)if(solid(c))wreck(r,c,by)
+ for(const [c,by] of hits)if(solid(c)){
+  if(shielded(r,by))clang(r,by)
+  wreck(r,c,by)
+ }
 }
 // Car BY blows up car C, which is out of the race until it respawns. Any oil
 // that it had picked up burns away.
@@ -926,7 +936,14 @@ function chase(r,dt){
 function strike(r,c){
  const p=r.chaser
  if(c===p.by||!solid(p)||!solid(c))return
- if(shielded(r,c))return yieldTo(p,guarded(c))
+ if(shielded(r,c)){
+  // The Chaser can press against the shield for several physics steps.
+  if(yieldTo(p,guarded(c))){
+   if(r.time-(c.chaserTouchAt??-Infinity)>.35)clang(r,c)
+   c.chaserTouchAt=r.time
+  }
+  return
+ }
  if(!contact(p,c,touching))return
  wreck(r,c,p)
  // There is nothing left to brake for.
@@ -943,11 +960,12 @@ function strike(r,c){
 function yieldTo(p,c){
  for(let i=0;i<9;i++){
   const hit=contact(p,c)
-  if(!hit)return
+  if(!hit)return i>0
   const {x,z,depth}=hit,t=road(p.s)
   p.s-=depth*(x*t.sin+z*t.cos)
   p.s-=Math.abs(shift(p,-depth*(x*t.cos-z*t.sin)))
  }
+ return true
 }
 
 // The stop sign: it appears on the road behind the racer who puts it up, BY, stands there for
@@ -1098,7 +1116,10 @@ function roll(r,dt){
 function bump(r,b){
  const {heading}=b,end=(v,course=heading,way=Math.sign(b.x)||1)=>Object.assign(b,{goneAt:r.time,v,course,way})
  const hit=r.guest?[]:r.cars.filter(c=>c!==b.by&&solid(c)&&contact(b,shielded(r,c)?guarded(c):c,touching))
- for(const c of hit)if(!shielded(r,c))topple(r,c,b)
+ for(const c of hit){
+  if(shielded(r,c))clang(r,c)
+  else topple(r,c,b)
+ }
  if(hit.length)return end(.7*hit[0].v,hit[0].course,Math.sign(b.x-hit[0].x)||1)
  const cop=r.chaser,{sword}=r,post=r.signs.find(q=>rooted(r,q)&&contact(b,q)),other=r.carts.find(q=>q!==b&&rolls(q)&&contact(b,q))
  if(post){post.struckAt=r.time;post.way=Math.sign(post.x-b.x)||1}
@@ -2700,6 +2721,10 @@ function touch(r,key,a,b,before){
  // Whoever is braking for a light cannot help it if somebody runs into the back of the car.
  const front=gap(a,b)>0?a:b
  if(facing(front))front.stood=true
+ if(!r.contacts[key]){
+  if(A!==a)clang(r,a)
+  if(B!==b)clang(r,b)
+ }
  collide(a,b,Math.atan2(hit.x,hit.z),!r.contacts[key])
  r.contacts[key]=.35
 }
@@ -2734,6 +2759,8 @@ function step(r,turn,dt,brake=false,boost=false){
  })
  cars.forEach((c,i)=>{
   const input=inputs[i]
+  // Motor audio follows the applied brake, even when autopilot has the controls.
+  if(c===p)r.playerBraking=!!input?.brake
   if(input)return drive(c,input.turn,dt,input.brake,input.boost,c.ultimateEnd?ultimateSpeed:1)
   // A wreck's tank refills, but only a new press can start boost again. The
   // camera swings round to face the way the car will.

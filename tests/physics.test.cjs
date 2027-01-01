@@ -718,6 +718,7 @@ test('rivals run into the green shield from every side, not into the turtle insi
    for(let i=0;across&&i<9;i++)c.x-=across*(room(shell,c)-d)
    step(r,0,1e-7)
    assert.equal(Object.keys(r.contacts).length>0,near)
+   assert.equal(shell.shieldHitAt===r.time,near)
    assert.ok(room(shell,c)>shieldRadius-.01&&!c.respawnAt&&!shell.respawnAt)
   }
   // It bounces off the back at full speed and never gets inside.
