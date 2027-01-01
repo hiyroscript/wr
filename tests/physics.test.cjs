@@ -1,7 +1,7 @@
 // Run with node --test. Keep the game playable from a single HTML file.
 const {test}=require('node:test')
 const assert=require('node:assert/strict')
-const {html,garage,fleet,game,named}=require('./race.cjs')
+const {html,garage,fleet,props,game,named}=require('./race.cjs')
 const coupe=named('red coupe'),halo=named('black hoop-wing car'),truck=named('flower monster truck'),turtle=named('turtle car'),raider=named('armoured muscle car'),cloud=named('cloud car'),gray=named('graphite sports car'),box=named('cardboard box car'),hotrod=named('blue hot rod'),clock=named('flying clock car')
 const {road,gap,step,seat,brief,activateUltimate,tapAgain,onFire,shielded,shieldRadius,shieldHeight,circleOwner,inBloom,inDrain,ringRadius,onAutopilot,onOil,aim,pierced,landing,pull,plunge,vanishing,reward,steered,lie,spread,wetness,cooldownLeft,blinkTime,topSpeed,boosted,burn,refill,swell,settle,laps,lapLength,finish,teleportDistance,sidestep,clearOf}=game
 // Every driver has a car by the time the countdown starts. The seed keeps the rivals'
@@ -105,13 +105,30 @@ test('the police wagon is in the game, but no racer can get it',()=>{
  }
  assert.ok(!html.includes('data-car="police wagon"'))
  // Both car painters know it, after everything that a race can already hold.
- assert.match(html,/models=\[\.\.\.garage,sword,missile,\.\.\.fleet\]/)
+ assert.match(html,/models=\[\.\.\.garage,sword,missile,\.\.\.fleet,\.\.\.props\]/)
  // It fits them too: 38 paints, and corners that a 16 bit index can reach.
  assert.ok(police.paints.length<=38)
  for(const {data,indices} of [police.shell,police.nose,police.tail,police.hood,police.belly,...police.wheels.flatMap(w=>[w.mesh,w.low,w.line])]){
   assert.ok(data.length/7<65536&&data.every(Number.isFinite)&&indices.every(i=>i<data.length/7))
   for(let i=6;i<data.length;i+=7)assert.ok(data[i]>=0&&data[i]<police.paints.length)
  }
+})
+
+test('the horn is in the game, but no race has one',()=>{
+ const horn=props.find(p=>p.name==='horn')
+ assert.ok(horn&&!garage.includes(horn)&&!fleet.includes(horn))
+ // It fits the painters, which know it after the fleet.
+ const {data,indices}=horn.shell,low=[1/0,1/0,1/0],high=[-1/0,-1/0,-1/0]
+ assert.ok(horn.paints.length<=38&&!horn.wheels.length)
+ assert.ok(data.length/7<65536&&data.every(Number.isFinite)&&indices.every(i=>i<data.length/7))
+ for(let i=0;i<data.length;i+=7){
+  assert.ok(data[i+6]>=0&&data[i+6]<horn.paints.length)
+  for(let k=0;k<3;k++){low[k]=Math.min(low[k],data[i+k]);high[k]=Math.max(high[k],data[i+k])}
+ }
+ // It is round, its axis is its middle, and it is as long and as wide as it says.
+ const near=(a,b)=>assert.ok(Math.abs(a-b)<.01,a+' is not '+b)
+ for(const k of [0,1]){near(low[k],-high[k]);near(high[k],horn.half[0])}
+ near(low[2],-high[2]);near(high[2],horn.half[1]);near(high[1],horn.height)
 })
 
 test('every hitbox follows the outline of its own car',()=>{
