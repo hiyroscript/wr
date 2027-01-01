@@ -7,7 +7,7 @@ const {join,resolve}=require('node:path')
 const {pathToFileURL}=require('node:url')
 const {chromium}=require('playwright')
 
-const page=pathToFileURL(join(__dirname,'../index.html')).href,folder=process.argv[2]
+const page=pathToFileURL(join(__dirname,'../index.html')).href,script=join(__dirname,'../js/game.js'),folder=process.argv[2]
 const screens={
  desktop:{width:1280,height:720},'large desktop':{width:1920,height:1080},
  portrait:{width:390,height:844,touch:true},'small portrait':{width:320,height:568,touch:true},
@@ -26,15 +26,19 @@ async function open(browser,{width,height,touch=false},options={}){
  await p.evaluate(()=>document.fonts.ready);await p.waitForTimeout(450)
  return {p,wrong,close:()=>{assert.deepEqual(wrong,[]);return context.close()}}
 }
-// A race on TRACK that a check can arrange and draw as it likes. The page is a copy that
-// lets it in. Nothing else about it differs.
-async function staged(browser,track){
- const context=await browser.newContext({viewport:{width:640,height:400}}),p=await context.newPage(),wrong=[]
+// From now on page P gets a copy of the game's script that lets a check in: window.peek returns
+// SHOWN. Nothing else about it differs.
+const expose=(p,shown)=>p.route(pathToFileURL(script).href,route=>{
+ const text=readFileSync(script,'utf8'),open=text.replace('requestAnimationFrame(frame)\n\nreturn {}',`requestAnimationFrame(frame)\nwindow.peek=()=>(${shown})\nreturn {}`)
+ assert.notEqual(open,text)
+ return route.fulfill({contentType:'text/javascript',body:open})
+})
+// A race on TRACK that a check can arrange and draw as it likes. A PLAIN browser has no WebGL.
+async function staged(browser,track,{width,height,touch=false}={width:640,height:400},plain=false){
+ const context=await browser.newContext({viewport:{width,height},hasTouch:touch,isMobile:touch}),p=await context.newPage(),wrong=[]
  p.on('pageerror',e=>wrong.push(e.message))
- await p.route(page,async route=>{
-  const text=readFileSync(join(__dirname,'../index.html'),'utf8')
-  await route.fulfill({contentType:'text/html',body:text.replace('requestAnimationFrame(frame)\n\nreturn {}','requestAnimationFrame(frame)\nwindow.peek=()=>({race,view,garage,seat,road:modules.race.road})\nreturn {}')})
- })
+ if(plain)await p.addInitScript(()=>{const {getContext}=HTMLCanvasElement.prototype;HTMLCanvasElement.prototype.getContext=function(type,...more){return /webgl/.test(type)?null:getContext.call(this,type,...more)}})
+ await expose(p,'{race,view,garage,seat,road:modules.race.road}')
  await p.goto(page);await p.waitForFunction(()=>window.peek&&!document.getElementById('modes').hidden)
  await p.click('#classic');await p.waitForTimeout(350);await p.click('#'+track);await p.waitForTimeout(200)
  return {p,close:()=>{assert.deepEqual(wrong,[]);return context.close()}}
@@ -135,12 +139,8 @@ const checks={
   }
  },
  async 'race, result, both ways back from it and race again'(browser){
-  // A copy of the page whose race the test can reach. Nothing else about it differs.
   const {p,close}=await open(browser,screens.portrait,{serviceWorkers:'block'})
-  await p.route(page,async route=>{
-   const response=await route.fetch().catch(()=>null),text=response?await response.text():readFileSync(join(__dirname,'../index.html'),'utf8')
-   await route.fulfill({contentType:'text/html',body:text.replace('requestAnimationFrame(frame)\n\nreturn {}','requestAnimationFrame(frame)\nwindow.peek=()=>race\nreturn {}')})
-  })
+  await expose(p,'race')
   await p.goto(page);await p.waitForFunction(()=>window.peek&&!document.getElementById('modes').hidden)
   await p.waitForTimeout(450)
   const minds=()=>p.evaluate(()=>window.peek().rivals.map(c=>c.mind.units)),tap=(x,y)=>p.touchscreen.tap(x,y),circuit=()=>p.evaluate(()=>window.peek().circuit)
@@ -179,6 +179,276 @@ const checks={
   assert.ok(!(await look(p)).home&&await circuit()==='kumo');assert.deepEqual(await minds(),[1000,1000,1000])
   await close()
  },
+ async 'the circle for the item sits next to the ultimate, and a tap on it never steers'(browser){
+  await Promise.all(Object.entries(screens).map(async([name,size])=>{
+   const {p,close}=await staged(browser,name==='desktop'?'kumo':'city',size)
+   // The player holds ITEM, with one racer ahead or with everybody behind.
+   const setUp=async(item,ahead)=>{await p.evaluate(([item,ahead])=>{
+    const {race:r,road}=window.peek(),place=(c,s,x)=>{const {angle}=road(s);Object.assign(c,{s,x,v:50,lock:0,heading:angle,course:angle,view:angle,item:null,respawnAt:0})}
+    r.time=Math.max(r.time,1);r.chaser=null
+    place(r.player,60,0);r.rivals.forEach((c,i)=>place(c,i||!ahead?-300-40*i:140,3))
+    Object.assign(r.player,{item,itemAt:r.time})
+    window.pushed=[];r.signs=[];r.cones=[];r.carts=[];for(const c of r.cars)c.spin=0
+   },[item,ahead]);await drawn()}
+   // Wait until the page has drawn what is there now, however busy the machine is.
+   const drawn=()=>p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(done)))))
+   const state=()=>p.evaluate(()=>{
+    const {race:r}=window.peek(),e=document.getElementById('item'),box=id=>{const {left,top,right,bottom}=document.getElementById(id).getBoundingClientRect();return {left,top,right,bottom,x:(left+right)/2,y:(top+bottom)/2}}
+    return {item:box('item'),others:['ultimate','brakeLeft','brakeRight','boost','speed','map'].filter(id=>document.getElementById(id)).map(id=>({id,...box(id)})),off:e.disabled,hidden:e.hidden,shown:[...e.children].filter(c=>getComputedStyle(c).display!=='none').map(c=>c.id).join(),
+     label:e.getAttribute('aria-label'),prize:document.getElementById('prize').textContent,lock:r.player.lock,age:r.time-r.player.itemAt,has:r.player.item,out:!!r.chaser,mine:r.chaser?.by===r.player,signs:r.signs.map(b=>b.by===r.player),cones:r.cones.map(b=>b.by===r.player),carts:window.pushed||[]}
+   })
+   const what=v=>`${name} ${JSON.stringify(v)}`
+   // A shopping cart can be gone again before a busy machine looks, so the page remembers it.
+   await p.evaluate(()=>{const watch=()=>{const {race:r}=window.peek();if(r.carts.length)window.pushed=r.carts.map(b=>b.by===r.player);requestAnimationFrame(watch)};watch()})
+   // Once the ultimates are drawn, the circle is there.
+   assert.ok((await state()).hidden,name)
+   await p.waitForFunction(()=>!document.getElementById('ultimate').hidden,null,{timeout:60000})
+   const hand=size.touch&&await p.context().newCDPSession(p),{x,y}=(await state()).item
+   const down=()=>hand?hand.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]}):p.mouse.move(x,y).then(()=>p.mouse.down())
+   const up=()=>hand?hand.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]}):p.mouse.up()
+   // Press for a while, as a finger does that wants to steer.
+   const press=async()=>{await down();await p.waitForTimeout(200);await drawn();const v=await state();await up();assert.equal(v.lock,0,name);return v}
+   await setUp(null,true)
+   let v=await press()
+   assert.ok(!v.hidden&&v.off&&!v.shown&&!v.out&&/^Item\. Empty/.test(v.label),what(v))
+   const u=v.others[0]
+   assert.ok(v.item.left>=0&&v.item.right<=u.left&&u.left-v.item.right<30&&v.item.right-v.item.left>=44,what(v))
+   for(const q of v.others)assert.ok(apart(v.item,q),`${name} ${q.id}`)
+   await picture(p,`item empty ${name}`)
+   // Where it is matters on every screen, and three are enough for what it does.
+   if(!['desktop','portrait','landscape'].includes(name))return close()
+   await setUp('chaser',false)
+   v=await press();assert.ok(v.off&&v.shown==='badge'&&v.has&&!v.out&&/first place/.test(v.label),what(v))
+   await picture(p,`item held ${name}`)
+   await setUp('chaser',true)
+   v=await state();assert.ok(!v.off&&v.shown==='badge'&&v.prize===(v.age<1.5?'Racer Chaser':''),what(v))
+   await picture(p,`item ready ${name}`)
+   v=await press();assert.ok(!v.has&&v.mine&&v.off,what(v))
+   // A stop sign has a picture of its own, and first place can use it as well.
+   for(const ahead of [true,false]){
+    await setUp('sign',ahead)
+    v=await state();assert.ok(!v.off&&v.shown==='placard'&&v.prize===(v.age<1.5?'Stop sign':'')&&/^Stop sign/.test(v.label),what(v))
+    if(ahead)await picture(p,`item sign ${name}`)
+    v=await press();assert.ok(!v.has&&!v.out&&v.off&&v.signs.join()==='true',what(v))
+   }
+   // So has a traffic cone.
+   for(const ahead of [true,false]){
+    await setUp('cone',ahead)
+    v=await state();assert.ok(!v.off&&v.shown==='pylon'&&v.prize===(v.age<1.5?'Traffic Cone':'')&&/^Traffic Cone\. .*15 seconds/.test(v.label),what(v))
+    if(ahead)await picture(p,`item cone ${name}`)
+    v=await press();assert.ok(!v.has&&!v.out&&!v.signs.length&&v.off&&v.cones.join()==='true',what(v))
+   }
+   // And a shopping cart, which can wait, but not be used in a spin.
+   for(const ahead of [true,false]){
+    await setUp('cart',ahead)
+    v=await state();assert.ok(!v.off&&v.shown==='trolley'&&v.prize===(v.age<1.5?'Shopping Cart':'')&&/^Shopping Cart\. .*straight ahead/.test(v.label),what(v))
+    if(ahead)await picture(p,`item cart ${name}`)
+    // It goes on spinning for as many frames as the page needs to show it.
+    const held=await p.evaluate(()=>new Promise(done=>{
+     let n=0;const e=id=>document.getElementById(id)
+     const turn=()=>{if(n++<4){Object.assign(window.peek().race.player,{spin:1.2,ultimateAt:0});return requestAnimationFrame(turn)}done({item:e('item').disabled,label:e('item').getAttribute('aria-label'),ultimate:e('ultimate').disabled})}
+     turn()
+    }))
+    assert.ok(held.item&&held.ultimate&&/stopped spinning/.test(held.label),JSON.stringify(held))
+    await setUp('cart',ahead)
+    v=await press();assert.ok(!v.has&&!v.out&&!v.signs.length&&!v.cones.length&&v.off&&v.carts.join()==='true',what(v))
+   }
+   // The keyboard does the same: Q from anywhere, and Enter or Space on the circle.
+   for(const key of ['q','Enter','Space']){
+    await setUp('chaser',true)
+    if(key!=='q')await p.focus('#item')
+    await p.keyboard.press(key);await drawn()
+    v=await state();assert.ok(!v.has&&v.mine,key+' '+what(v))
+   }
+   await p.evaluate(()=>document.activeElement.blur())
+   // It goes away with the ultimate.
+   await p.keyboard.press('p');await drawn();assert.ok((await state()).hidden,name)
+   await close()
+  }))
+ },
+ async 'a stop sign fades in, in the middle of a circle as red as itself, on both tracks'(browser){
+  await Promise.all(['city','kumo'].flatMap(track=>[false,true].map(async plain=>{
+   const {p,close}=await staged(browser,track,{width:640,height:400},plain)
+   for(const s of [300,900,1700])for(const x of [-2,2]){
+    const f=await p.evaluate(([s,x])=>{
+     const {race:r,view,seat,road}=window.peek(),canvas=document.getElementById('world'),copy=document.createElement('canvas').getContext('2d',{willReadFrequently:true})
+     const place=(c,s)=>{const {angle}=road(s);Object.assign(c,{s,x:0,v:60,heading:angle,course:angle,view:angle,flame:0,ultimateEnd:0})}
+     seat(r.player,3);place(r.player,s);r.rivals.forEach((c,k)=>place(c,s-600-40*k));r.time=50;r.bubbles=[]
+     const shot=()=>{
+      view.draw(r,null);copy.canvas.width=canvas.width;copy.canvas.height=canvas.height;copy.drawImage(canvas,0,0)
+      return copy.getImageData(0,0,canvas.width,canvas.height).data
+     }
+     // How many pixels a sign of this AGE changes, how much in all, and how red they are.
+     r.signs=[];const off=shot(),look=(born,end,ds=14)=>{
+      r.signs=[{by:r.rivals[0],s:s+ds,x,heading:road(s+ds).angle,hitbox:r.placard,born:50+born,end:50+end,struckAt:-9,way:1}]
+      const on=shot();let n=0,much=0,red=0
+      for(let k=0;k<on.length;k+=4){
+       const d=Math.abs(on[k]-off[k])+Math.abs(on[k+1]-off[k+1])+Math.abs(on[k+2]-off[k+2])
+       if(d<12)continue
+       n++;much+=d
+       if(on[k]>130&&on[k]>1.8*on[k+1]&&on[k]>1.8*on[k+2]&&Math.abs(on[k+1]-on[k+2])<45)red++
+      }
+      return {n,much,red}
+     }
+     return {new:look(0,15),half:look(-.2,14.8),all:look(-5,10),going:look(-15.4,-.4),gone:look(-16,-1),far:look(-5,10,60),away:look(-5,10,400)}
+    },[s,x])
+    const what=`${track} ${plain} ${s} ${x} ${JSON.stringify(f)}`
+    assert.ok(f.new.n===0&&f.gone.n===0&&f.away.n===0,what)
+    assert.ok(f.all.n>3000&&f.all.red>.7*f.all.n,what)
+    assert.ok(f.half.much>.2*f.all.much&&f.half.much<.8*f.all.much&&f.going.much>.2*f.all.much&&f.going.much<.8*f.all.much,what)
+    assert.ok(f.far.n<.5*f.all.n,what)
+    if(s===300&&x>0)await picture(p,`stop sign ${track}${plain?' plain':''}`)
+   }
+   await close()
+  })))
+ },
+ async 'a shopping cart fades in and away on the road and on the map, and glows white from behind, on both tracks'(browser){
+  await Promise.all(['city','kumo'].flatMap(track=>[false,true].map(async plain=>{
+   const {p,close}=await staged(browser,track,{width:640,height:400},plain)
+   for(const s of [300,900,1700])for(const x of [-4,4]){
+    const f=await p.evaluate(([s,x])=>{
+     const {race:r,view,seat,road}=window.peek(),canvas=document.getElementById('world'),copy=document.createElement('canvas').getContext('2d',{willReadFrequently:true})
+     const place=(c,s)=>{const {angle}=road(s);Object.assign(c,{s,x:0,v:60,heading:angle,course:angle,view:angle,flame:0,ultimateEnd:0,respawnAt:0})}
+     seat(r.player,3);place(r.player,s);r.rivals.forEach((c,k)=>place(c,s-600-40*k));r.time=50;r.bubbles=[];r.signs=[];r.cones=[]
+     const shot=()=>{
+      view.draw(r,null);copy.canvas.width=canvas.width;copy.canvas.height=canvas.height;copy.drawImage(canvas,0,0)
+      return copy.getImageData(0,0,canvas.width,canvas.height).data
+     }
+     // How many pixels a cart of this AGE changes, and how much in all. OVER seconds ago it hit something.
+     r.carts=[];const off=shot(),look=(age,over,ds=14,across=x)=>{
+      const {angle}=road(s+ds);r.carts=[{by:r.rivals[0],s:s+ds,x:across,heading:angle,course:angle,hitbox:r.trolley,v:90,travel:3,born:50-age,goneAt:over?50-over:0,way:1}]
+      const on=shot();let n=0,much=0,low=0,grey=0
+      for(let k=0;k<on.length;k+=4){
+       const d=Math.abs(on[k]-off[k])+Math.abs(on[k+1]-off[k+1])+Math.abs(on[k+2]-off[k+2])
+       if(d<12)continue
+       n++;much+=d;if(k>.8*on.length)low++
+       if(Math.max(on[k],on[k+1],on[k+2])-Math.min(on[k],on[k+1],on[k+2])<60)grey++
+      }
+      return {n,much,low,grey}
+     }
+     return {new:look(0,0),half:look(.175,0),all:look(2,0),going:look(2,.35),gone:look(2,.699),far:look(2,0,40),away:look(2,0,400),behind:look(2,0,-25,0),other:look(2,0,-25,7),shown:look(2,0)}
+    },[s,x])
+    const what=`${track} ${plain} ${s} ${x} ${JSON.stringify(f)}`
+    assert.ok(f.new.n===0&&f.gone.much<.02*f.all.much&&f.away.n===0,what)
+    // Steel wire, which shows the road through it.
+    assert.ok(f.all.n>500&&f.all.grey>.6*f.all.n,what)
+    assert.ok(f.half.much>.2*f.all.much&&f.half.much<.8*f.all.much&&f.going.much>.15*f.all.much&&f.going.much<.95*f.all.much,what)
+    assert.ok(f.far.n>0&&f.far.n<.5*f.all.n,what)
+    // One that comes up from behind is out of sight, but its glow is not, unless it passes well clear.
+    assert.ok(f.behind.low>3000&&f.behind.n<2*f.behind.low&&f.other.n===0,what)
+    if(s===300&&x>0)await picture(p,`shopping cart ${track}${plain?' plain':''}`)
+   }
+   // A white square with a dark edge on the map.
+   const marks=await p.evaluate(()=>new Promise(done=>{
+    const {race:r,road}=window.peek(),map=document.getElementById('map'),g=map.getContext('2d')
+    r.cars.forEach((c,i)=>Object.assign(c,{s:-400-40*i,v:0,mind:null,input:{}}));r.cones=[];r.signs=[]
+    const count=carts=>new Promise(next=>{r.carts=carts;requestAnimationFrame(()=>requestAnimationFrame(()=>{const {data}=g.getImageData(0,0,map.width,map.height);let n=0;for(let k=0;k<data.length;k+=4)if(data[k]===22&&data[k+1]===21&&data[k+2]===51&&data[k+3]===255)n++;next(n)}))})
+    const cart=()=>({by:r.player,s:1900,x:0,heading:road(1900).angle,course:road(1900).angle,hitbox:r.trolley,v:0,travel:0,born:r.time-1,goneAt:0,way:1})
+    count([]).then(none=>count([cart()]).then(one=>done({none,one})))
+   }))
+   assert.ok(marks.one>marks.none+20,`${track} ${plain} ${JSON.stringify(marks)}`)
+   await close()
+  })))
+ },
+ async 'a traffic cone fades in and away on the road and on the map, and the arrows point the way off it, on both tracks'(browser){
+  await Promise.all(['city','kumo'].flatMap(track=>[false,true].map(async plain=>{
+   const {p,close}=await staged(browser,track,{width:640,height:400},plain)
+   // Next to the car, which would hide it otherwise.
+   for(const s of [300,900,1700])for(const x of [-4,4]){
+    const f=await p.evaluate(([s,x])=>{
+     const {race:r,view,seat,road}=window.peek(),canvas=document.getElementById('world'),copy=document.createElement('canvas').getContext('2d',{willReadFrequently:true})
+     const place=(c,s)=>{const {angle}=road(s);Object.assign(c,{s,x:0,v:60,heading:angle,course:angle,view:angle,flame:0,ultimateEnd:0,respawnAt:0})}
+     seat(r.player,3);place(r.player,s);r.rivals.forEach((c,k)=>place(c,s-600-40*k));r.time=50;r.bubbles=[];r.signs=[]
+     const shot=()=>{
+      view.draw(r,null);copy.canvas.width=canvas.width;copy.canvas.height=canvas.height;copy.drawImage(canvas,0,0)
+      return copy.getImageData(0,0,canvas.width,canvas.height).data
+     }
+     // How many pixels a cone of this AGE changes, how much in all, and how many of them are yellow.
+     r.cones=[];const off=shot(),look=(born,end,ds=14)=>{
+      r.cones=[{by:r.rivals[0],s:s+ds,x,heading:road(s+ds).angle,hitbox:r.pylon,born:50+born,end:50+end,firm:true}]
+      const on=shot();let n=0,much=0,yellow=0
+      for(let k=0;k<on.length;k+=4){
+       const d=Math.abs(on[k]-off[k])+Math.abs(on[k+1]-off[k+1])+Math.abs(on[k+2]-off[k+2])
+       if(d<12)continue
+       n++;much+=d
+       if(on[k]>140&&on[k+1]>.5*on[k]&&on[k+1]<on[k]&&on[k+2]<.45*on[k])yellow++
+      }
+      return {n,much,yellow}
+     }
+     return {new:look(0,15),half:look(-.2,14.8),all:look(-5,10),going:look(-15.4,-.4),gone:look(-16,-1),far:look(-5,10,40),away:look(-5,10,400)}
+    },[s,x])
+    const what=`${track} ${plain} ${s} ${x} ${JSON.stringify(f)}`
+    assert.ok(f.new.n===0&&f.gone.n===0&&f.away.n===0,what)
+    // Most of it is yellow. The rest is its dark outline and its shadow.
+    assert.ok(f.all.n>200&&f.all.yellow>.5*f.all.n,what)
+    assert.ok(f.half.much>.2*f.all.much&&f.half.much<.8*f.all.much&&f.going.much>.2*f.all.much&&f.going.much<.8*f.all.much,what)
+    assert.ok(f.far.n>0&&f.far.n<.5*f.all.n,what)
+    if(s===300&&x>0)await picture(p,`traffic cone ${track}${plain?' plain':''}`)
+   }
+   // The player stands in front of one. Only the arrow for the shorter way round lights up.
+   for(const side of [-1,1]){
+    await p.evaluate(side=>{
+     const {race:r,road}=window.peek(),c=r.player,{angle}=road(95)
+     r.time=Math.max(r.time,1);r.rivals.forEach((c,i)=>Object.assign(c,{s:-400-40*i,x:0,v:0,mind:null,input:{}}))
+     Object.assign(c,{s:96.6,x:.5*side,v:0,lock:0,heading:angle,course:angle,view:angle,mind:null,respawnAt:0})
+     // The dot of the player covers this one on the map, but not the one on the other side.
+     r.cones=[100,1900].map(s=>({by:c,s,x:0,heading:road(s).angle,hitbox:r.pylon,born:r.time-1,end:r.time+14,firm:true}))
+    },side)
+    await p.waitForFunction(()=>window.peek().race.player.propped,null,{timeout:60000})
+    const mark=()=>p.evaluate(()=>{const c=document.getElementById('map'),g=c.getContext('2d'),{data}=g.getImageData(0,0,c.width,c.height);let n=0;for(let i=0;i<data.length;i+=4)if(data[i]===255&&data[i+1]===196&&data[i+2]===0)n++;return n})
+    await p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(done)))))
+    const v=await p.evaluate(()=>({way:window.peek().race.player.propped,left:hintLeft.classList.contains('recover'),right:hintRight.classList.contains('recover')}))
+    assert.ok(v.way===side&&v[side<0?'left':'right']&&!v[side<0?'right':'left']&&await mark()>20,`${track} ${plain} ${side} ${JSON.stringify(v)} ${await mark()}`)
+   }
+   await close()
+  })))
+ },
+ async 'a Red Light hangs a traffic light in front of everybody but its user, and flowers cover it, on both tracks'(browser){
+  await Promise.all(['city','kumo'].flatMap(track=>[false,true].map(async plain=>{
+   const {p,close}=await staged(browser,track,{width:640,height:400},plain)
+   for(const s of [300,1700]){
+    const f=await p.evaluate(s=>{
+     const {race:r,view,seat,road}=window.peek(),canvas=document.getElementById('world'),copy=document.createElement('canvas').getContext('2d',{willReadFrequently:true}),p=r.player
+     const place=(c,s,x=0)=>{const {angle}=road(s);Object.assign(c,{s,x,v:0,heading:angle,course:angle,view:angle,flame:0,ultimateEnd:0,petals:0,pallor:0,light:null,respawnAt:0})}
+     seat(p,6);place(p,s);r.rivals.forEach((c,k)=>place(c,k?s-600-40*k:s+12,k?0:-3));r.time=50;r.bubbles=[];r.signs=[]
+     const shot=()=>{
+      view.draw(r,null);copy.canvas.width=canvas.width;copy.canvas.height=canvas.height;copy.drawImage(canvas,0,0)
+      return copy.getImageData(0,0,canvas.width,canvas.height).data
+     }
+     // How many pixels the lights change that are SINCE seconds old, how much in all, and how
+     // many of them are red, yellow or green. WHO has one in front of the car.
+     const look=(since,tone,who,petals=0)=>{
+      p.petals=petals;r.light=null;r.cars.forEach(c=>c.light=null);const off=shot()
+      r.light={by:r.rivals[2],born:50-since};for(const c of who)c.light=tone
+      const on=shot(),out={n:0,much:0,red:0,yellow:0,green:0}
+      for(let k=0;k<on.length;k+=4){
+       const [a,b,c]=[on[k],on[k+1],on[k+2]],d=Math.abs(a-off[k])+Math.abs(b-off[k+1])+Math.abs(c-off[k+2])
+       if(d<12)continue
+       out.n++;out.much+=d
+       if(a>200&&b<150&&c<150)out.red++
+       if(a>200&&b>170&&c<120)out.yellow++
+       if(b>180&&a<160&&c<140)out.green++
+      }
+      return out
+     }
+     const [q]=r.rivals
+     return {new:look(0,'green',[p]),half:look(.25,'green',[p]),green:look(2,'green',[p]),yellow:look(5,'yellow',[p]),red:look(8,'red',[p]),going:look(9.4,'over',[p]),gone:look(9.8,'over',[p]),
+      mine:look(8,'red',[]),rival:look(8,'red',[q]),covered:look(8,'red',[p],1)}
+    },s)
+    const what=`${track} ${plain} ${s} ${JSON.stringify(f)}`
+    assert.ok(f.new.n===0&&f.gone.n===0&&f.mine.n===0,what)
+    for(const tone of ['red','yellow','green'])assert.ok(f[tone].n>900&&f[tone][tone]>60&&['red','yellow','green'].every(t=>t===tone||f[tone][t]<.3*f[tone][tone]),tone+' '+what)
+    assert.ok(f.half.much>.2*f.green.much&&f.half.much<.8*f.green.much&&f.going.much>.1*f.red.much&&f.going.much<.8*f.red.much,what)
+    assert.ok(f.rival.n>150&&f.rival.red>8&&f.rival.n<f.red.n,what)
+    assert.ok(f.covered.much<.12*f.red.much,what)
+    if(s===300){
+     await p.evaluate(()=>{const {race:r,view}=window.peek();r.player.petals=0;r.light={by:r.rivals[2],born:42};for(const c of r.cars)if(c!==r.rivals[2])c.light='red';view.draw(r,null)})
+     await picture(p,`red light ${track}${plain?' plain':''}`)
+    }
+   }
+   await close()
+  })))
+ },
  async 'boost lights up every car, the rivals as well, on both tracks'(browser){
   await Promise.all(['city','kumo'].map(async track=>{
    const {p,close}=await staged(browser,track)
@@ -207,11 +477,11 @@ const checks={
    await close()
   }))
  },
- async 'three bubbles hang in a row, and only the one that is taken goes away, on both tracks'(browser){
+ async 'two bubbles hang side by side, and only the one that is taken goes away, on both tracks'(browser){
   await Promise.all(['city','kumo'].map(async track=>{
    const {p,close}=await staged(browser,track)
-   for(const row of [900,1800,2700]){
-    // How much purple and yellow the bubbles add to the picture, each alone and all together.
+   for(const row of [450,1350,2250,3150]){
+    // How much purple and yellow the bubbles add to the picture, each alone and both together.
     const f=await p.evaluate(row=>{
      const {race:r,view,seat,road}=window.peek(),canvas=document.getElementById('world'),copy=document.createElement('canvas').getContext('2d',{willReadFrequently:true})
      const place=(c,s)=>{const {angle}=road(s);Object.assign(c,{s,x:0,v:60,heading:angle,course:angle,view:angle,flame:0})}
@@ -220,7 +490,7 @@ const checks={
       view.draw(r,null);copy.canvas.width=canvas.width;copy.canvas.height=canvas.height;copy.drawImage(canvas,0,0)
       return copy.getImageData(0,0,canvas.width,canvas.height).data
      }
-     const {bubbles}=r,mid=bubbles.find(b=>b.s===row&&b.x===0);r.bubbles=[]
+     const {bubbles}=r,right=bubbles.find(b=>b.s===row&&b.x>0);r.bubbles=[]
      const off=shot(),count=(shown=bubbles)=>{
       r.bubbles=shown
       const on=shot(),found={purple:0,yellow:0}
@@ -233,18 +503,18 @@ const checks={
       return found
      }
      const alone=bubbles.filter(b=>b.s===row).map(b=>count([b])),all=count()
-     Object.assign(mid,{by:r.rivals[0],takenAt:45,backAt:55});const two=count(),gone=count([mid])
+     Object.assign(right,{by:r.rivals[0],takenAt:45,backAt:55});const one=count(),gone=count([right])
      // Right after the player has taken it there is still something to see.
-     Object.assign(mid,{by:r.player,takenAt:49.9,backAt:59.9,ahead:3});const burst=count([mid])
-     Object.assign(mid,{by:r.rivals[0],takenAt:39,backAt:49});const back=count()
-     return {alone,all,two,gone,burst,back}
+     Object.assign(right,{by:r.player,takenAt:49.9,backAt:59.9,ahead:3});const burst=count([right])
+     Object.assign(right,{by:r.rivals[0],takenAt:39,backAt:49});const back=count()
+     return {alone,all,one,gone,burst,back}
     },row)
     const what=`${track} ${row} ${JSON.stringify(f)}`,sum=(list,tone)=>list.reduce((n,q)=>n+q[tone],0)
-    assert.equal(f.alone.length,3)
+    assert.equal(f.alone.length,2)
     for(const tone of ['purple','yellow']){
      for(const q of f.alone)assert.ok(q[tone]>50,what)
      near(f.all[tone],sum(f.alone,tone),.05*f.all[tone]);assert.equal(f.back[tone],f.all[tone])
-     near(f.two[tone],f.alone[0][tone]+f.alone[2][tone],.05*f.all[tone]);assert.equal(f.gone[tone],0)
+     near(f.one[tone],f.alone[0][tone],.05*f.all[tone]);assert.equal(f.gone[tone],0)
      assert.ok(f.burst[tone]>20,what)
     }
    }
@@ -257,8 +527,8 @@ const checks={
  const run=async([name,check])=>{
   try{await check(browser);console.log('ok   ',name)}catch(error){bad++;console.log('FAIL ',name,'\n',error.stack)}
  }
- // The last two keep the machine so busy that they would slow the gestures in the others.
- const all=Object.entries(checks),busy=all.splice(-2)
+ // The last seven keep the machine so busy that they would slow the gestures in the others.
+ const all=Object.entries(checks),busy=all.splice(-7)
  await Promise.all(all.map(run))
  for(const check of busy)await run(check)
  await browser.close();process.exitCode=bad?1:0

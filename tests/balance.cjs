@@ -4,6 +4,7 @@
 //   node tests/balance.cjs                 all of the parts below
 //   node tests/balance.cjs chances 60      the same single situations on every level
 //   node tests/balance.cjs races 12        whole races against four kinds of players
+//   node tests/balance.cjs chaser 24       how often the Racer Chaser catches first place
 //   node tests/balance.cjs steering        steering alone, no boost and no ultimates
 //   node tests/balance.cjs trace 3 7       what the rivals think in one race (level, seed)
 //   node tests/balance.cjs cost            time that the simulation takes
@@ -12,17 +13,24 @@
 const {fork}=require('node:child_process')
 const {availableParallelism}=require('node:os')
 const {garage,named,game}=require('./race.cjs')
-const {step,seat,road,line,gap,intelligence,isSound,luck,lapLength,finish,activateUltimate,tapAgain}=game
+const {step,seat,road,line,gap,mind,intelligence,isSound,luck,lapLength,finish,activateUltimate,tapAgain,summon,canSummon,chaserSpeed,mustStop,floating}=game
 const names=intelligence.map(l=>l.name),models=garage.length
 const circuit=process.argv.includes('kumo')?'kumo':'city',newRace=options=>game.newRace({circuit,...options})
+// Whole races have all five items in the bubbles, as in the game.
+const wagon=garage.fleet[0],{sign,signal,cone,cart}=garage
 
 // ---- Players ----
 
 // They steer with a key or a finger: left, right or not at all. A dodge takes them round
-// a slower car in front, if they are the kind that looks.
+// a traffic cone or a slower car in front, if they are the kind that looks. With nothing in
+// the way and no item yet, they go for the closer bubble of the next pair.
 const aside=(r,p)=>{
+ const b=r.cones.find(b=>gap(b,p)>-1&&gap(b,p)<60&&Math.abs(b.x-p.x)<2.6)
+ if(b)return b.x+(b.x>p.x&&b.x>-3||b.x>3?-3:3)
  const q=r.rivals.find(q=>!q.respawnAt&&gap(q,p)>4&&gap(q,p)<34&&q.v<p.v+1&&Math.abs(q.x-p.x)<2.6)
- return q?q.x+(q.x>0?-3.4:3.4):0
+ if(q)return q.x+(q.x>0?-3.4:3.4)
+ const free=p.item?[]:r.bubbles.filter(b=>floating(r,b)&&gap(p,b)>0&&gap(p,b)<90)
+ return free.length?free.reduce((a,b)=>Math.abs(b.x-p.x)<Math.abs(a.x-p.x)?b:a).x:0
 }
 const wobble=(p,lane)=>{const drift=p.x-lane+.5*p.v*Math.sin(p.course-road(p.s).angle);return Math.abs(drift)>1?-Math.sign(drift):0}
 // Everybody else taps the key for longer the more they want to turn. They see where the
@@ -45,21 +53,26 @@ const players={
 }
 function drive(r,name,each=()=>{}){
  const p=r.player,{look=0,stray=0,steer,boost=0,tap}=players[name]
- let want=0,next=-9,from=0,ready=null,again=null,full=null
+ let want=0,next=-9,from=0,ready=null,again=null,full=null,held=null
  while(!r.done&&r.time<300){
   if(r.time>=next){
    from=r.time;next=from+look
-   want=p.blocked?-p.blocked:steer(r,p,stray*(Math.sin(.83*from+r.seed)+Math.sin(1.37*from+2*r.seed))/1.4)
+   want=p.blocked?-p.blocked:p.propped||steer(r,p,stray*(Math.sin(.83*from+r.seed)+Math.sin(1.37*from+2*r.seed))/1.4)
   }
   const turn=!look?want:Math.abs(want)>.12&&r.time-from<Math.abs(want)*look?Math.sign(want):0
   if(tap!==undefined&&p.ultimate&&r.time>0){
    if(!p.ultimateEnd){again=null;if(r.time>=p.ultimateAt){ready??=r.time;if(r.time-ready>=tap&&activateUltimate(r))ready=null}}
    else if(tapAgain(r,p)){again??=r.time;if(r.time-again>=1+tap){activateUltimate(r);again=null}}
   }
+  // They use the item as soon as they notice that they can.
+  if(tap!==undefined&&canSummon(r)){held??=r.time;if(r.time-held>=tap){summon(r);held=null}}
   // The finger goes down some time after the tank is full, and up again after a while.
   full=p.fuel>=1&&!p.boost?full??r.time:null
   const on=boost>0&&!p.spent&&(p.boost?p.fuel>1-boost/3:full!==null&&r.time>1&&r.time-full>=tap/4)
-  step(r,turn,1/120,false,on)
+  // They count the seconds. Fast cars have to brake while the light is still green. Then they
+  // let go when it starts to fade.
+  const halt=boost>0&&(p.light==='green'||p.light==='yellow'?mustStop(r,p,.4+2*look):p.light==='red')
+  step(r,turn,1/120,halt,on&&!halt)
   each()
  }
  return r
@@ -71,7 +84,7 @@ const lineup=(r,k)=>r.cars.forEach((c,i)=>seat(c,(k*3+i*(1+k%3))%models))
 // ---- Whole races ----
 
 function race({level,seed,player,quiet}){
- const r=newRace({level,seed}),near={human:{pass:0,ultimate:0},cpu:{pass:0,ultimate:0}},moves={human:{pass:0,ultimate:0},cpu:{pass:0,ultimate:0}},before=new Map()
+ const r=newRace({level,seed,wagon,sign,signal,cone,cart}),near={human:{pass:0,ultimate:0},cpu:{pass:0,ultimate:0}},moves={human:{pass:0,ultimate:0},cpu:{pass:0,ultimate:0}},before=new Map()
  const out={level,player,seed,place:0,rivals:[],wrecks:0,downed:0,contact:0,boost:0,stuck:0,mistakes:{},calls:0,sound:0,passes:0,ultimates:0,wasted:0,reasons:{},near,moves}
  lineup(r,seed)
  if(quiet)r.cars.forEach(c=>c.ultimate=null)
@@ -178,6 +191,33 @@ function chance({level,name,from,to}){
  return out
 }
 
+// ---- The Racer Chaser ----
+
+// Four CPU drivers of the same level race each other. The player is only a stand-in far
+// behind them, so that nobody leads who does not know how to get away.
+function chaser({level,seed}){
+ const r=newRace({level,seed,wagon,sign,signal,cone,cart}),p=r.player
+ lineup(r,seed);p.mind=mind(intelligence[level].units,seed+3*7919,circuit)
+ r.player={...p,s:-1e4,mind:null};r.rivals=[...r.cars]
+ const out={level,seed,taken:0,calls:[],done:false}
+ let holder=null,cop=null,call=null
+ while(r.time<400&&r.cars.some(c=>!c.recorded)){
+  const before=r.cars.map(c=>c.wreckedAt),{target}=r.chaser||{}
+  step(r,0,1/120)
+  const now=r.cars.find(c=>c.item==='chaser')||null
+  if(now&&now!==holder)out.taken++
+  holder=now
+  if(r.chaser&&r.chaser!==cop){cop=r.chaser;out.calls.push(call={hits:[],others:0,rail:0,time:0})}
+  if(!r.chaser){cop=call=null;continue}
+  if(!cop.goneAt)call.time=r.time-cop.born
+  if(cop.blocked)call.rail+=1/120
+  // A wreck right next to it is its work.
+  r.cars.forEach((c,i)=>{if(c.wreckedAt!==before[i]&&c!==cop.by&&Math.abs(gap(c,cop))<8&&Math.abs(c.x-cop.x)<4)c===target?call.hits.push(r.time-cop.born):call.others++})
+ }
+ out.done=r.cars.every(c=>c.recorded)
+ return out
+}
+
 // ---- Steering alone ----
 
 // The comparison grid: the first four cars of the garage, no ultimates, 120 steps a second.
@@ -185,12 +225,13 @@ function chance({level,name,from,to}){
 const grids=[11,22,33,44,55,66,77,88]
 function steering({level,seed}){
  const r=newRace({level,seed}),p=r.player
+ r.bubbles=[]
  r.cars.forEach((c,i)=>{seat(c,i);c.ultimate=null})
  while(!r.done&&r.time<300)step(r,wobble(p,0),1/120)
  return {level,seed,place:r.place,time:r.clock,gaps:r.rivals.map(c=>time(r,p)-time(r,c))}
 }
 function cost({level,seats}){
- const r=newRace({level,seed:5}),p=r.player;r.cars.forEach((c,i)=>seat(c,seats[i]))
+ const r=newRace({level,seed:5,wagon,sign,signal,cone,cart}),p=r.player;r.cars.forEach((c,i)=>seat(c,seats[i]))
  let worst=0;const all=performance.now()
  while(!r.done&&r.time<200){const at=performance.now();step(r,wobble(p,0),1/120);worst=Math.max(worst,performance.now()-at);if(p.ultimate&&r.time>=p.ultimateAt&&r.time>0&&!p.ultimateEnd)activateUltimate(r)}
  return {level,seats,ms:(performance.now()-all)/r.time,worst}
@@ -198,7 +239,7 @@ function cost({level,seats}){
 
 // ---- Work for every core ----
 
-const work={race,chance,steering,cost}
+const work={race,chance,chaser,steering,cost}
 if(process.send)process.on('message',([kind,job])=>process.send(work[kind](job)))
 else main()
 function spread(kind,jobs,cores=Math.max(1,Math.min(availableParallelism(),jobs.length))){
@@ -264,6 +305,22 @@ async function main(){
   console.log('* for every minute with a chance: a slower car in front, or somebody within 60 metres of a ready ultimate')
   console.log('All races finished:',all.every(v=>v.done))
  }
+ if(wants('chaser')){
+  const n=Number(a)||24,all=await spread('chaser',Array.from({length:4*n},(_,i)=>({level:i%4,seed:1+Math.floor(i/4)})))
+  const by=names.map((_,l)=>all.filter(v=>v.level===l)),calls=by.map(v=>v.flatMap(x=>x.calls)),caught=calls.map(v=>v.filter(c=>c.hits.length))
+  const middle=list=>list.length?list.sort((x,y)=>x-y)[Math.floor(list.length/2)].toFixed(1):'–'
+  console.log(`\nThe Racer Chaser at ${(3.6*chaserSpeed).toFixed(1)} km/h ${circuit==='kumo'?'on Kumo':'in the city'}, ${n} races of four CPU drivers on every level`)
+  table([['',...names],
+   ['summoned in a race',...calls.map(v=>(v.length/n).toFixed(1))],
+   ['caught first place',...calls.map((v,l)=>`${caught[l].length} of ${v.length}`)],
+   ['share',...calls.map((v,l)=>share(caught[l].length,v.length))],
+   ['seconds until then, median',...caught.map(v=>middle(v.map(c=>c.hits[0])))],
+   ['first places caught in a race',...caught.map(v=>(sum(v,c=>c.hits.length)/n).toFixed(1))],
+   ['others hit in a race',...calls.map(v=>(sum(v,c=>c.others)/n).toFixed(2))],
+   ['seconds on the road',...calls.map(v=>mean(v,c=>c.time).toFixed(1))],
+   ['seconds along the rail in a race',...calls.map(v=>(sum(v,c=>c.rail)/n).toFixed(2))]])
+  console.log('All races finished:',all.every(v=>v.done))
+ }
  if(wants('steering')){
   const all=await spread('steering',names.flatMap((_,level)=>grids.map(seed=>({level,seed}))))
   console.log('\nSteering alone against the first four cars without ultimates, seeds '+grids.join(', '))
@@ -272,7 +329,7 @@ async function main(){
   console.log('time of the player',mean(all,v=>v.time).toFixed(2))
  }
  if(part==='trace'){
-  const level=Number(a)||0,seed=Number(b)||7,r=newRace({level,seed});lineup(r,seed);r.log=[]
+  const level=Number(a)||0,seed=Number(b)||7,r=newRace({level,seed,wagon,sign,signal,cone,cart});lineup(r,seed);r.log=[]
   const name=c=>c?c===r.player?'the player':'CPU '+(r.rivals.indexOf(c)+1):''
   r.rivals.forEach(c=>console.log(name(c),'drives the',garage[c.model].name));console.log('the player drives the',garage[r.player.model].name)
   drive(r,'regular')
