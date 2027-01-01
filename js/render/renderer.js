@@ -47,7 +47,7 @@ for(const car of [...garage,...fleet])car.crown=crown(car)
 // light and the traffic cone. The face
 // of the sign looks back down the road at whoever comes up to it, and so does the side of the cone
 // that its drawing shows. The bulb horn sits inside the glass of a carried bubble. The car wheel
-// comes last, and no race has one yet. The cone and the wheel bring their own shadow.
+// also rides in a bubble. The cone and the wheel bring their own shadow.
 const missile=createMissile(),sign=createStopSign(),signal=createSignal(),cone=createCone(),horn=createHorn(),wheel=createWheel(),models=[...garage,sword,missile,...fleet,sign,signal,cone,horn,wheel]
 // The Racer Chaser drives the police wagon. PATROL is its place among the models, and PLACARD
 // that of the stop sign, LANTERN that of the traffic light, PYLON that of the traffic cone and
@@ -826,7 +826,7 @@ function makeRenderer(canvas,icons){
  const contents={}
  for(const [kind,icon] of Object.entries(icons)){
   const [left,top,width]={
-   horn:[-.475,-.57,1],chaser:[-.48,-.38,1.03],cart:[-.46,-.52,.87],
+   wheel:[-.46,-.46,.92],horn:[-.475,-.57,1],chaser:[-.48,-.38,1.03],cart:[-.46,-.52,.87],
    cone:[-.47,-.55,.92],sign:[-.45,-.48,.89],light:[-.45,-.5,.92]
   }[kind]
   contents[kind]=(g,x,y,size)=>{
@@ -879,7 +879,7 @@ function makeRenderer(canvas,icons){
   // and one can take over from the other without a dip.
   const p=r.player
   // A flying car rides gently up and down on the air, never touching the road.
-  r.cars.forEach((c,i)=>{c.float=garage[c.model].hover&&!reduced.matches?.022*sin(2.3*r.time+1.7*i):0;c.blink=blink(r,c)})
+  r.cars.forEach((c,i)=>{c.wheelGlow=modules.race.wheelGlow(r,c);c.float=garage[c.model].hover&&!reduced.matches?.022*sin(2.3*r.time+1.7*i):0;c.blink=blink(r,c)})
   // The fire flares up and dies down gently, whoever is burning.
   const heat=modules.race.fireHeat
   // A shield fades in. For its last three seconds it blinks, twice as fast in the
@@ -1242,5 +1242,5 @@ function makeRenderer(canvas,icons){
  return {draw,resize,portrait,preview}
 }
 
-return {makeRenderer,horn,honker:models.indexOf(horn),garage,fleet,wagon,patrol,sign,placard,signal,lantern,cone,pylon,cart,trolley}
+return {makeRenderer,wheel,wheelIndex:models.indexOf(wheel),horn,honker:models.indexOf(horn),garage,fleet,wagon,patrol,sign,placard,signal,lantern,cone,pylon,cart,trolley}
 })();

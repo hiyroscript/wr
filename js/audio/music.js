@@ -996,6 +996,21 @@ async function createCloudAudio(ctx){
   rub.tune(gain*.122*p.slide,.85+.19*road)
  }
 }
+async function createWheelAudio(ctx){
+ const {gap,clamp,wheelDuration}=modules.race,effects=new Set(),heard=new WeakMap()
+ const buffer=await decode(ctx,modules.samples.wheelBank)
+ const play=samplePlayer(ctx,buffer,{wheel:[0,72000]},effects)
+ return (r,enabled)=>{
+  if(!enabled)for(const voice of effects)voice.stop()
+  for(const c of r.cars){
+   if(!c.wheelEnd||heard.get(c)===c.wheelEnd)continue
+   heard.set(c,c.wheelEnd)
+   if(!enabled||r.time-c.wheelEnd+wheelDuration>.25)continue
+   const dx=c.x-r.player.x,d=Math.hypot(dx,gap(c,r.player))
+   if(d<35)play('wheel',c===r.player?.72:.24*(1-d/35),1,false,clamp(dx/12,-.8,.8))
+  }
+ }
+}
 async function createHornAudio(ctx){
  const {clamp,gap}=modules.race,effects=new Set(),heard=new WeakSet()
  const buffer=await decode(ctx,modules.samples.hornBank)
@@ -1011,5 +1026,5 @@ async function createHornAudio(ctx){
   }
  }
 }
-return {create,mix,createHornAudio,createCloudAudio,createRaiderAudio,createClockAudio,createTurtleAudio,createHotRodAudio,createGraphiteAudio,createBoxAudio,createBloomAudio,createCoupeAudio,createElectricAudio}
+return {create,mix,createWheelAudio,createHornAudio,createCloudAudio,createRaiderAudio,createClockAudio,createTurtleAudio,createHotRodAudio,createGraphiteAudio,createBoxAudio,createBloomAudio,createCoupeAudio,createElectricAudio}
 })();

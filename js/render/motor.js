@@ -297,10 +297,26 @@ function createCars(){
    renderer.draw(Math.sign(wheel.x)*frame.eyex>.7&&cam.f/dz>60?wheel.mesh:wheel.low,frame,wheel)
   }
   if(!renderer.finish(g,left,top,ratio,surface,c.flash))return null
+  if(c.wheelGlow)glow(g,c.wheelGlow,()=>renderer.copy(g,left,top,ratio))
   mask?.(g=>renderer.copy(g,left,top,ratio))
   return pose?null:P(0,height+.04,0)
  }
 }
 
-return {createCars}
+// Paint the isolated silhouette before the next car joins the depth buffer.
+function glow(g,amount,paint){
+ g.save()
+ g.globalAlpha*=amount
+ g.shadowColor='white'
+ for(const blur of [32,16,6,3]){
+  g.shadowBlur=blur*g.canvas.height/540
+  paint()
+ }
+ g.shadowBlur=0
+ g.globalCompositeOperation='screen'
+ g.globalAlpha*=.24
+ paint()
+ g.restore()
+}
+return {createCars,glow}
 })();
