@@ -15,7 +15,7 @@ function pair(ds=12){
 
 test('CPUs see every carried item, its replacement and an empty bubble slot',()=>{
  const {other,look}=pair()
- for(const item of ['horn','cone','cart','chaser','sign','light',null]){
+ for(const item of ['wheel','horn','cone','cart','chaser','sign','light',null]){
   other.item=item
   assert.equal(look().others[0].item,item)
  }

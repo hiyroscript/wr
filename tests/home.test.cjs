@@ -41,9 +41,9 @@ function load(){
  Function('modules',physics)(modules)
  const {newRace}=modules.race
  modules.race={...modules.race,newRace:options=>{const r=newRace(options);races.push(r);return r}}
- modules.renderer={garage,horn:cars.horn,makeRenderer:()=>view}
+ modules.renderer={garage,horn:cars.horn,wheel:cars.wheel,makeRenderer:()=>view}
  const silent=()=>new Promise(()=>{})
- modules.music={mix:()=>({drain(){}}),createHornAudio:silent,createCloudAudio:silent,createRaiderAudio:silent,createClockAudio:silent,createTurtleAudio:silent,createHotRodAudio:silent,createGraphiteAudio:silent,createBoxAudio:silent,create:async()=>on=>sound.playing=on,createBloomAudio:silent,createCoupeAudio:silent,createElectricAudio:async()=>({update(){},jump(){}})}
+ modules.music={mix:()=>({drain(){}}),createWheelAudio:silent,createHornAudio:silent,createCloudAudio:silent,createRaiderAudio:silent,createClockAudio:silent,createTurtleAudio:silent,createHotRodAudio:silent,createGraphiteAudio:silent,createBoxAudio:silent,create:async()=>on=>sound.playing=on,createBloomAudio:silent,createCoupeAudio:silent,createElectricAudio:async()=>({update(){},jump(){}})}
  keyboard.AudioContext=class{state='running';constructor(){sound.contexts++}}
  Function('modules','document','window','performance','matchMedia','requestAnimationFrame','Path2D','innerWidth','innerHeight',script)(
   modules,document,keyboard,{now:()=>now},()=>({matches:false}),f=>frame=f,class{lineTo(){}closePath(){}},1280,720)
@@ -401,5 +401,22 @@ test('the Horn inventory button and Q each use exactly one equipped horn',()=>{
   assert.equal(r.waves.length,1)
   run(1)
   assert.ok(button.disabled&&!button.classList.contains('horn'))
+ }
+})
+
+test('the Wheel button and Q each fit one wheel',()=>{
+ for(const keyOnly of [false,true]){
+  const {start,run,races,get,press,key}=load()
+  start();run(6)
+  const r=races[0],button=get('item')
+  assert.ok(r.wheel)
+  r.player.item='wheel';r.player.itemAt=r.time
+  run(.05)
+  assert.ok(button.classList.contains('wheel')&&!button.disabled)
+  assert.match(button.title,/Wheel.*15 seconds/)
+  if(keyOnly)key('KeyQ')
+  else press(button)
+  assert.equal(r.player.item,null)
+  assert.equal(r.player.wheelEnd,r.time+15)
  }
 })

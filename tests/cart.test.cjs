@@ -274,10 +274,10 @@ both('the violet autopilot gets out of its way',circuit=>{
  assert.ok(hits/n<.2,`${hits}/${n}`)
 })
 
-both('in whole races the CPU drivers use all six items, and the carts hit somebody now and then',circuit=>{
+both('in whole races the CPU drivers use all seven items, and the carts hit somebody now and then',circuit=>{
  let pushed=0,most=0,spins=0
  const go=seed=>{
-  const r=newRace({circuit,level:2,seed,wagon,sign,signal,cone,cart,horn:garage.horn}),p=r.player,trail=[],known=new Set(),used=new Set(),was=new Map()
+  const r=newRace({circuit,level:2,seed,wagon,sign,signal,cone,cart,horn:garage.horn,wheel:garage.wheel}),p=r.player,trail=[],known=new Set(),used=new Set(),was=new Map()
   r.cars.forEach((c,i)=>seat(c,(seed*3+i*(1+seed%3))%garage.length));p.mind=mind(intelligence[2].units,seed+7919*4,circuit)
   r.player={...p,s:-1e4,mind:null};r.rivals=r.cars.slice()
   for(let i=0;i<80*hz;i++){
@@ -290,13 +290,13 @@ both('in whole races the CPU drivers use all six items, and the carts hit somebo
   return [JSON.stringify(trail),used]
  }
  const [once]=go(1);assert.equal(go(1)[0],once,'the same seed gives the same race')
- const all=new Set([2,3,4,5].flatMap(seed=>[...go(seed)[1]]));assert.equal(all.size,6,[...all].join())
+ const all=new Set([2,3,4,5,6,7,8,9,10].flatMap(seed=>[...go(seed)[1]]));assert.equal(all.size,7,[...all].join())
  assert.ok(pushed>=3&&spins>0,`${pushed} ${most} ${spins}`)
 })
 
 test('the page shows it on the button, on the map and in the description',()=>{
  assert.match(html,/<canvas id="trolley"/);assert.match(html,/view\.portrait\(el\('trolley'\),trolley,/)
- assert.match(html,/wagon,sign,signal,cone,cart,horn\}\)/)
+ assert.match(html,/wagon,sign,signal,cone,cart,horn,wheel:modules\.renderer\.wheel\}\)/)
  assert.match(html,/for\(const b of race\.carts\)/);assert.match(html,/a small white square is a shopping cart/)
- assert.match(html,/a stop sign, a traffic cone, a shopping cart, a horn, a Red Light or the Racer Chaser/)
+ assert.match(html,/a stop sign, a traffic cone, a shopping cart, a horn, a wheel, a Red Light or the Racer Chaser/)
 })

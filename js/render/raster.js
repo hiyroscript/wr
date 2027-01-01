@@ -1,5 +1,6 @@
 'use strict'
 modules.raster=(()=>{
+const {glow}=modules.motor
 const {carsGL}=modules.paint
 const {road}=modules.race
 // Both paths draw the same world-space triangle buffers with a depth test,
@@ -206,9 +207,12 @@ function hardware(canvas,gl,world,models){
   // nearer still covers the rest. A ghost is blended as one image of its own, so
   // its far side never shows through the near.
   let fresh=true
-  function flush(alpha=1,car=false,dull=false){
+  function flush(alpha=1,car=false,dull=false,amount=0){
    if(!fresh)return
-   g.globalAlpha=alpha;g.drawImage(canvas,0,0);g.globalAlpha=1
+   g.globalAlpha=alpha
+   g.drawImage(canvas,0,0)
+   if(amount)glow(g,amount,()=>g.drawImage(canvas,0,0))
+   g.globalAlpha=1
    if(mask&&car)stamp(mask,alpha,dull,g=>g.drawImage(canvas,0,0))
    gl.clear(gl.COLOR_BUFFER_BIT)
    fresh=false
@@ -220,10 +224,10 @@ function hardware(canvas,gl,world,models){
   for(const {car,effect,dull} of [...layers].sort((a,b)=>place(b)-place(a))){
    if(effect){flush();effect();continue}
    const alpha=opacity(car)
-   if(alpha<1)flush()
+   if(alpha<1||car.wheelGlow)flush()
    drawVehicle(cam,car)
    fresh=true
-   if(alpha<1||mask)flush(alpha,true,dull)
+   if(alpha<1||mask||car.wheelGlow)flush(alpha,true,dull,car.wheelGlow)
   }
   flush()
   return true

@@ -958,3 +958,26 @@ test('late decoding cannot replace the chosen track and each song loads once',as
  assert.deepEqual(events,['kumo','city'])
  assert.deepEqual(loads,['city','kumo'])
 })
+
+test('wheel change plays once per activation and respects distance and effects mute',async()=>{
+ const {race,started,update,toggleEffects}=await setup()
+ race.wheel=true;race.time=1;update();await settle()
+ const count=started.length
+ race.player.wheelEnd=16
+ update();update()
+ assert.equal(started.length,count+1)
+ const own=started.at(-1)
+ race.rivals[0].wheelEnd=16
+ update()
+ assert.equal(started.length,count+2)
+ assert.ok(started.at(-1).level.value<own.level.value)
+ race.rivals[1].s=race.player.s+100
+ race.rivals[1].wheelEnd=16
+ update()
+ assert.equal(started.length,count+2)
+ toggleEffects()
+ assert.ok(own.stopped)
+ race.rivals[2].wheelEnd=16
+ update();toggleEffects()
+ assert.equal(started.length,count+2)
+})
