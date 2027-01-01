@@ -5,7 +5,7 @@ const {test}=require('node:test')
 const assert=require('node:assert/strict')
 const {html,garage,named,game}=require('./race.cjs')
 const {intelligence,soundBelow,isSound,brief,mind,judge,ponder,rank,odds,line,cornerAhead,road,gap,step,seat,newRace,activateUltimate,tapAgain,cooldownLeft,onFire,shielded,inBloom,inDrain,onAutopilot,steered,pierced,teleportDistance,ultimateDuration,cooldown,blinkTime,topSpeed,boosted,burn,laps,lapLength,finish}=game
-const coupe=named('red coupe'),halo=named('black hoop-wing car'),truck=named('flower monster truck'),turtle=named('turtle car'),raider=named('armoured muscle car'),cloud=named('cloud car'),gray=named('graphite sports car'),box=named('cardboard box car'),hotrod=named('blue hot rod'),clock=named('flying clock car')
+const coupe=named('red coupe'),halo=named('black hoop-wing car'),truck=named('flower monster truck'),turtle=named('turtle car'),raider=named('armoured muscle car'),cloud=named('cloud car'),gray=named('graphite sports car'),box=named('cardboard box car'),hotrod=named('blue hot rod'),clock=named('flying clock car'),tusker=named('tusked six-wheeler')
 const levels=[0,1,2,3],easy=0,brutal=3,wall=8.22
 const wide=i=>garage[i].hitbox.wide
 
@@ -534,6 +534,7 @@ test('every ultimate has a moment that is worth it and one that is not',()=>{
   [box,'drains whoever is near',[truck,{ds:7}],[turtle,{ds:7,active:15}]],
   [hotrod,'has a clear shot',[truck,{ds:60}],[coupe,{ds:60,active:15}]],
   [clock,'a sword in the way of the car ahead',[hotrod,{ds:20,active:15}],[raider,{ds:20,active:15}]],
+  [tusker,'rams the car ahead',[truck,{ds:10,s:straight}],[turtle,{ds:10,active:15,s:straight}]],
  ]
  assert.equal(cases.length,garage.length)
  for(const [model,why,[a,good],[b,bad]] of cases){

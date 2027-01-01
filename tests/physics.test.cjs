@@ -2,8 +2,8 @@
 const {test}=require('node:test')
 const assert=require('node:assert/strict')
 const {html,garage,fleet,signal,game,named}=require('./race.cjs')
-const coupe=named('red coupe'),halo=named('black hoop-wing car'),truck=named('flower monster truck'),turtle=named('turtle car'),raider=named('armoured muscle car'),cloud=named('cloud car'),gray=named('graphite sports car'),box=named('cardboard box car'),hotrod=named('blue hot rod'),clock=named('flying clock car')
-const {road,gap,step,seat,brief,activateUltimate,tapAgain,onFire,shielded,shieldRadius,shieldHeight,circleOwner,inBloom,inDrain,ringRadius,onAutopilot,onOil,aim,pierced,landing,pull,plunge,vanishing,reward,steered,lie,spread,wetness,cooldownLeft,blinkTime,topSpeed,boosted,burn,refill,swell,settle,laps,lapLength,finish,teleportDistance,sidestep,clearOf}=game
+const coupe=named('red coupe'),halo=named('black hoop-wing car'),truck=named('flower monster truck'),turtle=named('turtle car'),raider=named('armoured muscle car'),cloud=named('cloud car'),gray=named('graphite sports car'),box=named('cardboard box car'),hotrod=named('blue hot rod'),clock=named('flying clock car'),tusker=named('tusked six-wheeler')
+const {road,gap,step,seat,brief,activateUltimate,tapAgain,onFire,shielded,shieldRadius,shieldHeight,circleOwner,inBloom,inDrain,ringRadius,onAutopilot,onOil,aim,pierced,landing,pull,plunge,vanishing,reward,steered,lie,spread,wetness,cooldownLeft,blinkTime,spinning,topSpeed,boosted,burn,refill,swell,settle,laps,lapLength,finish,teleportDistance,sidestep,clearOf}=game
 // Every driver has a car by the time the countdown starts. The seed keeps the rivals'
 // decisions the same on every run. tests/intelligence.test.cjs is about those.
 function newRace(seed=1){
@@ -250,7 +250,7 @@ test('the car wheel is in the game as a model that can roll, but no race has one
 })
 
 test('every hitbox follows the outline of its own car',()=>{
- assert.ok(garage.length>=10)
+ assert.ok(garage.length>=11)
  for(const car of [...garage,...fleet]){
   const {pieces}=car.hitbox
   // Only the widest point of the mesh in each 2 mm slice could poke out.
@@ -2771,6 +2771,97 @@ test('the patch a car stands on is the ground between its own tyres',()=>{
  }
 })
 
+test('the tusked truck stands on six equal wheels, steers with the front two and has no antennas',()=>{
+ const car=garage[tusker],{wheels}=car,at=(meshes,axis)=>meshes.flatMap(({data})=>Array.from({length:data.length/7},(_,i)=>data[i*7+axis]))
+ assert.equal(wheels.length,6)
+ // Three pairs, each level and just as far out on both sides.
+ const rows=[0,2,4].map(i=>wheels.slice(i,i+2))
+ for(const [a,b] of rows)assert.ok(a.z===b.z&&a.x===-b.x&&a.front===b.front)
+ assert.ok(rows[0][0].z>rows[1][0].z+1.9&&rows[1][0].z>rows[2][0].z)
+ assert.deepEqual(rows.map(([w])=>w.front),[true,false,false])
+ for(const w of wheels)assert.ok(Math.abs(at([w.mesh],1).reduce((a,b)=>Math.min(a,b)))<.03)
+ // The tusks reach further ahead than the face, and nothing at the back stands above the roof.
+ const reach=m=>at([m],2).reduce((a,b)=>Math.max(a,b))
+ assert.ok(reach(car.shell)>reach(car.nose)&&Math.abs(nose(tusker)-reach(car.shell))<.01)
+ const {data}=car.shell,rear=[...at([car.tail],1)]
+ for(let i=0;i<data.length;i+=7)if(data[i+2]<-1)rear.push(data[i+1])
+ assert.ok(Math.max(...rear)<car.crown[0])
+})
+
+// The tusked truck right behind a car of the given MODEL with its tusks out, or next to it.
+function charge(model,{x=0,ds=null,v=50,active=true,player=true}={}){
+ const r=traffic(),c=r.rivals[0],[ram,q]=player?[r.player,c]:[c,r.player]
+ r.cars.length=2;r.rivals.length=1
+ seat(ram,tusker);seat(q,model)
+ ram.ultimateAt=60;q.ultimateAt=1e9
+ place(q,300,0,40);place(ram,300-(ds??nose(tusker)+tail(model)+.3),x,v)
+ if(active)assert.equal(activateUltimate(r,ram),'boost')
+ return {r,ram,q}
+}
+
+test('a rival that the tusked truck hits from behind spins round once, as after a shopping cart',()=>{
+ for(const player of [true,false])for(const model of garage.keys())for(const x of [0,1]){
+  const {r,ram,q}=charge(model,{player,x}),what=`${garage[model].name} ${x}`
+  let spins=0,was=0,back=false,front=false
+  for(let i=0;i<3*120;i++){
+   // It keeps pushing all the time, also while the other car is side on, and after that.
+   if(q.spin)place(ram,q.s-nose(tusker)-.8,q.x,60)
+   else if(spins)place(ram,q.s-nose(tusker)-tail(model)+.3,q.x,60)
+   step(r,0,1/120)
+   if(q.spin&&!was)spins++
+   // Halfway through it faces the way that it came from.
+   const way=Math.cos(q.heading-q.course);back||=way<-.98
+   if(was&&!q.spin)front=way>.98
+   was=q.spin
+   assert.ok(!ram.spin,what)
+  }
+  assert.ok(spins===1&&back&&front,`${what} ${spins}`)
+  assert.ok(!q.respawnAt&&!ram.respawnAt&&ram.ultimateEnd,what)
+ }
+ // As long as it takes after a cart. The next hit is a new one.
+ const {r,ram,q}=charge(gray);until(r,()=>q.spin)
+ assert.equal(q.spin,spinning)
+ place(ram,200,0,40);until(r,()=>!q.spin);drive(r,.5)
+ place(ram,q.s-nose(tusker)-tail(gray)-.3,q.x,66)
+ until(r,()=>q.spin)
+})
+
+test('the tusks do nothing from the side, from the front or without the ultimate',()=>{
+ // Until a moment after they touch. Later it may drop back and hit the tail after all.
+ const meets=(it,each=()=>{})=>{
+  let spun=false,met=0
+  for(let i=0;i<120&&met<12;i++){each(it);step(it.r,0,1/120);spun||=!!(it.q.spin||it.ram.spin);if(Object.keys(it.r.contacts).length)met++}
+  assert.ok(met);return spun
+ }
+ assert.ok(!meets(charge(gray,{active:false})))
+ for(const model of garage.keys())for(const side of [-1,1]){
+  // It drives into the flank of a car next to it, wherever that is.
+  for(const ds of [-1.5,0,1.5]){
+   const it=charge(model,{ds,x:side*(wide(tusker)+wide(model)+.3),v:40});it.ram.v=it.q.v
+   assert.ok(!meets(it,({ram})=>{ram.heading=ram.course=road(ram.s).angle-side*.15}),`${garage[model].name} ${ds} ${side}`)
+  }
+ }
+ // Somebody runs into the back of it instead.
+ const back=charge(gray,{ds:-(tail(tusker)+nose(gray)+.3),v:30});back.q.v=60
+ assert.ok(!meets(back))
+ // After the ultimate it is an ordinary truck again.
+ const late=charge(gray);late.ram.ultimateEnd=late.r.time+1/240
+ assert.ok(!meets(late)&&!late.ram.tusks)
+})
+
+test('a shield, a ghost and a blinking car are safe from the tusks, and a fire destroys the truck',()=>{
+ const run=it=>{let spun=false;for(let i=0;i<120;i++){step(it.r,0,1/120);spun||=!!it.q.spin}return spun}
+ for(const model of [turtle,cloud]){
+  const it=charge(model,{ds:9,v:60});it.q.ultimateAt=0;activateUltimate(it.r,it.q)
+  assert.ok(!run(it)&&!it.ram.respawnAt,garage[model].name)
+ }
+ const blink=charge(gray);blink.q.blinkEnd=blink.r.time+3
+ assert.ok(!run(blink))
+ const hot=charge(coupe);hot.q.ultimateAt=0;activateUltimate(hot.r,hot.q)
+ until(hot.r,()=>hot.ram.respawnAt)
+ assert.ok(!hot.q.spin&&!hot.q.respawnAt)
+})
+
 test('the clock car flies without wheels, level with the cars around it',()=>{
  const flying=named('flying clock car'),car=garage[flying],rolling=garage.filter(c=>c!==car)
  assert.ok(rolling.every(c=>c.wheels.length>=4&&!c.hover))
@@ -3080,6 +3171,28 @@ test('the sword ends an autopilot, and disappears from a ghost or a shield',()=>
  }
 })
 
+test('with the sword in its roof the tusked truck spins round itself, and rams nobody after that',()=>{
+ const it=stab(tusker),{r,me,q}=it
+ assert.ok(!q.spin)
+ assert.equal(answer(it),'backfire')
+ assert.ok(q.spin===spinning&&!me.spin&&!q.respawnAt&&!pierced(r,q))
+ // It happens only once, and the extra speed is still its own.
+ let spins=1,was=q.spin
+ for(let i=0;i<4*120;i++){step(r,0,1/120);if(q.spin&&!was)spins++;was=q.spin}
+ assert.ok(spins===1&&!q.spin&&q.ultimateEnd>r.time&&!q.tusks)
+ const other=solo(q.s+nose(tusker)+tail(gray)+.3,q.x,30).player
+ seat(other,gray);r.cars.push(other);r.rivals.push(other)
+ for(let i=0;i<120;i++){step(r,0,1/120);assert.ok(!other.spin)}
+ assert.ok(Object.keys(r.contacts).length)
+ // The same goes for one that has its tusks out already as the sword arrives.
+ const late=duel(tusker);answer(late);plant(late)
+ until(late.r,()=>late.q.spin)
+ assert.ok(late.r.sword.stuck&&!late.q.tusks&&late.q.ultimateEnd)
+ // Its next ultimate is a new one.
+ Object.assign(late.q,{spin:0,ultimateEnd:0,ultimateAt:0});late.r.sword=null
+ assert.ok(activateUltimate(late.r,late.q)==='boost'&&late.q.tusks&&!late.q.spin)
+})
+
 test('a wreck loses the sword, and the clock car keeps its circle through one',()=>{
  const {r,q}=stab(gray)
  const blaze=solo(0,q.x,60).player
@@ -3354,7 +3467,7 @@ function pour(seed,run){
 
 test('five-car races with every ultimate record three laps and finish with steering alone',()=>{
  const seen=new Set()
- let wrecks=0,caught=0,stabbed=0
+ let wrecks=0,caught=0,stabbed=0,spun=0
  // One line-up in which the burning coupe catches somebody, then every car in turn.
  const lineups=[[raider,gray,box,coupe,cloud],...garage.map((_,k)=>[k,k+1,k+2,k+3,k+4])]
  // Races with the gray car run over three sets of puddles. The last was picked for
@@ -3378,7 +3491,9 @@ test('five-car races with every ultimate record three laps and finish with steer
     // Oil sends a CPU car the wrong way, into the rail. It gets back out by itself.
     // A car that runs into another can be knocked round too, but only for a moment.
     if(c.slick>r.time)caught++
-    const turned=Math.abs(c.heading-road(c.s).angle)
+    // One that the tusks or the sword has sent round is back in line soon enough.
+    const turned=c.spin?0:Math.abs(c.heading-road(c.s).angle)
+    if(c.spin)spun++
     assert.ok(turned<1.6)
     if(turned<.6||c.slick&&r.time<=c.slick+3)straight[j]=r.time
     assert.ok(r.time-straight[j]<1,`${garage[c.model].name} stays turned`)
@@ -3396,8 +3511,8 @@ test('five-car races with every ultimate record three laps and finish with steer
   assert.equal(r.clock,r.player.finishTime-r.splits[0])
   assert.ok(r.cars.every(c=>!c.ghost&&!c.blinkEnd)&&!r.sword&&!r.missiles.length)
  })
- assert.deepEqual(seen,new Set([coupe,halo,cloud,raider,gray,truck,turtle,box,hotrod,clock]))
- assert.ok(wrecks>0&&caught>0&&stabbed>0)
+ assert.deepEqual(seen,new Set([coupe,halo,cloud,raider,gray,truck,turtle,box,hotrod,clock,tusker]))
+ assert.ok(wrecks>0&&caught>0&&stabbed>0&&spun>0)
 })
 
 test('Kumo closes at 3.6 km with a full vertical loop and separate entry and exit',()=>{

@@ -330,7 +330,7 @@ function showHUD(){
  if(!ultimate.hidden){
   const left=active?p.ultimateEnd-race.time:cooldownLeft(race)
   ultimate.disabled=!!p.respawnAt||!!p.spin||(active?!tapAgain(race,p):left>0)
-  const fire=p.ultimate==='fire',ghost=p.ultimate==='ghost',oil=p.ultimate==='oil',bloom=p.ultimate==='bloom',shield=p.ultimate==='shield',drain=p.ultimate==='drain',sword=p.ultimate==='sword',missile=p.ultimate==='missile',turned=pierced(race,p)
+  const fire=p.ultimate==='fire',ghost=p.ultimate==='ghost',oil=p.ultimate==='oil',bloom=p.ultimate==='bloom',shield=p.ultimate==='shield',drain=p.ultimate==='drain',sword=p.ultimate==='sword',missile=p.ultimate==='missile',ram=p.ultimate==='ram',turned=pierced(race,p)
   ultimate.classList.toggle('active',active)
   ultimate.classList.toggle('long',active&&(ghost||bloom||shield||drain||sword||missile))
   ultimate.classList.toggle('shield',active&&shield)
@@ -345,12 +345,13 @@ function showHUD(){
    :bloom?(active?'Bloom active':'Gain 10% speed for 15 seconds. Pink flowers block the view of rivals inside the circle around you. They do nothing to a green shield, a ghost or an autopilot.')
    :drain?(active?'Drain active. '+(gained<0?-gained+' seconds lost.':gained+' seconds added.'):'Gain 10% speed for 15 seconds. Rivals in your brown circle see everything but their own car in grayscale. Every second, steal 5 seconds from each rival with more than 5 seconds of active time or stored charge to extend your ultimate.')
    :oil?(active?'Leaking oil':'Gain 10% speed for 15 seconds and leak a puddle of oil behind you, then another every 5 seconds. Rivals that drive on one steer the wrong way round and have no boost for 5 seconds.')
+   :ram?(active?p.tusks?'Tusks active. Hit rivals from behind':'Speed bonus active':'Gain 10% speed for 15 seconds. Every rival that you hit from behind spins round once. A green shield, a ghost and a blinking car are safe.')
    :missile?(active?p.armed?ultimate.disabled?'Missile ready. Waiting for a target.':'Call in the missile':'Missile launched':'Gain 10% speed for 15 seconds. Tap again to call in a missile. It flies in over your roof, locks on to the next car ahead and blows it up, or the first car behind if nobody is ahead. If it loses that car, or after 15 seconds, it explodes without hurting anyone. A green shield or the burning coupe stops it. An autopilot tries to dodge it, but it keeps coming back.')
    :sword?(p.canPlant?'Plant the sword in the yellow circle':active?'Sword active':'Gain 10% speed for 15 seconds. A yellow circle marks the road ahead of the next racer. Tap again to plant a sword there. It pierces the roof of the first rival that drives through it and turns that ultimate against its driver. With nobody in front, it pierces your own roof and your ultimate lasts '+reward+' seconds longer.')
    :p.canTeleport?'Teleport forward. A car that you land in explodes.':active?'Ultimate active':'Ultimate ability. Gain 10% speed for 15 seconds')
   ultimate.setAttribute('aria-label',label)
   ultimate.title=label+(ultimate.disabled?'':' (E)')
-  setText(el('ultLabel'),p.canTeleport?'WARP':active&&sword?'SWORD':active&&fire?'FIRE':active&&ghost?'GHOST':active&&shield?'SHIELD':active&&bloom?'BLOOM':active&&drain?'DRAIN':active&&oil?'OIL':active&&missile?p.armed?'LAUNCH':'MISSILE':auto?'AUTO':'ULT')
+  setText(el('ultLabel'),p.canTeleport?'WARP':active&&sword?'SWORD':active&&fire?'FIRE':active&&ghost?'GHOST':active&&shield?'SHIELD':active&&bloom?'BLOOM':active&&drain?'DRAIN':active&&oil?'OIL':active&&ram&&p.tusks?'RAM':active&&missile?p.armed?'LAUNCH':'MISSILE':auto?'AUTO':'ULT')
   setText(el('cooldown'),left?String(Math.ceil(left-1e-9)):'')
   el('charge').style.strokeDashoffset=(active?1-left/(ultimateDuration+gained):left/cooldown).toFixed(4)
  }
