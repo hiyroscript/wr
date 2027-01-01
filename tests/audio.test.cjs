@@ -11,7 +11,7 @@ const halo=garage.indexOf('black hoop-wing car')
 const physics=html.slice(html.indexOf('modules.race='),html.indexOf('modules.motor='))
 const settle=()=>new Promise(resolve=>setImmediate(resolve))
 const advance=html.slice(html.indexOf('function advance(now,tap)'),html.indexOf('function frame(){',html.indexOf('function advance(now,tap)')))
-async function setup(truck,coupe,electric=false,box=false,graphite,hotRod,turtle=false,clock){
+async function setup(truck,coupe,electric=false,box=false,graphite,hotRod,turtle=false,clock,raider=false){
  const started=[],decoded=[],panners=[]
  const outputs=[],filters=[]
  const ctx={
@@ -46,6 +46,7 @@ async function setup(truck,coupe,electric=false,box=false,graphite,hotRod,turtle
   race.rivals.length=0
   race.cars.length=1
  }
+ if(raider)race.player.ultimate='autopilot'
  if(clock)clock(race).ultimate='sword'
  if(turtle)race.player.ultimate='shield'
  if(hotRod)hotRod(race).ultimate='missile'
@@ -767,4 +768,68 @@ test('blocking a sword with the turtle shield plays one bounce without a pull or
  assert.equal(started.length,count+1)
  race.sword=null;update()
  assert.equal(started.length,count+1)
+})
+
+const raiderAudio=()=>setup(null,null,false,false,null,null,false,null,true)
+
+test('RC drive eases at cruise and follows boost, applied braking, sliding and hits',async()=>{
+ const {race,started,decoded,update,toggleEffects}=await raiderAudio()
+ const p=race.player,[pinion,,,,rub,regen]=started
+ assert.equal(decoded.length,2)
+ assert.equal(started.filter(s=>s.loop).length,6)
+ assert.equal(pinion.level.value,0)
+ race.time=1;p.v=30;update()
+ const song=started.at(-1),mid=pinion.level.value
+ race.time=4;p.v=60;update()
+ const fast=pinion.playbackRate.value
+ assert.ok(pinion.level.value<mid)
+ p.boost=true;race.time=5;update()
+ assert.ok(pinion.playbackRate.value>fast)
+ p.boost=false;race.playerBraking=true;p.slide=.6;race.time=6;update()
+ assert.ok(pinion.playbackRate.value<fast&&rub.level.value>0&&regen.level.value>0)
+ assert.equal(started.at(-1),song)
+ p.bump=.8;update();update()
+ assert.equal(started.length,10)
+ toggleEffects()
+ assert.ok(started.every(s=>s===song||s.stopped))
+})
+
+test('RC steering check runs once and only substantial steering movements pan the servo',async()=>{
+ const {race,started,panners,update}=await raiderAudio()
+ assert.deepEqual(panners.map(p=>p.value),[-.33,.33])
+ update({paused:true});update()
+ assert.equal(panners.length,2)
+ race.time=1;race.player.lock=.3;update()
+ assert.equal(panners.length,2)
+ race.player.lock=.75;update();update()
+ assert.equal(panners.at(-1).value,.33)
+ race.time=1.2;race.player.lock=-.8;update()
+ assert.equal(panners.length,3)
+ race.time=1.6;update()
+ assert.equal(panners.at(-1).value,-.33)
+ race.player.respawnAt=2;update()
+ assert.ok(started.filter(s=>s.buffer===started[0].buffer).every(s=>s.stopped))
+})
+
+test('RC control cues follow real autopilot transitions once and never replay on resume',async()=>{
+ const {race,started,tap,update,toggleEffects}=await raiderAudio()
+ const p=race.player
+ race.time=60;update()
+ const count=started.length
+ tap();update();update()
+ const engage=started.at(-1)
+ assert.equal(started.length,count+1)
+ assert.ok(!engage.loop)
+ update({hidden:true});update()
+ assert.equal(started.filter(s=>s.offset===engage.offset).length,1)
+ p.lock=-.9;race.time=61;update()
+ const servo=started.at(-1)
+ assert.equal(servo.offset,started[6].offset)
+ p.ultimateEnd=0;race.time=75;update();update()
+ const release=started.at(-1)
+ assert.ok(!release.loop&&release!==servo&&release.offset!==engage.offset)
+ toggleEffects()
+ p.ultimateEnd=95;race.time=80;update()
+ toggleEffects()
+ assert.equal(started.filter(s=>s.offset===engage.offset).length,1)
 })

@@ -841,5 +841,77 @@ async function createClockAudio(ctx){
   jet.tune(.008+.052*road+.043*surge+.083*p.slide+.052*braking,.64+.59*speed+.24*braking)
  }
 }
-return {create,mix,createClockAudio,createTurtleAudio,createHotRodAudio,createGraphiteAudio,createBoxAudio,createBloomAudio,createCoupeAudio,createElectricAudio}
+// Purple RC car. Sample offsets and lengths are in 48 kHz frames.
+const {raiderBank}=modules.samples
+const raiderClips={
+ pinion:[5760,253920],gear:[271200,186720],rotor:[469440,221760],
+ air:[702720,174159],rub:[888399,96480],servo:[996399,19200],
+ right:[1027119,21600],engage:[1060239,47520],release:[1119279,47520],hit:[1178319,43680]
+}
+async function createRaiderAudio(ctx){
+ const {clamp,topSpeed,onAutopilot}=modules.race
+ const effects=new Set()
+ const play=samplePlayer(ctx,await decode(ctx,raiderBank),raiderClips,effects)
+ const ease=x=>.5-.5*Math.cos(Math.PI*clamp(x,0,1))
+ let engine,started,previous,automatic,boost,auto,brake,lock,lastTurn,bump,lastHit
+ return function update(r,enabled){
+  const p=r.player,now=r.time,v=p.v
+  if(!enabled||p.ultimate!=='autopilot'||p.respawnAt||p.finishTime!==null){
+   for(const voice of effects)voice.stop()
+   engine=null
+   return
+  }
+  const controlled=onAutopilot(p)
+  if(!engine){
+   engine=['pinion','gear','rotor','air','rub','pinion'].map(name=>play(name,0,1,true))
+   // The steering check runs once on the grid, never on resume or respawn.
+   if(now<0&&started!==p){
+    play('servo',.131,1.26,false,-.33,.09)
+    play('right',.122,1.34,false,.33,.44)
+   }
+   started=p
+   previous=now
+   automatic=controlled
+   boost=p.boost?1:0
+   auto=controlled?1:0
+   brake=r.playerBraking?1:0
+   lock=p.lock
+   bump=p.bump
+   lastTurn=lastHit=-Infinity
+  }
+  if(controlled!==automatic){
+   play(controlled?'engage':'release',.5)
+   automatic=controlled
+  }
+  // Respond to wheel travel, including automatic turns. Ignore tiny corrections.
+  const delta=p.lock-lock,travel=Math.abs(delta)
+  if(travel>.57&&now-lastTurn>.54){
+   play(delta<0?'servo':'right',.056+.018*travel,1.15+.14*travel,false,.33*Math.sign(delta))
+   lastTurn=now
+   lock=p.lock
+  }
+  if(p.bump>bump&&now-lastHit>.16){
+   play('hit',.5*p.bump**.7)
+   lastHit=now
+  }
+  bump=p.bump
+  const dt=Math.max(0,now-previous)
+  previous=now
+  boost+=((p.boost?1:0)-boost)*(1-Math.exp(-dt/.148))
+  auto+=((controlled?1:0)-auto)*(1-Math.exp(-dt/.144))
+  brake+=((r.playerBraking?1:0)-brake)*(1-Math.exp(-dt/.065))
+  const road=Math.min(1,v/topSpeed),speed=road+.134*boost+.12*auto-.135*brake
+  const wave=.007*Math.sin(now*3.6)+.004*Math.sin(now*1.71)
+  const cruise=ease((v-44)/16),run=ease(v/6),load=run*(1-.52*brake)
+  const surge=p.boost?4*boost*(1-boost):0
+  const [pinion,gear,rotor,air,rub,regen]=engine
+  pinion.tune((.104-.082*cruise+.015*boost+.025*surge+.008*auto)*load,.27+.83*speed+wave)
+  gear.tune((.121-.068*cruise+.02*boost+.044*surge)*load,.19+.52*speed+.5*wave)
+  rotor.tune((.126-.052*cruise+.023*boost)*load,.31+.56*speed-.54*wave)
+  air.tune(.091*road+.058*p.rumble,.55+.67*road)
+  rub.tune(.122*p.slide,.95+.22*road)
+  regen.tune(.038*brake*run,.79+.41*speed)
+ }
+}
+return {create,mix,createRaiderAudio,createClockAudio,createTurtleAudio,createHotRodAudio,createGraphiteAudio,createBoxAudio,createBloomAudio,createCoupeAudio,createElectricAudio}
 })();
