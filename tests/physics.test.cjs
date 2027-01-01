@@ -1,7 +1,7 @@
 // Run with node --test. Keep the game playable from a single HTML file.
 const {test}=require('node:test')
 const assert=require('node:assert/strict')
-const {html,garage,fleet,game,named}=require('./race.cjs')
+const {html,garage,fleet,signal,game,named}=require('./race.cjs')
 const coupe=named('red coupe'),halo=named('black hoop-wing car'),truck=named('flower monster truck'),turtle=named('turtle car'),raider=named('armoured muscle car'),cloud=named('cloud car'),gray=named('graphite sports car'),box=named('cardboard box car'),hotrod=named('blue hot rod'),clock=named('flying clock car')
 const {road,gap,step,seat,brief,activateUltimate,tapAgain,onFire,shielded,shieldRadius,shieldHeight,circleOwner,inBloom,inDrain,ringRadius,onAutopilot,onOil,aim,pierced,landing,pull,plunge,vanishing,reward,steered,lie,spread,wetness,cooldownLeft,blinkTime,topSpeed,boosted,burn,refill,swell,settle,laps,lapLength,finish,teleportDistance,sidestep,clearOf}=game
 // Every driver has a car by the time the countdown starts. The seed keeps the rivals'
@@ -103,11 +103,11 @@ test('the police wagon and the shopping cart are in the game, but no racer can g
   assert.ok(garage[car.model]&&fleet.every(other=>car.hitbox!==other.hitbox))
  }
  // Both car painters know them, after everything that a race can already hold.
- assert.match(html,/models=\[\.\.\.garage,sword,missile,\.\.\.fleet\]/)
+ assert.match(html,/models=\[\.\.\.garage,sword,missile,\.\.\.fleet,sign,signal,cone\]/)
  for(const car of fleet){
   assert.ok(!html.includes(`data-car="${car.name}"`))
-  // They fit them too: 38 paints, and corners that a 16 bit index can reach.
-  assert.ok(car.paints.length<=38)
+  // They fit them too: 40 paints, and corners that a 16 bit index can reach.
+  assert.ok(car.paints.length<=40)
   for(const {data,indices} of [car.shell,car.nose,car.tail,car.hood,car.belly,...car.wheels.flatMap(w=>w.line?[w.mesh,w.low,w.line]:[w.mesh,w.low])]){
    assert.ok(data.length/7<65536&&data.every(Number.isFinite)&&indices.every(i=>i<data.length/7))
    for(let i=6;i<data.length;i+=7)assert.ok(data[i]>=0&&data[i]<car.paints.length)
@@ -126,6 +126,66 @@ test('the shopping cart rolls on four casters whose forks do not turn',()=>{
  }
  // It is a frame of wire: a painter that leaves out hidden parts has to draw all of it.
  assert.ok(cart.open&&[cart.nose,cart.tail,cart.hood].every(part=>!part.indices.length))
+})
+
+test('the traffic light fits both car painters, stands on its foot and shows red over yellow over green',()=>{
+ const {shell:{data,indices},paints,height,half,extent}=signal,ends=[0,1,2].map(()=>[Infinity,-Infinity])
+ assert.ok(paints.length<=38&&data.length/7<65536&&data.every(Number.isFinite)&&indices.every(i=>i<data.length/7))
+ // How high the bright reds, yellows and greens of the lenses lie.
+ const heights={red:[],yellow:[],green:[]}
+ for(let i=0;i<data.length;i+=7){
+  assert.ok(data[i+6]>=0&&data[i+6]<paints.length)
+  assert.ok(Math.abs(Math.hypot(data[i+3],data[i+4],data[i+5])-1)<1e-3)
+  ends.forEach((e,k)=>{e[0]=Math.min(e[0],data[i+k]);e[1]=Math.max(e[1],data[i+k])})
+  const [r,g,b]=paints[Math.floor(data[i+6])]
+  if(r>240?g<b+60||g>180:g>200)heights[r<200?'green':g<b+60?'red':'yellow'].push(data[i+1])
+ }
+ assert.ok(Math.abs(ends[1][0])<1e-6&&Math.abs(ends[1][1]-height)<1e-6)
+ assert.ok(Math.abs(ends[0][0]+ends[0][1])<1e-6&&Math.abs(ends[0][1]-half[0])<1e-6)
+ // The software painter crops to EXTENT, which has to leave room for the ink too.
+ extent.forEach(([a,b],k)=>assert.ok(a<ends[k][0]-signal.ink[0]&&b>ends[k][1]+signal.ink[0]))
+ const {red,yellow,green}=heights
+ assert.ok(Math.min(...red)>Math.max(...yellow)&&Math.min(...yellow)>Math.max(...green)&&green.length)
+})
+
+test('the stop sign is as tall as in its large drawing, and no car',()=>{
+ const {sign}=garage,{data,indices}=sign.shell
+ // Both car painters know it, and it fits them: 40 paints, and corners that a 16 bit index can reach.
+ assert.match(html,/sign=createStopSign\(\),signal=createSignal\(\),cone=createCone\(\),models=\[\.\.\.garage,sword,missile,\.\.\.fleet,sign,signal,cone\]/)
+ assert.ok(sign.paints.length<=40&&data.length/7<65536&&data.every(Number.isFinite)&&indices.every(i=>i<data.length/7))
+ const low=[9,9,9],high=[-9,-9,-9]
+ let plate=9
+ for(let i=0;i<data.length;i+=7){
+  assert.ok(data[i+6]>=0&&data[i+6]<sign.paints.length)
+  for(let k=0;k<3;k++){low[k]=Math.min(low[k],data[i+k]);high[k]=Math.max(high[k],data[i+k])}
+  // Only the plate reaches this far from the post at this height.
+  if(Math.abs(data[i])>.2&&data[i+1]>.5)plate=Math.min(plate,data[i+1])
+ }
+ // It stands on the road and in the middle of it all, and its size is the one it tells.
+ assert.ok(low[1]>=0&&low[1]<.01)
+ assert.ok(Math.abs(low[0]+high[0])<.01&&Math.abs(high[0]-sign.half[0])<.01&&Math.abs(high[1]-sign.height)<.01)
+ // The small drawings have a shorter post. The large one is 2.2 plates tall.
+ const ratio=high[1]/(high[1]-plate)
+ assert.ok(ratio>2.1&&ratio<2.3,`${ratio}`)
+ // It is no car, so nobody can draw it.
+ assert.ok(![...garage,...fleet].includes(sign)&&named(sign.name)<0)
+})
+
+test('the traffic cone is in the game as a model, but no racer can get it',()=>{
+ const {cone}=garage,{data,indices}=cone.shell,[x,z]=cone.half
+ assert.ok(!garage.includes(cone)&&!fleet.includes(cone)&&named(cone.name)<0)
+ // It fits both car painters: 38 paints, and corners that a 16 bit index can reach.
+ assert.ok(cone.paints.length<=38&&data.length/7<65536&&indices.length%3===0)
+ assert.ok(data.every(Number.isFinite)&&indices.every(i=>i<data.length/7))
+ let foot=Infinity,top=0
+ for(let i=0;i<data.length;i+=7){
+  assert.ok(data[i+6]>=0&&data[i+6]<cone.paints.length)
+  // Its size covers all of it, with the shadow.
+  assert.ok(Math.abs(data[i])<=x&&Math.abs(data[i+2])<=z)
+  foot=Math.min(foot,data[i+1]);top=Math.max(top,data[i+1])
+ }
+ // Its shadow lies just over the road, which would cover it, and it is as tall as it says.
+ assert.ok(foot>.01&&foot<.03&&Math.abs(top-cone.height)<.02,`${foot} ${top} ${cone.height}`)
 })
 
 test('every hitbox follows the outline of its own car',()=>{
