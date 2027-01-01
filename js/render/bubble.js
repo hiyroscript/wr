@@ -108,7 +108,10 @@ function drawMark(g,x,y,size,turn=0){
 function draw(g,x,y,r,turn=0){
  const size=r*span/wide,{back,front}=sheet(size),alpha=g.globalAlpha
  g.globalAlpha=.88*alpha;g.drawImage(back,x-size/2,y-size/2,size,size)
- g.globalAlpha=alpha;drawMark(g,x,y,size,turn);g.drawImage(front,x-size/2,y-size/2,size,size)
+ g.globalAlpha=alpha
+ if(typeof turn==='function')turn(g,x,y,size)
+ else drawMark(g,x,y,size,turn)
+ g.drawImage(front,x-size/2,y-size/2,size,size)
 }
 return {draw,drawMark,prepare:()=>{sheet(0)},back,mark,front}
 })();

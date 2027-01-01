@@ -41,9 +41,9 @@ function load(){
  Function('modules',physics)(modules)
  const {newRace}=modules.race
  modules.race={...modules.race,newRace:options=>{const r=newRace(options);races.push(r);return r}}
- modules.renderer={garage,makeRenderer:()=>view}
+ modules.renderer={garage,horn:cars.horn,makeRenderer:()=>view}
  const silent=()=>new Promise(()=>{})
- modules.music={mix:()=>({drain(){}}),createCloudAudio:silent,createRaiderAudio:silent,createClockAudio:silent,createTurtleAudio:silent,createHotRodAudio:silent,createGraphiteAudio:silent,createBoxAudio:silent,create:async()=>on=>sound.playing=on,createBloomAudio:silent,createCoupeAudio:silent,createElectricAudio:async()=>({update(){},jump(){}})}
+ modules.music={mix:()=>({drain(){}}),createHornAudio:silent,createCloudAudio:silent,createRaiderAudio:silent,createClockAudio:silent,createTurtleAudio:silent,createHotRodAudio:silent,createGraphiteAudio:silent,createBoxAudio:silent,create:async()=>on=>sound.playing=on,createBloomAudio:silent,createCoupeAudio:silent,createElectricAudio:async()=>({update(){},jump(){}})}
  keyboard.AudioContext=class{state='running';constructor(){sound.contexts++}}
  Function('modules','document','window','performance','matchMedia','requestAnimationFrame','Path2D','innerWidth','innerHeight',script)(
   modules,document,keyboard,{now:()=>now},()=>({matches:false}),f=>frame=f,class{lineTo(){}closePath(){}},1280,720)
@@ -356,4 +356,22 @@ test('Kumo survives restart and the pause menu lets the player switch back to th
  assert.ok(get('result').hidden)
  run(4)
  assert.ok(races[2].time>-3)
+})
+
+test('the Horn inventory button and Q each use exactly one equipped horn',()=>{
+ const {start,run,races,get,press,key}=load()
+ start();run(6)
+ const r=races[0],button=get('item')
+ assert.ok(r.horn)
+ for(const use of [()=>press(button),()=>key('KeyQ')]){
+  r.player.item='horn';r.player.itemAt=r.time
+  run(.05)
+  assert.ok(button.classList.contains('horn')&&!button.disabled)
+  assert.match(button.title,/Horn.*10 metres/)
+  use();use()
+  assert.equal(r.player.item,null)
+  assert.equal(r.waves.length,1)
+  run(1)
+  assert.ok(button.disabled&&!button.classList.contains('horn'))
+ }
 })

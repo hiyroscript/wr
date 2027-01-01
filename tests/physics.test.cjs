@@ -188,7 +188,7 @@ test('the traffic cone is in the game as a model, but no racer can get it',()=>{
  assert.ok(foot>.01&&foot<.03&&Math.abs(top-cone.height)<.02,`${foot} ${top} ${cone.height}`)
 })
 
-test('the bulb horn is in the game as a model, but no race has one',()=>{
+test('the bulb horn fits both painters and stays out of the car draw',()=>{
  const {horn}=garage,{data,indices}=horn.shell,low=[9,9,9],high=[-9,-9,-9]
  assert.ok(!garage.includes(horn)&&!fleet.includes(horn)&&named(horn.name)<0)
  // It fits both car painters: 40 paints, and corners that a 16 bit index can reach.
