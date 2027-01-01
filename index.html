@@ -6143,7 +6143,7 @@ function bends(points){
  return points.flatMap((p,i)=>{
   const [x,y,s,r]=p,c=[x,y,s];if(!r||!i||i===points.length-1)return [c]
   const a=diff(points[i-1].slice(0,3),c),b=diff(points[i+1].slice(0,3),c),u=unit(a),v=unit(b),half=Math.acos(clamp(u[0]*v[0]+u[1]*v[1]+u[2]*v[2],-1,1))/2
-  const reach=min(r/Math.tan(half),.98*Math.hypot(...a),.98*Math.hypot(...b)),k=reach*Math.tan(half),mid=along(c,unit(along(u,v,1)),k/sin(half)),from=diff(along(c,u,reach),mid),to=diff(along(c,v,reach),mid),angle=PI-2*half,n=max(2,Math.ceil(angle/.2))
+  const reach=min(r/Math.tan(half),.98*Math.hypot(...a),.98*Math.hypot(...b)),k=reach*Math.tan(half),mid=along(c,unit(along(u,v,1)),k/sin(half)),from=diff(along(c,u,reach),mid),to=diff(along(c,v,reach),mid),angle=PI-2*half,n=max(2,Math.ceil(angle/(r>20?.12:.2)))
   return seq(n+1,j=>along(along(mid,from,sin(angle*(1-j/n))/sin(angle)),to,sin(angle*j/n)/sin(angle)))
  })
 }
@@ -6151,12 +6151,12 @@ function bends(points){
 // Rails, struts and the shelf between them.
 function chassis(m){
  // One tube makes the front bar and both rails, then turns up and forward under the basket.
- m.bar([[0,55.2,61],[86,55.2,61,15],[112,55.2,416,22],[112,123.3,359.7,22],[102.8,129.5,271.5]],4.7,{ends:[undefined,slate],step:20})
+ m.bar([[0,55.2,61],[86,55.2,61,15],[112,55.2,416,22],[112,123.3,359.7,22],[102.8,129.4,273.5]],4.7,{ends:[undefined,mist],step:20})
  // The other carries the front of the basket on two feet.
- m.bar([[0,131.2,263.5],[102,131.2,263.5,9],[103,66.8,302.6,9],[99.5,66.8,241.6]],4.05,{ends:[undefined,slate],step:20})
+ m.bar([[0,131.2,263.5],[102,131.2,263.5,9],[103,66.8,302.6,9],[99.5,66.8,241.6]],4.05,{ends:[undefined,mist],step:20})
  // The rack: wires that hook over a cross wire at both ends, and a bar that stops the load.
  const thin={bands:polish,step:45,edge:.55}
- for(const [s,y] of [[75,60.4],[343,60.4]])m.bar([[0,y,s],[rail(s)-4.6,y,s]],1.1,{...thin,ends:[undefined,-1]})
+ for(const s of [75,343])m.bar([[0,60.4,s],[rail(s)-6.4,60.4,s,3],[rail(s)-1.5,56.6,s]],1.1,thin)
  // From straight ahead they are almost end on, so their tops never count as outline.
  for(const k of [.5,1.5,2.5])m.bar([[k*29,55,71.6],[k*29,62.7,71.6,2.4],[k*35,62.2,343.6]],1.1,{...thin,bands:polish.map(([to,mat])=>[to,to<90?mat+.5:mat]),light:[0,1,-.15],ends:[undefined,-1]})
  m.bar([[0,74.4,351.6],[90,74.4,351.6]],1.75,{bands:polish,edge:.75,ends:[undefined,-1]})
@@ -6174,14 +6174,14 @@ function basket(m){
  m.bar([[0,sole(71),71],[foot(71)[0]-.5,sole(71),71,14],foot(286)],1.9,{bands:polish,edge:.9})
  const swell=(a,b)=>p=>p[1]<200&&p[2]<290?1.95:lerp(a,b,clamp((p[1]-284)/28,0,1)),steep=y=>[wide(1,y),y,rear(y)]
  m.bar([foot(284),[...foot(370),17],[...steep(299),18],[133.6,313.6,433.4],[133.8,319.4,440]],swell(2.95,3.6),{bands:bright,light:[.8,.6,0],step:24})
- m.bar([steep(172),[...foot(370),17],[0,134.6,370]],2.6,{edge:.9,light:[.7,.6,.35]})
+ m.bar([steep(168),[foot(367.4)[0]-.6,136.8,367.4,15],[0,136.8,367.4]],2.3,{edge:.9,light:[.7,.6,.35]})
  m.bar([foot(268),[116.9,139.4,286,9],[135.4,305.6,398.4,20],[134.4,322.3,426],[134.2,327.4,437]],swell(2.2,3.5),{bands:bright,light:[.8,.6,0],step:26,edge:.85})
  // Upright wires, in step with the wires of the floor.
  const line={bands:wire,edge:.45,step:40}
- for(let i=0;i<5;i++){const x=(i+.5)*18.2;m.bar([[x,248.8,front(248.8)],[x,sole(71)+.5,front(147),9],[x,sole(71)+.5,72]],1.35,{...line,light:[-.35,.5,-1]})}
+ for(let i=0;i<5;i++){const x=(i+.5)*18.2;m.bar([[x,247.3,front(247.3)],[x,sole(71)+.5,front(147),9],[x,sole(71)+.5,72]],1.35,{...line,light:[-.35,.5,-1]})}
  for(let i=0;i<16;i++){
   // The first stands almost straight. The rest lean back more and more, up to the uprights.
-  const s=y=>lerp(85.4+.017*(233.6-y),378.6+.27*(y-233.6),i/15),at=y=>{const z=s(y);return [wide((z-front(y))/(rear(y)-front(y)),y),y,z]},top=crown(s(265))-6.6
+  const s=y=>lerp(85.4+.017*(233.6-y),378.6+.27*(y-233.6),i/15),at=y=>{const z=s(y);return [wide((z-front(y))/(rear(y)-front(y)),y),y,z]},top=crown(s(265))-8.2
   const z=s(141);m.bar([at(top),at(sole(z)+4),[...foot(z).slice(0,2),z]],1.25,{...line,light:[1,.2,-.25]})
  }
  // The floor: a weave so tight that hardly anything shows through it.
@@ -6201,7 +6201,7 @@ function gate(m){
  m.bar([[0,297,418.6],[128.4,297,418.6]],2.2,{bands:polish,edge:.85,ends:[undefined,-1]})
  for(let i=0;i<5;i++){const k=(2*i+1)/11;m.bar([at(k,280.4),at(k,135.4)],1.2,{...line,ends:[-1]})}
  m.bar([at(1,289.6),at(1,280),at(1,135.4)],p=>p[1]>285?1.9:1.45,{...line,edge:.7})
- m.bar(seq(21,i=>[106.4,297-6.3*cos(tau*i/20),418.6+6.3*sin(tau*i/20)]),1.9,{bands:wire,light:[0,.1,1],edge:.85,loop:true,step:46})
+ m.bar(seq(25,i=>[106.4,297-6.3*cos(tau*i/24),418.6+6.3*sin(tau*i/24)]),1.9,{bands:[[64,white],[98,light],[132,mist],[180,grey]],light:[.8,.35,.5],edge:.85,loop:true,step:33})
  m.bar([at(0,279),at(1,279)],1.45,{bands:polish,light:[0,1,0],edge:.65})
  for(const y of [231.6,181.6]){const [x,h,s]=at(1,y);m.bar([[0,h,s-2.4],[x,h,s-2.4]],1.25,{bands:polish,light:[0,1,0],edge:.55})}
 }
@@ -6212,51 +6212,54 @@ function mouldings(m){
  const at=(u,v)=>[from[0]+way[0]*u-way[1]*v,from[1]+way[1]*u+way[0]*v],long=Math.hypot(axis[0]-from[0],axis[1]-from[1])
  // Flat at the open end, round the tube at the other.
  const layer=(x,d)=>[at(0,d-r),at(0,-r*.4),at(0,r*.4),at(0,r-d),...seq(15,i=>{const a=PI/2-PI*i/14;return at(long+(r-d)*cos(a),(r-d)*sin(a))})].map(([s,y])=>[x,y,s])
- m.prism([layer(128,2.4),layer(128.8,.8),layer(130.6,0),layer(137.4,0),layer(139.2,.8),layer(140,2.4)],(j,i)=>i<3?pitch:i<9?j===3?glint:j===4?sheen:lid:i<12?j>2?lid:face:i<14?face:black,{ends:[black,black]})
+ m.prism([layer(128,2.9),layer(128.9,1.1),layer(130.8,0),layer(137.2,0),layer(139.1,1.1),layer(140,2.9)],(j,i)=>i<3?pitch:i<9?j===3?glint:j===4?sheen:lid:i<12?j>2?lid:face:i<14?face:black,{ends:[black,black]})
  {const on=m.panel((s,y)=>[140,y,s],[440,325],[1,0,0]);m.art(on,[at(3,4.6),at(3,7.6),at(long,7.6),at(long+5.6,5.2),at(long+7,1),at(long+4,2.4),at(long,4.6)],face,.2,{cell:40})}
- m.bar([[128.4,332.7,458.2],[113.6,332.7,458.2]],8.7,{bands:vinyl,light:[0,1,0],step:24,ends:[undefined,black]})
+ m.bar([[128.4,332.7,458.2],[113.6,332.7,458.2]],8.7,{bands:vinyl,light:[0,1,0],step:16,ends:[undefined,black]})
+ m.bar([[128.4,332.7,458.2],[126.6,332.7,458.2]],9.1,{bands:[[180,ink]],light:[0,1,0],step:16,edge:.3,ends:[undefined,ink]})
  m.bar([[0,332.7,458.2],[114,332.7,458.2]],5.6,{bands:[[60,white],[86,light],[106,mist],[142,slate],[180,grey]],light:[0,1,0],step:26,edge:.9})
- m.bar([[0,332.7,458.2],[68.4,332.7,458.2],[69.8,332.7,458.2]],p=>p[0]>69?7.2:8.3,{bands:vinyl,light:[0,1,0],step:24,ends:[undefined,black]})
+ m.bar([[0,332.7,458.2],[68.4,332.7,458.2],[69.8,332.7,458.2]],p=>p[0]>69?7.2:8.3,{bands:vinyl,light:[0,1,0],step:16,ends:[undefined,black]})
  // The corners wrap the rim and the wire below it.
  const x=wide(0,256)+3.6,path=bends([[x-22.5,0,50.8],[x,0,50.8,13],[x+1.5,2.1,75]]),last=path.length-1
  const rings=path.map(([a,h,s],j)=>{
   const t=unit(diff(path[min(last,j+1)],path[max(0,j-1)])),o=unit([-t[2],0,t[0]]),out=o[0]-o[2]<0?-1:1
-  const box=[[-4.8,-6.8],[-5.4,3.2],[-4.2,5],[2.6,5.2],[4.6,3.9],[5.3,1.6],[5.4,-7.6],[4.6,-9.6],[2.8,-10.4],[-3,-10.4]]
+  const box=[[-4.8,-6.4],[-5.2,3],[-4,4.5],[2.5,4.7],[4.5,3.5],[5.2,1.4],[5.3,-6.9],[4.5,-8.7],[2.8,-9.4],[-3,-9.4]]
   return box.map(([u,v])=>[a+o[0]*u*out,255.5+h+v,s+o[2]*u*out])
  })
  const thin=(j,k)=>rings[j].map(p=>blend(p,rings[j].reduce((q,b)=>q.map((c,i)=>c+b[i]/10),[0,0,0]),k)),tones=[coal,lid,lid,sheen,face,black,coal,pitch,pitch,pitch],mid=last/2
  m.prism([thin(0,.12),...rings,thin(last,.12)],(j,i)=>i===5&&abs(j-.5-mid)<1.6?face:tones[i],{ends:[black,black]})
+ // A line where the rim runs into them.
+ for(const [j,way] of [[0,1],[last,-1]]){const t=unit(diff(path[j+way],path[j])),lip=d=>thin(j,-.06).map(p=>along(p,t,way*d));m.prism([lip(0),lip(1.4)],()=>ink+.5,{ends:[ink+.5,ink+.5]})}
 }
 
 // Casters. The fork turns with its wheel, but does not roll.
 const axles=[[73,100.3],[96,373]],hubY=22
 function wheel(x,s,side,detail){
- const m=new Frame(),n=detail?44:20,sides=[side],half=[[6.8,.1],[6.8,9.6],[6.6,13.2],[7,14.2],[7.8,14.8],[8.2,16.8],[8.4,18.8],[7.6,20.8],[5.6,22]]
+ const m=new Frame(),n=detail?44:20,sides=[side],half=[[6.8,.1],[6.8,9.6],[6.6,13.2],[7,14.2],[7.8,14.8],[8.2,16.8],[8.4,18.8],[8.1,20.4],[7.3,21.5],[6,22]]
  const shine=a=>{const c=cos(a+2.1);return c>.35?ring:ringLow},tones=[hubLow,hub,ink,ink,shine,rubber,ink,tread]
  const profile=[...half.map(([d,r])=>[x-d,r]),...[...half].reverse().map(([d,r])=>[x+d,r])]
- m.turn((r,a,d)=>[d,hubY+r*sin(a),s-r*cos(a)],profile,[...tones,a=>sin(a*2+.6)>.75?treadHi:tread,...[...tones].reverse()],{n,sides,bare:()=>true})
+ m.turn((r,a,d)=>[d,hubY+r*sin(a),s-r*cos(a)],profile,[...tones,tread,a=>sin(a*2+.6)>.75?treadHi:tread,tread,...[...tones].reverse()],{n,sides,bare:()=>true})
  return m.finish()
 }
 function drum(x,s,side){
  const m=new Frame()
- m.turn((r,a,d)=>[d,hubY+r*sin(a),s-r*cos(a)],[[x-7.6,.1],[x-8.4,18.8],[x-5.6,22],[x+5.6,22],[x+8.4,18.8],[x+7.6,.1]],seq(5,()=>rubber),{n:40,sides:[side]})
+ m.turn((r,a,d)=>[d,hubY+r*sin(a),s-r*cos(a)],[[x-7.6,.1],[x-8.4,19.2],[x-7.7,21.2],[x-6.3,22],[x+6.3,22],[x+7.7,21.2],[x+8.4,19.2],[x+7.6,.1]],seq(7,()=>rubber),{n:40,sides:[side]})
  return m.finish()
 }
 function fork(x,s,side){
  const m=new Frame(),sides=[side],z=v=>s-100.3+v
  // Its cheek, from the plate down to the bolt.
- const cheek=[[79,45.4],[106.8,45.4],[107,22],...seq(9,i=>{const a=-PI*.86*(i+1)/9;return [100.3+6.7*cos(a),21.7+6.7*sin(a)]}),[84.6,36],[81.2,40.8]]
+ const cheek=[[79.4,46.6],[106.4,46.6],[107,22],...seq(9,i=>{const a=-PI*.86*(i+1)/9;return [100.3+6.7*cos(a),21.7+6.7*sin(a)]}),[84.6,36],[81.2,40.8]]
  const layer=(d,k)=>inset(cheek,k).map(([v,y])=>[x+d,y,z(v)])
  for(const k of both){
   m.prism([layer(k*10.2,.5),layer(k*10.6,0),layer(k*12,0),layer(k*12.5,.6)],(j,i)=>i===0||i>10?steelHi:steelLow,{sides,ends:[within,steel]})
   const on=m.panel((v,y)=>[x+k*12.5,y,z(v)],[95,35],[k,0,0],sides),o={cell:40},disc=(r,n)=>seq(n,i=>[100.3+r*cos(tau*i/n),21.7+r*sin(tau*i/n)])
-  m.art(on,[[90,42],[99,42],[96.8,31],[95.2,31]],steelHi,.12,o);m.art(on,[[102.6,42],[106.2,42],[106.2,22],[104.6,18],[102.2,28]],steelLow,.12,o)
-  m.art(on,[[80.8,45],[106.4,45],[106.4,43],[86,43],[83.2,42.2]],flange,.24,o);m.art(on,disc(4.6,18),ink,.3,o)
+  m.art(on,[[90,43],[99,43],[96.8,31],[95.2,31]],steelHi,.12,o);m.art(on,[[102.6,43],[106.2,43],[106.2,22],[104.6,18],[102.2,28]],steelLow,.12,o)
+  m.art(on,[[80.8,46.2],[106.2,46.2],[106.2,44],[86,44],[83.2,43.2]],flange,.24,o);m.art(on,disc(4.6,18),ink,.3,o)
   m.bar([[x+k*12.5,21.7,z(100.3)],[x+k*14,21.7,z(100.3)]],3.2,{bands:[[180,steelHi]],sides,step:36,edge:.3,ends:[undefined,bolt]})
  }
  // The plate across the top, and the swivel that holds it to the rail.
- m.brick([x-12.1,x+12.1],[43.4,45.6],[z(78.6),z(107)],{top:flange,wall:steel,front:flange,back:steel,under:within,edge:flange},{b:.8,sides})
- m.bar([[x,45,z(94)],[x,51.4,z(94)]],9,{bands:[[50,swivelHi],[180,swivel]],light:[.6,0,-.8],sides,step:24,edge:.45})
+ m.brick([x-11.9,x+11.9],[44.2,47.4],[z(79.4),z(106.4)],{top:flange,wall:steel,front:flange,back:steel,under:within,edge:flange},{b:1.1,sides})
+ m.bar([[x,45,z(94)],[x,51.4,z(94)]],8,{bands:[[36,swivelHi],[180,swivel]],light:[.6,0,-.8],sides,step:18,edge:.6})
  return m.finish()
 }
 
