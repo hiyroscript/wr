@@ -12,7 +12,7 @@ const garage=Function(`const modules={}
 ${html.slice(html.indexOf('modules.mesh='),html.indexOf('modules.race='))}
 const [cars,fleet]=[[${list('garage')}],[${list('fleet')}]]
 for(const car of [...cars,...fleet]){car.hitbox=modules.hitbox.measure(car);car.crown=modules.blade.crown(car)}
-cars.sword=modules.blade.createSword();cars.fleet=fleet;cars.sign=modules.stopsign.createStopSign();cars.sign.hitbox=modules.hitbox.measure(cars.sign);cars.signal=modules.signal.createSignal();cars.cone=modules.cone.createCone();cars.cone.hitbox=modules.hitbox.enclose(cars.cone.outline)
+cars.sword=modules.blade.createSword();cars.fleet=fleet;cars.sign=modules.stopsign.createStopSign();cars.sign.hitbox=modules.hitbox.measure(cars.sign);cars.signal=modules.signal.createSignal();cars.cone=modules.cone.createCone();cars.cone.hitbox=modules.hitbox.enclose(cars.cone.outline);cars.cart=fleet.find(car=>car.name==='shopping cart')
 return cars`)()
 const named=name=>garage.findIndex(c=>c.name===name)
 const game=Function('garage',

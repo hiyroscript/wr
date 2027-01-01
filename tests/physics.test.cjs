@@ -94,24 +94,38 @@ test('a part that stays still beside a turning wheel shares its hub',()=>{
  assert.match(html,/w\.still\?0:car\.travel/);assert.match(html,/wheel\.still\?0:c\.travel/)
 })
 
-test('the police wagon is in the game, but no racer can get it',()=>{
- const police=fleet.find(c=>c.name==='police wagon')
- assert.ok(police)
+test('the police wagon and the shopping cart are in the game, but no racer can get them',()=>{
+ assert.deepEqual(fleet.map(car=>car.name),['police wagon','shopping cart'])
  // The draw, the rivals and the cards on Home pick by the garage alone.
  assert.ok(fleet.every(car=>!garage.includes(car)&&named(car.name)<0))
  for(let i=0;i<5*garage.length;i++){
   const car={};game.seat(car,i)
-  assert.ok(garage[car.model]&&car.hitbox!==police.hitbox)
+  assert.ok(garage[car.model]&&fleet.every(other=>car.hitbox!==other.hitbox))
  }
- assert.ok(!html.includes('data-car="police wagon"'))
- // Both car painters know it, after everything that a race can already hold.
+ // Both car painters know them, after everything that a race can already hold.
  assert.match(html,/models=\[\.\.\.garage,sword,missile,\.\.\.fleet,sign,signal,cone\]/)
- // It fits them too: 40 paints, and corners that a 16 bit index can reach.
- assert.ok(police.paints.length<=40)
- for(const {data,indices} of [police.shell,police.nose,police.tail,police.hood,police.belly,...police.wheels.flatMap(w=>[w.mesh,w.low,w.line])]){
-  assert.ok(data.length/7<65536&&data.every(Number.isFinite)&&indices.every(i=>i<data.length/7))
-  for(let i=6;i<data.length;i+=7)assert.ok(data[i]>=0&&data[i]<police.paints.length)
+ for(const car of fleet){
+  assert.ok(!html.includes(`data-car="${car.name}"`))
+  // They fit them too: 40 paints, and corners that a 16 bit index can reach.
+  assert.ok(car.paints.length<=40)
+  for(const {data,indices} of [car.shell,car.nose,car.tail,car.hood,car.belly,...car.wheels.flatMap(w=>w.line?[w.mesh,w.low,w.line]:[w.mesh,w.low])]){
+   assert.ok(data.length/7<65536&&data.every(Number.isFinite)&&indices.every(i=>i<data.length/7))
+   for(let i=6;i<data.length;i+=7)assert.ok(data[i]>=0&&data[i]<car.paints.length)
+  }
  }
+})
+
+test('the shopping cart rolls on four casters whose forks do not turn',()=>{
+ const cart=fleet.find(c=>c.name==='shopping cart'),rolling=cart.wheels.filter(w=>!w.still),forks=cart.wheels.filter(w=>w.still)
+ assert.ok(rolling.length===4&&forks.length===4)
+ for(const w of rolling){
+  assert.ok(forks.some(f=>f.x===w.x&&f.y===w.y&&f.z===w.z&&f.front===w.front))
+  // It stands on the road, and spins at the speed that it rolls.
+  let low=Infinity;for(let i=1;i<w.mesh.data.length;i+=7)low=Math.min(low,w.mesh.data[i])
+  assert.ok(Math.abs(low)<.01)
+ }
+ // It is a frame of wire: a painter that leaves out hidden parts has to draw all of it.
+ assert.ok(cart.open&&[cart.nose,cart.tail,cart.hood].every(part=>!part.indices.length))
 })
 
 test('the traffic light fits both car painters, stands on its foot and shows red over yellow over green',()=>{
@@ -2063,7 +2077,7 @@ test('the missile stays in the car until the second tap, and is gone if there is
  assert.equal(activateUltimate(swap),'missile')
  assert.equal(swap.missiles[0].target,two)
  // The button follows the same rule, and says so.
- assert.match(html,/ultimate\.disabled=!!p\.respawnAt\|\|\(active\?!tapAgain\(race,p\):left>0\)/)
+ assert.match(html,/ultimate\.disabled=!!p\.respawnAt\|\|!!p\.spin\|\|\(active\?!tapAgain\(race,p\):left>0\)/)
  assert.match(html,/active&&missile\?p\.armed\?'LAUNCH':'MISSILE'/)
 })
 

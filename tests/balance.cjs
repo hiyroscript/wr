@@ -16,8 +16,8 @@ const {garage,named,game}=require('./race.cjs')
 const {step,seat,road,line,gap,mind,intelligence,isSound,luck,lapLength,finish,activateUltimate,tapAgain,summon,canSummon,chaserSpeed,mustStop}=game
 const names=intelligence.map(l=>l.name),models=garage.length
 const circuit=process.argv.includes('kumo')?'kumo':'city',newRace=options=>game.newRace({circuit,...options})
-// Whole races have all four items in the bubbles, as in the game.
-const wagon=garage.fleet[0],{sign,signal,cone}=garage
+// Whole races have all five items in the bubbles, as in the game.
+const wagon=garage.fleet[0],{sign,signal,cone,cart}=garage
 
 // ---- Players ----
 
@@ -81,7 +81,7 @@ const lineup=(r,k)=>r.cars.forEach((c,i)=>seat(c,(k*3+i*(1+k%3))%models))
 // ---- Whole races ----
 
 function race({level,seed,player,quiet}){
- const r=newRace({level,seed,wagon,sign,signal,cone}),near={human:{pass:0,ultimate:0},cpu:{pass:0,ultimate:0}},moves={human:{pass:0,ultimate:0},cpu:{pass:0,ultimate:0}},before=new Map()
+ const r=newRace({level,seed,wagon,sign,signal,cone,cart}),near={human:{pass:0,ultimate:0},cpu:{pass:0,ultimate:0}},moves={human:{pass:0,ultimate:0},cpu:{pass:0,ultimate:0}},before=new Map()
  const out={level,player,seed,place:0,rivals:[],wrecks:0,downed:0,contact:0,boost:0,stuck:0,mistakes:{},calls:0,sound:0,passes:0,ultimates:0,wasted:0,reasons:{},near,moves}
  lineup(r,seed)
  if(quiet)r.cars.forEach(c=>c.ultimate=null)
@@ -193,7 +193,7 @@ function chance({level,name,from,to}){
 // Four CPU drivers of the same level race each other. The player is only a stand-in far
 // behind them, so that nobody leads who does not know how to get away.
 function chaser({level,seed}){
- const r=newRace({level,seed,wagon,sign,signal,cone}),p=r.player
+ const r=newRace({level,seed,wagon,sign,signal,cone,cart}),p=r.player
  lineup(r,seed);p.mind=mind(intelligence[level].units,seed+3*7919,circuit)
  r.player={...p,s:-1e4,mind:null};r.rivals=[...r.cars]
  const out={level,seed,taken:0,calls:[],done:false}
@@ -228,7 +228,7 @@ function steering({level,seed}){
  return {level,seed,place:r.place,time:r.clock,gaps:r.rivals.map(c=>time(r,p)-time(r,c))}
 }
 function cost({level,seats}){
- const r=newRace({level,seed:5,wagon,sign,signal,cone}),p=r.player;r.cars.forEach((c,i)=>seat(c,seats[i]))
+ const r=newRace({level,seed:5,wagon,sign,signal,cone,cart}),p=r.player;r.cars.forEach((c,i)=>seat(c,seats[i]))
  let worst=0;const all=performance.now()
  while(!r.done&&r.time<200){const at=performance.now();step(r,wobble(p,0),1/120);worst=Math.max(worst,performance.now()-at);if(p.ultimate&&r.time>=p.ultimateAt&&r.time>0&&!p.ultimateEnd)activateUltimate(r)}
  return {level,seats,ms:(performance.now()-all)/r.time,worst}
@@ -326,7 +326,7 @@ async function main(){
   console.log('time of the player',mean(all,v=>v.time).toFixed(2))
  }
  if(part==='trace'){
-  const level=Number(a)||0,seed=Number(b)||7,r=newRace({level,seed,wagon,sign,signal,cone});lineup(r,seed);r.log=[]
+  const level=Number(a)||0,seed=Number(b)||7,r=newRace({level,seed,wagon,sign,signal,cone,cart});lineup(r,seed);r.log=[]
   const name=c=>c?c===r.player?'the player':'CPU '+(r.rivals.indexOf(c)+1):''
   r.rivals.forEach(c=>console.log(name(c),'drives the',garage[c.model].name));console.log('the player drives the',garage[r.player.model].name)
   drive(r,'regular')
