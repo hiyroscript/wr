@@ -11,7 +11,7 @@ const halo=garage.indexOf('black hoop-wing car')
 const physics=html.slice(html.indexOf('modules.race='),html.indexOf('modules.motor='))
 const settle=()=>new Promise(resolve=>setImmediate(resolve))
 const advance=html.slice(html.indexOf('function advance(now,tap)'),html.indexOf('function frame(){',html.indexOf('function advance(now,tap)')))
-async function setup(truck,coupe,electric=false,box=false,graphite,hotRod,turtle=false){
+async function setup(truck,coupe,electric=false,box=false,graphite,hotRod,turtle=false,clock){
  const started=[],decoded=[],panners=[]
  const outputs=[],filters=[]
  const ctx={
@@ -46,6 +46,7 @@ async function setup(truck,coupe,electric=false,box=false,graphite,hotRod,turtle
   race.rivals.length=0
   race.cars.length=1
  }
+ if(clock)clock(race).ultimate='sword'
  if(turtle)race.player.ultimate='shield'
  if(hotRod)hotRod(race).ultimate='missile'
  if(graphite)graphite(race).ultimate='oil'
@@ -683,4 +684,87 @@ test('shield contacts share three pitches, never repeat in a row and do not repl
  const count=started.length
  toggleEffects()
  assert.equal(started.length,count+4)
+})
+
+const clockAudio=(select,turtle=false)=>setup(null,null,false,false,null,null,turtle,select)
+
+test('clock car flies continuously, boosts and brakes, with separate plant, pull and strike sounds',async()=>{
+ const {race,started,update,tap,toggleEffects}=await clockAudio(r=>r.player)
+ const p=race.player,[core,,,jet]=started,idle=core.playbackRate.value
+ assert.equal(started.length,4)
+ race.time=5;p.v=60;update()
+ const fast=core.playbackRate.value,song=started.at(-1)
+ assert.ok(fast>idle)
+ race.time=6;p.boost=true;update()
+ assert.ok(core.playbackRate.value>fast)
+ const level=jet.level.value
+ race.time=7;p.boost=false;p.slide=.8;update({braking:true})
+ assert.ok(jet.level.value>level)
+ assert.equal(started.length,5)
+ p.bump=.6;update();update()
+ assert.equal(started.length,6)
+ race.time=60;tap();update();update()
+ assert.equal(started.length,7)
+ race.time=62;tap();update();update()
+ assert.equal(started.length,8)
+ const b=race.sword
+ assert.equal(b.holder,null)
+ race.time=b.takenAt=62.3;b.holder=race.rivals[0];update();update()
+ assert.equal(started.at(-1).level.value,.27)
+ race.time=63.15;b.stuck=true;update();update()
+ assert.equal(started.at(-1).level.value,.25)
+ assert.equal(new Set(started.slice(6).map(s=>s.offset)).size,4)
+ assert.equal(started.length,10)
+ toggleEffects()
+ assert.ok(started.every(s=>s===song||s.stopped))
+})
+
+test('a leader hears the bonus only once the sword sticks, with no replay after pause',async()=>{
+ const {race,started,update,tap}=await clockAudio(r=>r.player)
+ race.player.s=100
+ race.time=60;tap();update()
+ race.time=62;tap();update()
+ assert.equal(race.sword.holder,race.player)
+ const count=started.length
+ race.time=62.45;race.sword.stuck=true;update();update()
+ assert.equal(started.length,count+1)
+ assert.notEqual(started.at(-1).offset,started.at(-2).offset)
+ update({paused:true});update()
+ assert.equal(started.length,count+1+5)
+})
+
+test('only a nearby rival hears planting, only the holder hears the pull and a wreck preserves the strike',async()=>{
+ const {race,started,update,toggleEffects}=await clockAudio(r=>r.rivals[0])
+ const p=race.player,by=race.rivals[0]
+ race.time=62;by.ultimateEnd=75
+ race.sword={by,born:62,s:p.s+100,holder:null,stuck:false}
+ update()
+ assert.equal(started.length,1)
+ race.sword.holder=race.rivals[1];update()
+ assert.equal(started.length,1)
+ const b=race.sword={by,born:62,s:p.s+16,holder:null,stuck:false}
+ update();update()
+ assert.equal(started.at(-1).level.value,.385)
+ race.time=62.28;b.holder=p;update();update()
+ assert.equal(started.length,3)
+ race.time=b.goneAt=63.13;b.stuck=true;p.respawnAt=64.13;update();update()
+ assert.equal(started.length,4)
+ const strike=started.at(-1)
+ assert.ok(!strike.stopped&&strike.level.value===.5)
+ toggleEffects();toggleEffects()
+ assert.ok(strike.stopped)
+ assert.equal(started.length,4)
+})
+
+test('blocking a sword with the turtle shield plays one bounce without a pull or pierce',async()=>{
+ const {race,started,update}=await clockAudio(r=>r.rivals[0],true)
+ const p=race.player,by=race.rivals[0]
+ race.time=p.ultimateStart=60;p.ultimateEnd=75;update()
+ const b=race.sword={by,born:60,s:p.s+16,holder:null,stuck:false}
+ update()
+ const count=started.length
+ b.holder=p;race.time=p.shieldHitAt=b.goneAt=60.25;update();update()
+ assert.equal(started.length,count+1)
+ race.sword=null;update()
+ assert.equal(started.length,count+1)
 })

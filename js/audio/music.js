@@ -748,5 +748,98 @@ async function createTurtleAudio(ctx){
   rub.tune(.113*p.slide,.79+.22*speed)
  }
 }
-return {create,mix,createTurtleAudio,createHotRodAudio,createGraphiteAudio,createBoxAudio,createBloomAudio,createCoupeAudio,createElectricAudio}
+// Flying clock car. Offsets and lengths are in 48 kHz frames.
+const {clockBank}=modules.samples
+const clockClips={
+ core:[5760,178080],whirl:[195360,161760],air:[368640,208320],jet:[588480,212160],
+ hit:[812160,102720],windup:[926400,103200],plant:[1041120,36960],
+ pull:[1089600,70560],pierce:[1171680,119616],fall:[1302816,54720],bonus:[1369056,59520]
+}
+async function createClockAudio(ctx){
+ const {clamp,gap,topSpeed}=modules.race
+ const buffer=await decode(ctx,clockBank)
+ const flight=new Set(),steel=new Set()
+ const play=samplePlayer(ctx,buffer,clockClips,flight)
+ const sword=samplePlayer(ctx,buffer,clockClips,steel)
+ const ease=x=>.5-.5*Math.cos(Math.PI*clamp(x,0,1))
+ let engine,previous,charge,braking,bump,lastHit
+ let active=false,blade,holder,stuck,pull
+
+ function updateSword(r,enabled,powered){
+  const p=r.player,b=r.sword,up=p.ultimate==='sword'&&powered
+  if(!enabled){
+   for(const voice of steel)voice.stop()
+   pull=null
+  }
+  if(enabled&&up&&!active&&r.time-p.ultimateStart<.25)sword('windup',.5)
+  active=up
+  const fresh=b!==blade
+  if(fresh){
+   blade=b
+   holder=null
+   stuck=false
+  }
+  // A shield, ghost or wreck can interrupt the lift before the blade lands.
+  if(pull&&(fresh||b.goneAt&&!b.stuck)){
+   pull.stop()
+   pull=null
+  }
+  if(!b)return
+  const owner=b.by===p,victim=b.holder===p,self=b.by===b.holder
+  if(enabled&&fresh&&!b.goneAt&&r.time-b.born<.25){
+   if(self){
+    if(owner)sword('fall',.5)
+   }else if(owner)sword('plant',.5)
+   else if(!p.respawnAt&&p.finishTime===null&&!p.ghost&&Math.abs(gap(b,p))<45)sword('plant',.385)
+  }
+  if(enabled&&(owner||victim)){
+   if(!self&&b.holder&&!holder&&!b.goneAt&&!b.stuck)pull=sword('pull',owner?.27:.5)
+   // The strike can wreck its holder in this very step. Let the ring finish.
+   if(b.stuck&&!stuck){
+    sword(self?'bonus':'pierce',victim?.5:.25)
+    pull=null
+   }
+  }
+  holder=b.holder
+  stuck=b.stuck
+ }
+ return function update(r,enabled,brake){
+  const p=r.player,now=r.time,v=p.v
+  const powered=p.ultimateEnd>0&&p.ultimateEnd>now
+  updateSword(r,enabled,powered)
+  if(!enabled||p.ultimate!=='sword'||p.respawnAt||p.finishTime!==null){
+   for(const voice of flight)voice.stop()
+   engine=null
+   return
+  }
+  // No wheels or gears. Air rushing over the hull takes the place of tyre slip.
+  const power=p.boost||powered
+  if(!engine){
+   engine=['core','whirl','air','jet'].map(name=>play(name,0,1,true))
+   previous=now
+   charge=power?1:0
+   braking=brake?1:0
+   bump=p.bump
+   lastHit=-Infinity
+  }
+  if(p.bump>bump&&now-lastHit>.16){
+   play('hit',.5*p.bump**.7)
+   lastHit=now
+  }
+  bump=p.bump
+  const dt=Math.max(0,now-previous)
+  previous=now
+  charge+=((power?1:0)-charge)*(1-Math.exp(-dt/.185))
+  braking+=((brake?1:0)-braking)*(1-Math.exp(-dt/.094))
+  const road=Math.min(1,v/topSpeed),speed=road+.20*charge-.12*braking
+  const wave=.008*Math.sin(3.6*now)+.006*Math.sin(1.71*now)
+  const surge=power?4*charge*(1-charge):0,cruise=ease((v-48)/12),run=ease(v/12)
+  const [core,whirl,air,jet]=engine
+  core.tune(.138-.043*cruise+.012*charge,.66+.72*speed+wave)
+  whirl.tune(.048+.063*run-.052*cruise+.033*surge,.96+.98*speed-wave)
+  air.tune(.021+.067*run-.028*cruise+.025*charge+.069*surge+.04*braking,.43+.74*speed+wave)
+  jet.tune(.008+.052*road+.043*surge+.083*p.slide+.052*braking,.64+.59*speed+.24*braking)
+ }
+}
+return {create,mix,createClockAudio,createTurtleAudio,createHotRodAudio,createGraphiteAudio,createBoxAudio,createBloomAudio,createCoupeAudio,createElectricAudio}
 })();
