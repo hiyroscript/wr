@@ -508,7 +508,7 @@ function useItem(){
  if(net)net.tap('item');else advance(performance.now(),summon)
 }
 game.addEventListener('pointerdown',e=>{
- if(home||e.target.closest('#tools,#options')||e.button!==0)return
+ if(home||e.target.closest('#tools,#options,#idle')||e.button!==0)return
  unlockAudio()
  e.preventDefault()
  if(paused){

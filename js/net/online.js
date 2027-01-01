@@ -12,45 +12,57 @@ const address=(()=>{
  return /^https?:$/.test(location.protocol)&&!/\.github\.io$/.test(location.hostname)?location.origin:null
 })()
 
+const reach=(path,more)=>fetch(address+path,{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(9000),...more})
+// Ask the server for something. What goes wrong is an Error whose message is the reason.
 async function ask(path,body){
- const waiting=new AbortController(),timer=setTimeout(()=>waiting.abort(),9000)
- try{
-  const answer=await fetch(address+path,{cache:'no-store',credentials:'omit',signal:waiting.signal,...body&&{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}})
-  const said=await answer.json()
-  if(!answer.ok)throw Error(said.why||'down')
-  return said
- }catch(error){throw /^(busy|nonsense|origin|missing)$/.test(error.message)?error:Error('down')}
- finally{clearTimeout(timer)}
+ let answer,said
+ try{answer=await reach(path,body&&{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})}
+ catch{
+  // A page from another address does not get to see what Cloudflare says once the free plan has used
+  // up its day. But files are always free. So if those are there, it is not the connection.
+  throw Error(navigator.onLine!==false&&await reach('/css/online.css',{mode:'no-cors'}).then(()=>true,()=>false)?'maintenance':'down')
+ }
+ // Anything that is not from our own server is Cloudflare telling us that it does not run.
+ try{said=await answer.json()}catch{throw Error('maintenance')}
+ if(!answer.ok)throw Error(said.why)
+ return said
 }
 const rooms=async()=>(await ask('/api/rooms')).rooms,create=wish=>ask('/api/rooms',wish)
 
-// Go to room CODE as NAME, or with the KEY to a seat that is there already. HEAR gets everything that
+// Go to room CODE, or with the KEY to a seat that is there already. HEAR gets everything that
 // the server says, and {t:'lost'} or {t:'bye'} once the connection is gone, for now or for good. If it
 // drops, this tries to get back to the same seat for as long as that is likely to be there.
-const patience=45e3
-function connect({code,name,key=null},hear){
- let socket,closed=false,seat=key,lostAt=0,again
+const patience=45e3,brief=8e3
+function connect({code,key=null},hear){
+ let socket,closed=false,seat=key,lostAt=0,again,reason='down'
  const over=why=>{if(closed)return;closed=true;clearInterval(beat);clearTimeout(again);hear({t:'bye',why})}
  const say=message=>{if(socket?.readyState===1)socket.send(message instanceof ArrayBuffer?message:JSON.stringify(message))}
  function open(){
-  let mine
+  let mine,opened=false
   try{mine=socket=new WebSocket(address.replace(/^http/,'ws')+'/api/rooms/'+code)}catch{return over('down')}
   socket.binaryType='arraybuffer'
-  socket.onopen=()=>say({t:'join',v:version,name,...seat&&{key:seat}})
+  socket.onopen=()=>{opened=true;say({t:'join',v:version,...seat&&{key:seat}})}
   socket.onmessage=({data})=>{
    if(closed||mine!==socket)return
    if(typeof data!=='string')return hear(data)
    const m=JSON.parse(data)
-   if(m.t==='bye')return over(m.why)
-   if(m.t==='hello'){seat=m.key;lostAt=0}
+   if(m.t==='bye'){
+    // That can be over in a moment. The server hangs up now, and we try again.
+    if(m.why==='maintenance'&&seat){reason=m.why;return}
+    return over(m.why)
+   }
+   if(m.t==='hello'){seat=m.key;lostAt=0;reason='down'}
    hear(m)
   }
   socket.onclose=()=>{
    if(closed||mine!==socket)return
-   if(!seat)return over('down')
+   // The browser does not tell why there is no connection, but it does for the list.
+   const why=opened?Promise.resolve('down'):rooms().then(()=>'down',error=>error.message)
+   if(!seat)return why.then(over)
+   if(!opened)why.then(w=>{reason=w==='maintenance'?w:'down'})
    const now=Date.now()
    if(!lostAt){lostAt=now;hear({t:'lost'})}
-   if(now-lostAt>patience)return over('down')
+   if(now-lostAt>(reason==='maintenance'?brief:patience))return over(reason)
    again=setTimeout(open,Math.min(4000,400+(now-lostAt)/4))
   }
  }

@@ -84,13 +84,6 @@
         </button>
       </div>
     </nav>
-    <form id="entry" class="sheet" novalidate autocomplete="off" aria-labelledby="entryTitle" hidden>
-      <button type="button" class="back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>Back</button>
-      <h1 id="entryTitle">What’s your name?</h1>
-      <input id="nick" type="text" maxlength="16" spellcheck="false" autocapitalize="words" enterkeyhint="go" aria-label="Your name" aria-describedby="nickNote" placeholder="Your name">
-      <p id="nickNote" class="note" role="status">Everybody in your room can see it.</p>
-      <button class="gold" id="nickOk">Continue</button>
-    </form>
     <section id="rooms" class="sheet" aria-labelledby="roomsTitle" hidden>
       <button type="button" class="back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>Back</button>
       <h1 id="roomsTitle">Online rooms</h1>
@@ -104,9 +97,9 @@
           <p id="roomsNote" class="note" role="status"></p>
         </div>
         <div class="panel board">
-          <h2>Public rooms</h2>
+          <header><h2>Public rooms</h2><button type="button" class="plain" id="refresh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 3v5h-5"/></svg>Refresh</button></header>
           <ul id="board"></ul>
-          <p id="boardNote" class="note"></p>
+          <p id="boardNote" class="note" role="status"></p>
         </div>
       </div>
     </section>
@@ -115,7 +108,7 @@
       <h1 id="foundingTitle">Create a room</h1>
       <div class="columns">
         <div class="panel choices-form">
-          <label class="field"><span>Room title</span><input id="title" type="text" maxlength="30" spellcheck="false" enterkeyhint="done"></label>
+          <label class="field"><span>Room title</span><input id="title" type="text" maxlength="30" placeholder="Race room" spellcheck="false" enterkeyhint="done"></label>
           <fieldset><legend>Who can join</legend><div class="segments" id="open">
             <label><input type="radio" name="open" value="public" checked><span>Public</span></label><label><input type="radio" name="open" value="private"><span>Private</span></label>
           </div><p class="note" id="openNote"></p></fieldset>
@@ -170,6 +163,7 @@
   <div id="drawn" role="status"></div>
   <div id="signal" role="status"></div>
   <p id="trouble" role="status" hidden>Connection lost. Trying to get back…</p>
+  <div id="idle" hidden><p><span role="alert">Is anybody there? This room closes in</span> <b id="idleLeft"></b></p><button type="button" class="gold" id="awake">Keep it open</button></div>
   <div id="callout" role="status"></div>
   <div id="rivals"></div>
   <div id="meter" class="display">

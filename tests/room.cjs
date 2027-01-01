@@ -38,7 +38,7 @@ function world(){
 // Somebody at a page. SLOW is how long a message takes each way and ROUGH how much that varies.
 // Messages never overtake each other, as on a real connection. DRIVES is asked for the controls
 // sixty times a second.
-function visitor(w,room,{name='Racer',key,address='',slow=0,rough=0,drives}={}){
+function visitor(w,room,{key,address='',slow=0,rough=0,drives}={}){
  const p={heard:[],room:null,bye:null,net:null,card:null,sent:0,received:0}
  let out=0,back=0
  const wait=last=>Math.max(last,w.now()+slow+rough*Math.random())
@@ -65,7 +65,7 @@ function visitor(w,room,{name='Racer',key,address='',slow=0,rough=0,drives}={}){
  }
  w.timers.setInterval(frame,1000/60)
  w.timers.setInterval(()=>{if(!p.bye&&!p.silent)p.say({t:'hi'})},8000)
- p.say({t:'join',v:wire.version,name,...key&&{key}})
+ p.say({t:'join',v:wire.version,...key&&{key}})
  return p
 }
 module.exports={world,visitor,guestRules,items,garage}

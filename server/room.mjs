@@ -8,7 +8,7 @@ import {cars as garage,things} from './garage.mjs'
 const {newMeet,brain,enter,step,activateUltimate,summon,rank,intelligence}=race
 const {version,ticks,tick,held,buttons,pressed,controls,picture}=wire
 export const tracks=['city','kumo']
-export const places=4,fewest=2,longestName=16,longestTitle=30
+export const places=4,fewest=2,longestTitle=30
 // Without letters and digits that look alike.
 const letters='23456789ABCDEFGHJKMNPQRSTUVWXYZ',codeLength=6
 export const isCode=text=>typeof text==='string'&&text.length===codeLength&&[...text].every(c=>letters.includes(c))
@@ -24,7 +24,7 @@ function shuffle(list){
  for(let i=list.length-1;i>0;i--){const j=draw(i+1);[list[i],list[j]]=[list[j],list[i]]}
  return list
 }
-// Names and titles are for reading: no control characters, no letters that turn the line round or
+// Titles are for reading: no control characters, no letters that turn the line round or
 // cannot be seen, and no towers of accents.
 export function clean(text,most){
  if(typeof text!=='string')return ''
@@ -34,17 +34,19 @@ export function clean(text,most){
 // The room that somebody asks for, or null if there is no such thing.
 export function plan(wish){
  if(!wish||typeof wish!=='object')return null
- const {title,open,size,cpus,track,name}=wish,host=clean(name,longestName)
- if(!host||typeof open!=='boolean'||!Number.isInteger(size)||size<fewest||size>places||!tracks.includes(track))return null
+ const {title,open,size,cpus,track}=wish
+ if(typeof open!=='boolean'||!Number.isInteger(size)||size<fewest||size>places||!tracks.includes(track))return null
  if(!Array.isArray(cpus)||cpus.length>places-size||!cpus.every(level=>Number.isInteger(level)&&level>=0&&level<intelligence.length))return null
- return {title:clean(title,longestTitle)||host+'’s room',open,size,cpus:[...cpus],track,host}
+ return {title:clean(title,longestTitle)||'Race room',open,size,cpus:[...cpus],track}
 }
 
 // All of these are milliseconds. Phones put a page to sleep when somebody goes to another app to
 // pass on the code. So a seat waits for MISSED after the connection has dropped, and a connection
 // may be QUIET for a while. Nobody has to wait for a player who has not been heard for AWAY.
 // Nor does anybody wait longer than LAGGARD for the last ones once the first player has finished.
-const countdown=3000,beat=50,away=20e3,quiet={lobby:150e3,race:12e3},missed={lobby:150e3,race:30e3},laggard=30e3,podium=9e3,idle=10*60e3,longest=10*60e3
+// A room where nobody has touched anything for IDLE closes, in a race as well. Everybody can see that
+// coming for the last WARNING of it.
+const countdown=3000,beat=50,away=20e3,quiet={lobby:150e3,race:12e3},missed={lobby:150e3,race:30e3},laggard=30e3,podium=9e3,idle=5*60e3,warning=60e3,longest=10*60e3
 // A race starts this many seconds before GO. That leaves time to get ready behind the last screen.
 const ahead=5
 const bodies=512
@@ -57,21 +59,21 @@ export class Room{
  visitors=new Set()
  // ANNOUNCE gets what strangers may know about the room whenever that changes, and null in the end.
  constructor(code,wish,{now=Date.now,announce=()=>{},timers=globalThis}={}){
-  const {title,open,size,cpus,track,host}=wish
-  Object.assign(this,{code,title,open,size,track,now,announce,timers,stirred:now()})
-  const first=this.seat(host)
+  const {title,open,size,cpus,track}=wish
+  Object.assign(this,{code,title,open,size,track,now,announce,timers,stirred:now(),warned:false})
+  const first=this.seat()
   this.key=first.key
   for(const level of cpus)this.cpus.push({id:'cpu'+this.cpus.length,level,car:this.spare()})
   this.clock=timers.setInterval(()=>this.tidy(),2500)
   this.tell()
  }
  here(s){return !!s.socket&&this.now()-s.heard<away}
- // A new player gets a car at random that nobody has.
- seat(name){
-  const taken=new Set(this.seats.map(s=>s.name.toLowerCase()))
-  let unique=name
-  for(let n=2;taken.has(unique.toLowerCase());n++)unique=[...name].slice(0,longestName-2).join('').trim()+' '+n
-  const s={id:newKey().slice(0,8),key:newKey(),name:unique,car:this.spare(),ready:false,socket:null,left:this.now(),heard:this.now()}
+ // A new player gets the first number that is free, and a car at random that nobody has. The number stays
+ // the same for as long as they are in the room, whoever else comes and goes.
+ seat(){
+  let n=1
+  while(this.seats.some(s=>s.name==='Player '+n))n++
+  const s={id:newKey().slice(0,8),key:newKey(),name:'Player '+n,car:this.spare(),ready:false,socket:null,left:this.now(),heard:this.now()}
   this.seats.push(s)
   return s
  }
@@ -81,7 +83,7 @@ export class Room{
  }
  get info(){
   const {code,title,track,size}=this
-  return {code,title,track,size,host:this.seats[0]?.name||'',players:this.seats.length,cpus:this.cpus.length,racing:this.phase==='race'||this.phase==='podium'}
+  return {code,title,track,size,players:this.seats.length,cpus:this.cpus.length,racing:this.phase==='race'||this.phase==='podium'}
  }
  tell(){
   this.told=this.now()
@@ -120,7 +122,7 @@ export class Room{
   if(!v.seat)return m.t==='join'?this.join(v,m):undefined
   const s=v.seat,mine=this.phase==='lobby'||this.phase==='countdown'||!this.driver(s)
   if(m.t==='hi')return
-  this.stirred=this.now()
+  this.stir()
   if(m.t==='leave'){this.part(s);return this.dismiss(v,'left')}
   if(m.t==='car'&&mine&&!s.ready&&Number.isInteger(m.car)&&garage[m.car])this.choose(s,m.car)
   else if(m.t==='ready'&&mine&&typeof m.on==='boolean'&&s.ready!==m.on){s.ready=m.on;this.settle()}
@@ -135,16 +137,19 @@ export class Room{
    this.dismiss(w,'kicked')
   }
  }
+ // Somebody is there and has done something.
+ stir(){
+  this.stirred=this.now()
+  if(this.warned){this.warned=false;this.show()}
+ }
  visitor(s){for(const v of this.visitors)if(v.seat===s)return v}
  join(v,m){
   if(m.v!==version)return this.dismiss(v,'version')
   const back=typeof m.key==='string'&&this.seats.find(s=>s.key===m.key)
   if(!back){
-   const name=clean(m.name,longestName)
-   if(!name)return this.dismiss(v,'nonsense')
    if(this.banned.has(v.address))return this.dismiss(v,'kicked')
    if(this.seats.length>=this.size)return this.dismiss(v,'full')
-   v.seat=this.seat(name)
+   v.seat=this.seat()
   }else{
    const old=this.visitor(back)
    if(old){old.seat=null;this.dismiss(old,'elsewhere')}
@@ -152,7 +157,7 @@ export class Room{
   }
   const s=v.seat
   s.socket=v.socket;s.heard=this.now();s.left=0
-  this.stirred=this.now()
+  this.stir()
   this.send(s,{t:'hello',key:s.key,you:s.id})
   this.settle()
   const d=this.driver(s)
@@ -210,6 +215,7 @@ export class Room{
  show(){
   const {code,title,open,track,size,phase,cpus}=this
   const room={t:'room',code,title,open,track,size,phase,left:phase==='countdown'?Math.max(0,this.due-this.now()):0,
+   closing:this.warned?Math.max(1,idle-(this.now()-this.stirred)):0,
    seats:this.seats.map((s,i)=>({id:s.id,name:s.name,car:s.car,ready:s.ready,host:!i,here:this.here(s),racing:!!this.driver(s)})),
    cpus:cpus.map(({id,level,car})=>({id,level,car}))}
   for(const s of this.seats)this.send(s,room)
@@ -251,6 +257,8 @@ export class Room{
   const at=Math.min(Math.max(m.at,d.queue.at(-1)?.at??0),this.tick+2*ticks)
   if(d.queue.length>=2*ticks)return this.drop(v,'flood')
   d.queue.push({at,bits:m.bits})
+  // The page repeats itself all the time, which does not mean that anybody is there.
+  if(m.bits!==d.last){d.last=m.bits;this.stir()}
  }
  // Bring the race up to now.
  run(){
@@ -303,7 +311,11 @@ export class Room{
   for(const s of [...this.seats])if(!s.socket&&now-s.left>grace)this.part(s)
   if(this.over)return
   if(this.seats.filter(s=>this.here(s)).length!==this.present)this.settle()
-  if(this.phase==='lobby'&&now-this.stirred>idle)return this.end()
+  if(this.phase==='lobby'||this.phase==='race'){
+   const still=now-this.stirred
+   if(still>=idle)return this.end()
+   if(still>=idle-warning&&!this.warned){this.warned=true;this.show()}
+  }
   if(now-this.told>20e3)this.tell()
  }
 }

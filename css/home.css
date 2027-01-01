@@ -2,7 +2,7 @@
    waits on the grid behind it. */
 #home{inset:0;z-index:3;display:none;place-items:center;background:#4a2aa0 radial-gradient(ellipse at 49% 42%,#6d47cd,#3f238f)}
 #game.home>#home{display:grid}
-#game.home>:not(#home,#tools){visibility:hidden}
+#game.home>:not(#home,#tools,#idle){visibility:hidden}
 .home #pause{display:none}
 #modes{--card:min(43vw,62vh,560px);display:grid;grid-template-columns:auto auto;gap:clamp(12px,2.8vmin,26px) clamp(12px,2.6vw,40px)}
 #home .mode{

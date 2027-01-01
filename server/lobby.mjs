@@ -1,21 +1,29 @@
-// The list of public rooms, and a doorman who keeps anybody from hammering on the doors. It holds
-// all of this in memory only, and it forgets a room that has not said anything for a while.
-// It never hears of private rooms.
+// The list of public rooms, and a doorman who keeps anybody from hammering on the doors. It
+// forgets a room that has not said anything for a while, and it never hears of private rooms.
+// The machine that this runs on falls asleep as soon as nobody has asked for ten seconds, and then
+// it forgets everything. So the list is also in SAVED, which is like a Map and stays. The doorman's
+// notes are about people, and those never go there.
 const silent=45e3,most=60
 // How often one address may do something, and in how many seconds. A code has 887 million
-// possibilities, so with a dozen wrong ones in ten minutes nobody ever guesses one.
+// possibilities. Even if the doorman falls asleep after every dozen wrong ones, trying them all takes
+// more than twenty years.
 const limits={create:[6,60],join:[30,60],list:[90,60],miss:[12,600]}
 export class Lobby{
- rooms=new Map()
  counts=new Map()
- constructor(now=Date.now){this.now=now}
+ constructor(now=Date.now,saved=new Map()){
+  Object.assign(this,{now,saved,rooms:new Map(saved.entries())})
+ }
  // INFO is what strangers may know about a room, or null once it is gone.
  announce(code,info){
-  if(info)this.rooms.set(code,{info,at:this.now()})
-  else this.rooms.delete(code)
+  if(!info)return this.forget(code)
+  const entry={info,at:this.now()}
+  this.rooms.set(code,entry);this.saved.set(code,entry)
+ }
+ forget(code){
+  if(this.rooms.delete(code))this.saved.delete(code)
  }
  list(){
-  for(const [code,{at}] of this.rooms)if(this.now()-at>silent)this.rooms.delete(code)
+  for(const [code,{at}] of this.rooms)if(this.now()-at>silent)this.forget(code)
   const open=({info})=>!info.racing&&info.players<info.size
   return [...this.rooms.values()].sort((a,b)=>open(b)-open(a)||b.at-a.at).slice(0,most).map(({info})=>info)
  }

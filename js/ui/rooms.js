@@ -1,7 +1,7 @@
 'use strict'
-// Everything about online play that is not the race: the name, the list of rooms, a new room,
-// and the room itself, where everybody picks a car on the wheel and presses Ready. What the others
-// have typed only ever goes on the page as text.
+// Everything about online play that is not the race: the list of rooms, a new room, and the room
+// itself, where everybody picks a car on the wheel and presses Ready. The title of a room is all that
+// players can type, and it only ever goes on the page as text.
 modules.rooms=(()=>{
 const {address,rooms,create,connect,follow}=modules.online
 const {clamp,intelligence}=modules.race
@@ -21,8 +21,9 @@ const powers={
 const reasons={
  missing:'There is no room with this code.',full:'This room is full.',busy:'That was a bit much. Wait a minute and try again.',
  kicked:'The host has removed you from the room.',version:'There is a new version of the game. Reload the page to play online.',
- closed:'The room has closed because nothing happened for a while.',elsewhere:'You have joined this room in another window.',
- down:'The server cannot be reached. Check your connection and try again.',origin:'This page may not use the server.'
+ closed:'The room has closed because nobody did anything for five minutes.',elsewhere:'You have joined this room in another window.',
+ down:'The server cannot be reached. Check your connection and try again.',origin:'This page may not use the server.',
+ maintenance:'Servers are under maintenance.'
 }
 const why=code=>reasons[code]||'The connection to the room was lost.'
 const title=name=>name.replace(/(^|[ -])\w/g,c=>c.toUpperCase())
@@ -33,50 +34,41 @@ const setText=(e,text)=>{if(e.textContent!==text)e.textContent=text}
 
 // VIEW paints, and GAME takes over for the race, see js/game.js.
 function open({view,garage,items,game}){
- const sheets=['entry','rooms','founding','lobby'].map(el),n=garage.length
+ const sheets=['rooms','founding','lobby'].map(el),n=garage.length
  const calm=matchMedia('(prefers-reduced-motion: reduce)'),upright=matchMedia('(max-aspect-ratio:1/1)')
- let screen=null,name='',link=null,room=null,me=null,guest=null,card=null,asking=0,cards=false,joining=false,attempt=0,lost=false,verdict=''
- try{name=localStorage.getItem('racer')||''}catch{}
+ let screen=null,link=null,room=null,me=null,guest=null,card=null,cards=false,joining=false,attempt=0,lost=false,verdict='',leftAt=-1e9,ending=0
 
  function show(next){
   screen=next
   sheets.forEach(s=>s.hidden=s.id!==next)
-  if(next==='rooms'){refresh();el(name?'found':'code').focus({preventScroll:true})}
+  if(next==='rooms'){refresh();el('found').focus({preventScroll:true})}
   if(next!=='lobby')cancelAnimationFrame(drawing)
  }
  const say=(id,text='',bad=false)=>{setText(el(id),text);el(id).classList.toggle('bad',bad)}
 
- // The name.
- function enter(){
-  el('nick').value=name;say('nickNote','Everybody in your room can see it.')
-  show('entry');el('nick').focus({preventScroll:true})
- }
- el('entry').addEventListener('submit',e=>{
-  e.preventDefault()
-  const typed=el('nick').value.replace(/\s+/g,' ').trim()
-  if(!typed){
-   say('nickNote','Type in a name first.',true)
-   el('nick').classList.remove('no');void el('nick').offsetWidth;el('nick').classList.add('no');el('nick').focus();return
-  }
-  name=typed
-  try{localStorage.setItem('racer',name)}catch{}
-  say('roomsNote');show('rooms')
- })
+ function enter(){say('roomsNote');show('rooms')}
 
- // The rooms.
- let list=null
+ // The rooms. The list is as old as the last look at it, which is when this screen opens or when somebody
+ // presses Refresh. Every look counts towards what the server may do in a day.
+ let list=null,looking=false
  function refresh(){
-  clearTimeout(asking)
-  if(screen!=='rooms')return
-  asking=setTimeout(refresh,5000)
-  if(document.hidden)return
-  rooms().then(got=>{list=got;if(screen==='rooms')paintBoard()},error=>{if(screen==='rooms'){list=null;paintBoard(why(error.message))}})
+  if(looking||screen!=='rooms')return
+  looking=true;el('refresh').setAttribute('aria-disabled','true');el('refresh').classList.add('busy')
+  if(!list)paintBoard()
+  const rest=performance.now()+2000,done=(got,trouble)=>{
+   list=got;if(screen==='rooms')paintBoard(trouble)
+   el('refresh').classList.remove('busy')
+   setTimeout(()=>{looking=false;el('refresh').removeAttribute('aria-disabled')},rest-performance.now())
+  }
+  // A room that we have just left takes a moment to go.
+  setTimeout(()=>rooms().then(got=>done(got),error=>done(null,why(error.message))),performance.now()-leftAt<1000?600:0)
  }
+ el('refresh').addEventListener('click',refresh)
  function paintBoard(trouble){
   const focused=document.activeElement?.dataset?.code
   el('board').replaceChildren(...(list||[]).map(r=>{
    const full=r.players>=r.size,b=make('button',{type:'button',disabled:full||joining},
-    make('strong',{textContent:r.title}),make('small',{textContent:[circuits[r.track],'Host: '+r.host,...r.cpus?[r.cpus+(r.cpus>1?' CPUs':' CPU')]:[]].join(' · ')}),
+    make('strong',{textContent:r.title}),make('small',{textContent:[circuits[r.track],...r.cpus?[r.cpus+(r.cpus>1?' CPUs':' CPU')]:[]].join(' · ')}),
     make('em',{textContent:r.players+'/'+r.size}),make('i',{textContent:full?'Full':r.racing?'Racing':'Join'}))
    b.dataset.code=r.code
    b.addEventListener('click',()=>join(r.code))
@@ -87,7 +79,7 @@ function open({view,garage,items,game}){
  }
  el('found').addEventListener('click',()=>{
   if(joining)return
-  el('title').value='';el('title').placeholder=name+'’s room';say('foundingNote')
+  el('title').value='';say('foundingNote')
   if(!cards){for(const track of ['city','kumo'])view.preview(el(track+'Card'),track);cards=true}
   describe();show('founding')
  })
@@ -125,7 +117,7 @@ function open({view,garage,items,game}){
   const size=Number(chosen('size')),cpus=Array.from({length:4-size},(_,i)=>levels[i]??-1).filter(level=>level>=0)
   busy(true);say('foundingNote','Creating the room…')
   const mine=++attempt
-  create({title:el('title').value,open:chosen('open')==='public',size,cpus,track:chosen('circuit'),name}).then(made=>{
+  create({title:el('title').value,open:chosen('open')==='public',size,cpus,track:chosen('circuit')}).then(made=>{
    if(mine===attempt)go(made,'foundingNote')
   },error=>{if(mine===attempt){busy(false);say('foundingNote',why(error.message),true)}})
  })
@@ -138,7 +130,7 @@ function open({view,garage,items,game}){
   go({code},'roomsNote')
  }
  function go({code,key},note){
-  link=connect({code,name,key},m=>{
+  link=connect({code,key},m=>{
    if(m instanceof ArrayBuffer)return guest?.receive(m,performance.now())
    if(m.t==='hello')me=m.you
    else if(m.t==='room')arrive(m)
@@ -147,7 +139,7 @@ function open({view,garage,items,game}){
     guest.settle(m);paintStandings(m)
     if(guest.race.done)game.settled()
    }
-   else if(m.t==='lost'){lost=true;paintNote();trouble()}
+   else if(m.t==='lost'){lost=true;paintNote();trouble();paintIdle()}
    else if(m.t==='bye'){
     const inside=!!room
     away()
@@ -158,7 +150,7 @@ function open({view,garage,items,game}){
  }
  // Forget the room, whoever has ended it.
  function away(){
-  link=room=me=null;lost=false;attempt++;trouble()
+  link=room=me=null;lost=false;attempt++;leftAt=performance.now();trouble();paintIdle()
   if(guest){guest=card=null;game.home()}
   busy(false)
  }
@@ -167,9 +159,20 @@ function open({view,garage,items,game}){
   say('roomsNote');show('rooms')
  }
  const trouble=()=>el('trouble').hidden=!(lost&&guest)
+ // Nobody has done anything for so long that the room is about to close, whether there is a race or not.
+ function paintIdle(){
+  clearTimeout(ending)
+  const closing=room?.closing>0&&!lost
+  el('idle').hidden=!closing
+  if(!closing)return
+  const left=Math.max(0,Math.ceil((room.closing-(performance.now()-room.at))/1000))
+  setText(el('idleLeft'),Math.floor(left/60)+':'+String(left%60).padStart(2,'0'))
+  ending=setTimeout(paintIdle,250)
+ }
+ el('awake').addEventListener('click',()=>link?.say({t:'awake'}))
  function arrive(m){
   const first=!room
-  room=m;room.at=performance.now();lost=false;trouble()
+  room=m;room.at=performance.now();lost=false;trouble();paintIdle()
   const mine=m.seats.find(s=>s.id===me)
   if(!mine)return
   // Back from a race.
@@ -368,7 +371,7 @@ function open({view,garage,items,game}){
    if(!document.hidden)drawing=requestAnimationFrame(frame)
   })
  }
- document.addEventListener('visibilitychange',()=>{if(!document.hidden){lastFrame=0;animate();refresh()}})
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){lastFrame=0;animate()}})
 
  function toggleReady(){
   const s=mine()
@@ -383,8 +386,7 @@ function open({view,garage,items,game}){
   else done(false)
  })
  function back(){
-  if(screen==='entry'){show(null);game.home(true)}
-  else if(screen==='rooms'){if(joining){link?.leave();away()}enter()}
+  if(screen==='rooms'){if(joining){link?.leave();away()}show(null);game.home(true)}
   else if(screen==='founding'){if(joining){link?.leave();away()}say('roomsNote');show('rooms')}
   else if(screen==='lobby')leave()
  }

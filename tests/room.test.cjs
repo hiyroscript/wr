@@ -6,14 +6,14 @@ const {join}=require('node:path')
 const {world,visitor,guestRules,items,garage}=require('./room.cjs')
 
 const server=name=>import('../server/'+name+'.mjs')
-const wish={title:'Friday night',open:true,size:4,cpus:[],track:'city',name:'Ada'}
+const wish={title:'Friday night',open:true,size:4,cpus:[],track:'city'}
 // A room whose host is here already.
 async function open(more={},options={}){
  const {Room,plan}=await server('room'),w=world(),told=[]
  const room=new Room('ABC234',plan({...wish,...more}),{now:w.now,timers:w.timers,announce:info=>told.push(info)})
- const host=visitor(w,room,{name:'Ada',key:room.key,address:'1.1.1.1',...options})
+ const host=visitor(w,room,{key:room.key,address:'1.1.1.1',...options})
  w.run(10)
- const join=(name,more)=>{const p=visitor(w,room,{name,address:'2.2.2.2',...more});w.run(10);return p}
+ const join=more=>{const p=visitor(w,room,{address:'2.2.2.2',...more});w.run(10);return p}
  const say=(p,m)=>{p.say(m);w.run(10+2*(options.slow||0))}
  const ready=(...all)=>all.forEach(p=>say(p,{t:'ready',on:true}))
  return {w,room,host,told,join,say,ready}
@@ -22,14 +22,15 @@ const cars=p=>p.room.seats.map(s=>s.car),distinct=list=>assert.equal(new Set(lis
 
 test('the server only opens rooms that the form can ask for',async()=>{
  const {plan}=await server('room')
- assert.deepEqual(plan(wish),{title:'Friday night',open:true,size:4,cpus:[],track:'city',host:'Ada'})
- assert.equal(plan({...wish,title:'  '}).title,'Ada’s room')
+ assert.deepEqual(plan(wish),{title:'Friday night',open:true,size:4,cpus:[],track:'city'})
+ assert.equal(plan({...wish,title:'  '}).title,'Race room')
+ assert.deepEqual(plan({...wish,name:'Ada',host:'Ada'}),plan(wish))
  assert.deepEqual(plan({...wish,size:2,cpus:[3,0]}).cpus,[3,0])
- for(const bad of [null,7,'x',[],{},{...wish,name:''},{...wish,name:7},{...wish,open:1},{...wish,size:1},{...wish,size:5},{...wish,size:2.5},{...wish,size:'4'},
+ for(const bad of [null,7,'x',[],{},{...wish,open:1},{...wish,size:1},{...wish,size:5},{...wish,size:2.5},{...wish,size:'4'},
   {...wish,track:'moon'},{...wish,track:'__proto__'},{...wish,cpus:null},{...wish,cpus:[0]},{...wish,size:3,cpus:[0,0]},{...wish,size:2,cpus:[4]},{...wish,size:2,cpus:[-1]},{...wish,size:2,cpus:['1']},{...wish,size:2,cpus:[1.5]}])assert.equal(plan(bad),null,JSON.stringify(bad))
 })
 
-test('names and titles are plain short text',async()=>{
+test('titles are plain short text',async()=>{
  const {clean}=await server('room')
  assert.equal(clean('  Ada   Lovelace ',16),'Ada Lovelace')
  assert.equal(clean('a\u0000b\u202ec\u200bd\u2028e\n',16),'abcde')
@@ -55,7 +56,7 @@ test('codes are long, easy to read and not one like the other',async()=>{
 })
 
 test('everybody who joins gets a car of their own, and nobody can take one from somebody else',async()=>{
- const {host,join,say}=await open(),bea=join('Bea'),cy=join('Cy')
+ const {host,join,say}=await open(),bea=join(),cy=join()
  distinct(cars(host));assert.equal(cars(host).length,3)
  const mine=host.me().car
  say(bea,{t:'car',car:mine})
@@ -78,14 +79,20 @@ test('a CPU gives its car to a player who wants it',async()=>{
  assert.deepEqual(host.room.cpus.map(c=>c.level),[1,3])
 })
 
-test('two players with the same name can be told apart',async()=>{
- const {host,join}=await open()
- join('ada');join('Ada')
- assert.deepEqual(host.room.seats.map(s=>s.name),['Ada','ada 2','Ada 3'])
+test('players go by number, and nobody can choose another name',async()=>{
+ const {w,room,host,join,say}=await open(),names=()=>host.room.seats.map(s=>s.name),b=join(),c=join()
+ assert.deepEqual(names(),['Player 1','Player 2','Player 3']);assert.equal(c.me().name,'Player 3')
+ // Everybody keeps their number, and a newcomer gets the one that is free.
+ say(b,{t:'leave'});assert.deepEqual(names(),['Player 1','Player 3'])
+ const v=visitor(w,room,{address:'5.5.5.5'});v.say({t:'name',name:'Boss'});w.run(10)
+ assert.equal(v.me().name,'Player 2');assert.deepEqual(names(),['Player 1','Player 3','Player 2'])
+ const sent=[],x=room.enter({send:m=>sent.push(m),close(){}},'6.6.6.6')
+ room.receive(x,JSON.stringify({t:'join',v:guestRules.wire.version,name:'Boss'}))
+ assert.ok(!sent.join().includes('Boss'));assert.equal(room.seats[3].name,'Player 4')
 })
 
 test('the room is full at the number of players that the host has chosen',async()=>{
- const {host,join}=await open({size:2,cpus:[0,0]}),bea=join('Bea'),cy=join('Cy')
+ const {host,join}=await open({size:2,cpus:[0,0]}),bea=join(),cy=join()
  assert.equal(bea.bye,null);assert.equal(cy.bye,'full');assert.equal(host.room.seats.length,2)
 })
 
@@ -93,7 +100,7 @@ test('the race starts three seconds after the last one has pressed Ready',async(
  const {w,room,host,join,ready,say}=await open()
  // Nobody races alone.
  ready(host);assert.equal(room.phase,'lobby')
- const bea=join('Bea'),cy=join('Cy')
+ const bea=join(),cy=join()
  ready(bea);assert.equal(room.phase,'lobby')
  ready(cy);assert.equal(room.phase,'countdown');assert.equal(host.room.phase,'countdown')
  // Whoever is ready keeps the car, and may think again.
@@ -112,27 +119,27 @@ test('the race starts three seconds after the last one has pressed Ready',async(
 })
 
 test('a newcomer stops the countdown',async()=>{
- const {room,host,join,ready}=await open(),bea=join('Bea')
+ const {room,host,join,ready}=await open(),bea=join()
  ready(host,bea);assert.equal(room.phase,'countdown')
- const cy=join('Cy');assert.equal(room.phase,'lobby')
+ const cy=join();assert.equal(room.phase,'lobby')
  ready(cy);assert.equal(room.phase,'countdown')
 })
 
 test('only the host can remove somebody, who then cannot come back',async()=>{
- const {host,join,say}=await open(),bea=join('Bea',{address:'2.2.2.2'}),cy=join('Cy',{address:'3.3.3.3'})
+ const {host,join,say}=await open(),bea=join({address:'2.2.2.2'}),cy=join({address:'3.3.3.3'})
  say(bea,{t:'kick',id:cy.id});say(bea,{t:'kick',id:host.id});assert.equal(host.room.seats.length,3)
  say(host,{t:'kick',id:host.id});say(host,{t:'kick',id:'nobody'});assert.equal(host.room.seats.length,3)
  say(host,{t:'kick',id:bea.id})
  assert.equal(bea.bye,'kicked');assert.equal(host.room.seats.length,2)
- assert.equal(join('Dee',{address:'2.2.2.2'}).bye,'kicked')
- assert.equal(join('Bea',{key:bea.key,address:'2.2.2.2'}).bye,'kicked')
- assert.equal(join('Eve',{address:'4.4.4.4'}).bye,null)
+ assert.equal(join({address:'2.2.2.2'}).bye,'kicked')
+ assert.equal(join({key:bea.key,address:'2.2.2.2'}).bye,'kicked')
+ assert.equal(join({address:'4.4.4.4'}).bye,null)
  // Whoever shares the address of the host does not lock the whole house out.
- const sib=join('Sib',{address:'1.1.1.1'});say(host,{t:'kick',id:sib.id});assert.equal(sib.bye,'kicked');assert.equal(join('Sib',{address:'1.1.1.1'}).bye,null)
+ const sib=join({address:'1.1.1.1'});say(host,{t:'kick',id:sib.id});assert.equal(sib.bye,'kicked');assert.equal(join({address:'1.1.1.1'}).bye,null)
 })
 
 test('when the host leaves, the next player is the host, and the last one turns off the light',async()=>{
- const {room,host,join,say,told}=await open(),bea=join('Bea')
+ const {room,host,join,say,told}=await open(),bea=join()
  say(host,{t:'leave'})
  assert.equal(host.bye,'left');assert.ok(bea.me().host)
  say(bea,{t:'leave'})
@@ -140,20 +147,20 @@ test('when the host leaves, the next player is the host, and the last one turns 
 })
 
 test('a seat waits for a player whose connection has dropped, and only for the one with the key',async()=>{
- const {w,host,join}=await open({size:2}),bea=join('Bea'),{key,id}=bea,{car}=bea.me()
+ const {w,host,join}=await open({size:2}),bea=join(),{key,id}=bea,{car}=bea.me()
  bea.cut();w.run(10)
  assert.equal(host.room.seats[1].here,false)
- assert.equal(join('Eve',{key:'0'.repeat(32)}).bye,'full')
- const again=join('Whoever',{key})
- assert.equal(again.id,id);assert.deepEqual(again.me(),{...host.room.seats[1]});assert.equal(again.me().car,car);assert.equal(again.me().name,'Bea')
+ assert.equal(join({key:'0'.repeat(32)}).bye,'full')
+ const again=join({key})
+ assert.equal(again.id,id);assert.deepEqual(again.me(),{...host.room.seats[1]});assert.equal(again.me().car,car);assert.equal(again.me().name,'Player 2')
  // A second window takes the seat over from the first.
- const other=join('Bea',{key});assert.equal(again.bye,'elsewhere');assert.equal(other.id,id)
+ const other=join({key});assert.equal(again.bye,'elsewhere');assert.equal(other.id,id)
  other.cut();w.run(160e3)
  assert.equal(host.room.seats.length,1)
 })
 
 test('nobody waits for a player who is not there',async()=>{
- const {w,room,host,join,ready}=await open(),bea=join('Bea'),cy=join('Cy')
+ const {w,room,host,join,ready}=await open(),bea=join(),cy=join()
  ready(host,bea);assert.equal(room.phase,'lobby')
  cy.cut();w.run(10);assert.equal(room.phase,'countdown')
 })
@@ -161,24 +168,24 @@ test('nobody waits for a player who is not there',async()=>{
 test('what makes no sense ends the connection, and never the room',async()=>{
  const bad=['{','null','7','"x"','[]','x'.repeat(513),new ArrayBuffer(4),new ArrayBuffer(6),new ArrayBuffer(0)]
  for(const m of bad){
-  const {w,room,host,join}=await open(),eve=join('Eve')
+  const {w,room,host,join}=await open(),eve=join()
   eve.say(m);w.run(10)
   if(m==='[]')assert.equal(eve.bye,null)
   else assert.ok(['nonsense','flood'].includes(eve.bye),String(m))
   assert.ok(!room.over&&host.me())
  }
- const {w,host,join}=await open(),eve=join('Eve')
+ const {w,host,join}=await open(),eve=join()
  for(let i=0;i<500;i++)eve.say({t:'hi'})
  w.run(10);assert.equal(eve.bye,'flood');assert.equal(host.bye,null)
  // Nothing that comes before joining does anything.
  const {room}=await open(),sent=[],v=room.enter({send:m=>sent.push(m),close(){}},'9.9.9.9')
  for(const m of [{t:'ready',on:true},{t:'kick',id:room.seats[0].id},{t:'car',car:1},{t:'leave'}])room.receive(v,JSON.stringify(m))
  assert.deepEqual(sent,[]);assert.equal(room.seats.length,1)
- room.receive(v,JSON.stringify({t:'join',v:999,name:'Old'}));assert.match(sent[0],/version/)
+ room.receive(v,JSON.stringify({t:'join',v:999}));assert.match(sent[0],/version/)
 })
 
 test('nobody learns the keys, the addresses or the race of the others',async()=>{
- const {w,room,host,join,ready}=await open(),bea=join('Bea',{address:'2.2.2.2'})
+ const {w,room,host,join,ready}=await open(),bea=join({address:'2.2.2.2'})
  ready(host,bea);w.run(6000)
  const heard=JSON.stringify(bea.heard)
  assert.ok(room.race)
@@ -189,27 +196,36 @@ test('nobody learns the keys, the addresses or the race of the others',async()=>
 
 test('strangers only hear of public rooms, and only what they may know',async()=>{
  const {told,join,say}=await open()
- assert.deepEqual(Object.keys(told[0]).sort(),['code','cpus','host','players','racing','size','title','track'])
+ assert.deepEqual(Object.keys(told[0]).sort(),['code','cpus','players','racing','size','title','track'])
  assert.equal(told.at(-1).players,1)
- const bea=join('Bea');assert.equal(told.at(-1).players,2)
+ const bea=join();assert.equal(told.at(-1).players,2)
  say(bea,{t:'leave'});assert.equal(told.at(-1).players,1)
  const secret=await open({open:false})
- secret.join('Bea');secret.w.run(60e3)
+ secret.join();secret.w.run(60e3)
  assert.ok(secret.told.length===0)
 })
 
-test('an empty room closes, and so does one where nothing happens',async()=>{
+test('an empty room closes',async()=>{
  const {Room,plan}=await server('room'),w=world()
  const empty=new Room('ABC234',plan(wish),{now:w.now,timers:w.timers})
  w.run(160e3);assert.ok(empty.over)
- const {w:x,room,host}=await open()
- x.run(9*60e3);assert.ok(!room.over)
- x.run(2*60e3);assert.ok(room.over);assert.equal(host.bye,'closed')
+})
+
+test('a room where nobody does anything says so after four minutes and closes after five',async()=>{
+ const {w,room,host,join,say}=await open(),bea=join()
+ w.run(235e3);assert.equal(host.room.closing,0)
+ w.run(10e3);assert.ok(host.room.closing>50e3&&host.room.closing<=60e3);assert.equal(bea.room.closing>0,true)
+ // One of them is still there. It starts again from the beginning.
+ say(bea,{t:'awake'});assert.equal(host.room.closing,0)
+ w.run(235e3);assert.equal(host.room.closing,0);assert.ok(!room.over)
+ w.run(10e3);say(host,{t:'car',car:garage.findIndex((_,i)=>!cars(host).includes(i))});assert.equal(bea.room.closing,0)
+ w.run(299e3);assert.ok(!room.over);w.run(4e3)
+ assert.ok(room.over);assert.equal(host.bye,'closed');assert.equal(bea.bye,'closed')
 })
 
 // Two players and two CPUs who are on their way.
 async function racing(more={},options={}){
- const o=await open({size:2,cpus:[1,1],...more},options),bea=o.join('Bea',options)
+ const o=await open({size:2,cpus:[1,1],...more},options),bea=o.join(options)
  o.w.run(600)
  o.ready(o.host,bea);o.w.run(9000);assert.equal(o.room.phase,'race');assert.ok(o.room.race.time>.5)
  return {...o,bea,driver:p=>o.room.driver(o.room.seats.find(s=>s.id===p.id))}
@@ -228,6 +244,23 @@ test('a picture of the race keeps the secrets of the others to itself',async()=>
  Object.assign(b,{item:null,fuel:1,ultimateAt:60,canTeleport:false,armed:false,itemAt:-9,spent:true});b.hands.boost=false
  assert.deepEqual(new Uint8Array(wire.picture(r,a,99,12.5)),new Uint8Array(sent))
  assert.equal(copy.cars[1].item,null);assert.equal(copy.cars[1].fuel,1);assert.ok(!copy.cars[1].canTeleport&&!copy.cars[1].armed)
+})
+
+test('a hit on the shield reaches its driver once, and a missile that hits is not lost',async()=>{
+ const {wire,race:{newMeet}}=guestRules,drivers=[2,6].map(i=>({model:i,hitbox:garage[i].hitbox,ultimate:garage[i].ultimate}))
+ const r=newMeet({circuit:'city',seed:7,time:4,...items,drivers}),copy=newMeet({circuit:'city',seed:0,guest:true,time:0,...items,drivers}),[a,b]=r.cars
+ copy.player=copy.cars[0]
+ const mine=copy.player,hear=()=>wire.develop(copy,wire.picture(r,a,1,0))
+ hear();assert.equal(mine.shieldHitAt,undefined)
+ a.shieldHitAt=3.5;hear();assert.equal(mine.shieldHitAt,3.5)
+ // We have seen the next one come before the server tells us about it, a little earlier than it was.
+ mine.shieldHitAt=5;hear();assert.equal(mine.shieldHitAt,5)
+ a.shieldHitAt=5.05;hear();assert.equal(mine.shieldHitAt,5)
+ a.shieldHitAt=6;hear();assert.equal(mine.shieldHitAt,6)
+ b.shieldHitAt=6.5;hear();assert.ok(!('shieldHitAt' in copy.cars[1]))
+ const missile={owner:b,target:a,way:1,seen:4,s:10,home:10,x:0,y:2,v:50,heading:0,pitch:0,flown:0,since:4,end:0,burst:0,due:0,line:null,misses:0,called:true,kick:0,blastSpeed:0}
+ r.missiles=[missile];hear();const [shot]=copy.missiles;assert.ok(!shot.hit)
+ r.missiles=[];a.respawnAt=9;hear();assert.ok(shot.hit);assert.equal(copy.missiles.length,0)
 })
 
 test('the page’s copy of the race stays with the one on the server in spite of the distance',async()=>{
@@ -265,16 +298,28 @@ test('a CPU takes over for a player who drops out and hands the car back',async(
  assert.ok(!d.car.mind)
  bea.cut();w.run(100);assert.ok(d.car.mind);const at=d.car.s
  w.run(3000);assert.ok(d.car.s>at)
- const again=visitor(w,room,{name:'Bea',key:bea.key,address:'2.2.2.2'});w.run(200)
+ const again=visitor(w,room,{key:bea.key,address:'2.2.2.2'});w.run(200)
  assert.equal(again.card.you,bea.card.you);assert.ok(!d.car.mind);assert.equal(room.phase,'race')
  // Somebody who leaves for good leaves the car to the computer.
  again.say({t:'leave'});w.run(100);assert.ok(d.car.mind);assert.equal(host.room.seats.length,1);assert.equal(room.phase,'race')
 })
 
+test('a race that nobody drives closes as well',async()=>{
+ let hands=0
+ const {w,room,host,bea}=await racing({},{drives:()=>({turn:hands})})
+ // The race is over before that on its own if somebody gets round, so keep them from it.
+ const back=w.timers.setInterval(()=>{for(const d of room.drivers||[])d.car.s=Math.min(d.car.s,900)},1000)
+ w.run(225e3);assert.equal(room.phase,'race');assert.equal(host.room.closing,0)
+ w.run(12e3);assert.ok(host.room.closing>0&&bea.room.closing>0);assert.equal(host.bye,null)
+ hands=1;w.run(200);assert.equal(host.room.closing,0)
+ w.run(290e3);assert.ok(!room.over&&host.room.closing>0);w.run(15e3)
+ assert.ok(room.over);assert.equal(host.bye,'closed');w.timers.clearInterval(back)
+})
+
 test('whoever joins during a race is in the next one',async()=>{
- const {w,room,host,join,ready}=await open({size:3}),bea=join('Bea')
+ const {w,room,host,join,ready}=await open({size:3}),bea=join()
  ready(host,bea);w.run(6000)
- const cy=join('Cy');assert.equal(cy.card,null);assert.equal(cy.me().racing,false);assert.equal(host.me().racing,true)
+ const cy=join();assert.equal(cy.card,null);assert.equal(cy.me().racing,false);assert.equal(host.me().racing,true)
  // They may already choose, and their Ready does not disturb anybody.
  cy.say({t:'ready',on:true});w.run(20);assert.equal(cy.me().ready,true);assert.equal(room.phase,'race')
 })
@@ -328,6 +373,48 @@ test('the list forgets silent rooms, and counts how often an address knocks',asy
  assert.equal(times('1.1.1.1','create'),6);assert.equal(times('2.2.2.2','create'),6)
  assert.equal(times('1.1.1.1','miss'),12);assert.ok(!lobby.admit('1.1.1.1','miss',true));assert.ok(lobby.admit('2.2.2.2','miss',true))
  now+=61e3;assert.ok(lobby.admit('1.1.1.1','create'));assert.ok(!lobby.admit('1.1.1.1','miss',true));now+=600e3;assert.ok(lobby.admit('1.1.1.1','miss',true))
+})
+
+test('the list of rooms outlives the sleep of its machine, and addresses are never stored',async()=>{
+ const {Lobby}=await server('lobby'),saved=new Map()
+ let now=0
+ const info=n=>({code:n,players:1,size:4,racing:false}),wake=()=>new Lobby(()=>now,saved)
+ const first=wake();first.announce('A',info('A'));first.announce('B',info('B'));first.announce('B',null);first.admit('1.1.1.1','miss')
+ assert.ok(!JSON.stringify([...saved]).includes('1.1.1.1'))
+ now=15e3;assert.deepEqual(wake().list(),[info('A')])
+ // What went away in the meantime does not stay on the disk.
+ now=60e3;assert.deepEqual(wake().list(),[]);assert.equal(saved.size,0)
+})
+
+// The part that runs on Cloudflare, with stand-ins for what only exists there.
+async function worker(){
+ const {registerHooks}=require('node:module')
+ const hooks=registerHooks({resolve:(name,context,next)=>name==='cloudflare:workers'?{url:'data:text/javascript,export class DurableObject{}',shortCircuit:true}:next(name,context)})
+ try{return (await server('worker')).default}finally{hooks.deregister()}
+}
+test('once the free plan has used up its day, the server says that it is under maintenance',async t=>{
+ const {fetch}=await worker(),page='https://example.org',spent=()=>{throw Error('Exceeded allowed duration in Durable Objects free tier.')}
+ t.mock.method(console,'error',()=>{})
+ const fine={list:async()=>[],admit:async()=>true},env=(lobby,room)=>({LOBBY:{idFromName:n=>n,get:()=>lobby},ROOM:{idFromName:n=>n,get:()=>room},ORIGINS:''})
+ const call=(path,more,e)=>fetch(new Request(page+path,{...more,headers:{Origin:page,...more.headers}}),e)
+ const post={method:'POST',body:JSON.stringify(wish),headers:{'Content-Type':'application/json','Content-Length':'90'}}
+ for(const [path,more,e] of [['/api/rooms',{},env({list:spent,admit:spent})],['/api/rooms',post,env({...fine,admit:spent})],['/api/rooms',post,env(fine,{create:spent})]]){
+  const answer=await call(path,more,e)
+  assert.equal(answer.status,503);assert.deepEqual(await answer.json(),{why:'maintenance'});assert.equal(answer.headers.get('Access-Control-Allow-Origin'),page)
+ }
+ assert.deepEqual(await (await call('/api/rooms',{},env(fine))).json(),{rooms:[]})
+ // The same on the line to a room, where the reason comes as a message.
+ const said=[],{Response:Real}=globalThis
+ globalThis.WebSocketPair=function(){return [{},{accept(){},send:m=>said.push(JSON.parse(m)),close(){}}]}
+ globalThis.Response=function(body,options){return options.status===101?options:new Real(body,options)}
+ try{
+  const line=new Request(page+'/api/rooms/ABC234',{headers:{Origin:page}}),headers=new Map([['Origin',page],['Upgrade','websocket']])
+  const answer=await fetch({url:line.url,method:'GET',headers},env(fine,{fetch:spent}))
+  assert.equal(answer.status,101);assert.deepEqual(said,[{t:'bye',why:'maintenance'}])
+ }finally{globalThis.Response=Real;delete globalThis.WebSocketPair}
+ // Somebody else's page is turned away and can read why.
+ const other=await fetch(new Request(page+'/api/rooms',{headers:{Origin:'https://evil.example'}}),env(fine))
+ assert.equal(other.status,403);assert.deepEqual(await other.json(),{why:'origin'})
 })
 
 test('the server knows the same cars as the page',async()=>{

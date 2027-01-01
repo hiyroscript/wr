@@ -9,7 +9,7 @@
   {"name": "ROOM", "class_name": "RoomObject"},
   {"name": "LOBBY", "class_name": "LobbyObject"}
  ]},
- // The free plan only has Durable Objects of this kind. They never store anything.
+ // The free plan only has Durable Objects of this kind. Only the list of public rooms is stored.
  "migrations": [{"tag": "v1", "new_sqlite_classes": ["RoomObject", "LobbyObject"]}],
  // Other addresses that serve this page and may use the server, separated by spaces.
  "vars": {"ORIGINS": "https://hiyroscript.github.io"}
