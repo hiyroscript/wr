@@ -104,6 +104,8 @@ button:active{transform:scale(.95)}
 #item canvas{display:none;width:92%;pointer-events:none;transform:translate(5%,-7%)}
 #item.light{--ring:#ffc21c}
 #item.cone{--ring:#ff8420}
+#item.horn{--ring:#ffcf16}
+#item.horn #honker{display:block;width:100%;transform:none}
 #item.cart{--ring:#dbe6f2}
 #item #placard,#item #lantern,#item #pylon,#item #trolley{width:100%;transform:none}
 #item.chaser #badge,#item.sign #placard,#item.light #lantern,#item.cone #pylon,#item.cart #trolley{display:block}

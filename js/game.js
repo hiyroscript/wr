@@ -1,9 +1,11 @@
 'use strict'
 modules.game=(()=>{
 const {clamp,newRace,intelligence,step,activateUltimate,tapAgain,summon,canSummon,presence,erected,flash,beacon,onAutopilot,pierced,reward,ultimateDuration,cooldown,cooldownLeft,steered,topSpeed,lapLength,laps,road,wilting,fading,solidity}=modules.race
-const {makeRenderer,garage,wagon,patrol,sign,placard,signal,lantern,cone,pylon,cart,trolley}=modules.renderer
+const {makeRenderer,garage,wagon,patrol,sign,placard,signal,lantern,cone,pylon,cart,trolley,horn,honker}=modules.renderer
 const el=id=>document.getElementById(id)
-const view=makeRenderer(el('world'))
+// The orbiting bubbles share the inventory portraits, even for CPU cars.
+const icons={horn:el('honker'),cart:el('trolley'),cone:el('pylon'),sign:el('placard'),light:el('lantern'),chaser:el('badge')}
+const view=makeRenderer(el('world'),icons)
 const game=el('game'),pause=el('pause'),music=el('music'),effects=el('effects'),result=el('result'),callout=el('callout')
 const ultimate=el('ultimate'),item=el('item')
 const pointer=new Map(),keys=new Set()
@@ -22,6 +24,7 @@ view.portrait(el('badge'),patrol)
 view.portrait(el('placard'),placard,{turn:-.3,distance:2.9,near:0,foot:1.45})
 view.portrait(el('lantern'),lantern,{turn:Math.PI-.3,distance:2.2,near:0,foot:.9})
 view.portrait(el('pylon'),pylon,{turn:0,distance:3.7,near:0,foot:.74,shadow:false})
+view.portrait(icons.horn,honker,{turn:2.08,distance:3.1,near:0,foot:.5,shadow:false})
 view.portrait(el('trolley'),trolley,{turn:.3-Math.PI/2,distance:6.3,near:0,foot:.84})
 // The cards on Home show cars from the garage. They wait for this script, so that
 // a card on screen always answers a tap.
@@ -50,9 +53,11 @@ function seat(car,i){
  car.ultimate=garage[car.model].ultimate
 }
 function grid(){
+ // A new grid starts a fresh song, even when restarting mid-draw.
+ resetMusic()
  const n=garage.length,pick=Math.floor(Math.random()*n)
  flashedAt=-Infinity
- race=newRace({circuit:selected,level,wagon,sign,signal,cone,cart});draw={t:0,stop:(spinTime>1?5:1)*n+pick,leads:shuffle(garage.slice(1).map((_,i)=>i+1)),at:-1}
+ race=newRace({circuit:selected,level,wagon,sign,signal,cone,cart,horn});draw={t:0,stop:(spinTime>1?5:1)*n+pick,leads:shuffle(garage.slice(1).map((_,i)=>i+1)),at:-1}
  el('drawn').textContent=''
  spin(0)
 }
@@ -91,11 +96,24 @@ const timeFormat=secs=>{
  const pad=n=>String(n).padStart(2,'0')
  return pad(Math.floor(hundredths/6000))+':'+pad(Math.floor(hundredths/100)%60)+'.'+pad(hundredths%100)
 }
-let context,playMusic,playBloom,playCoupe,electric,playBox,playGraphite,playHotRod,playTurtle,playClock,playRaider,playCloud,musicOn=true,effectsOn=true
+let context,playMusic,playBloom,playCoupe,electric,playBox,playGraphite,playHotRod,playTurtle,playClock,playRaider,playCloud,playHorn,musicOn=true,effectsOn=true
+const songs=new Map()
+function resetMusic(){
+ playMusic?.(false,true)
+ playMusic=null
+}
 function updateMusic(){
  if(!race)return
- const driving=!paused&&!draw&&!document.hidden&&!race.done
+ const active=!paused&&!document.hidden&&!race.done
+ const driving=active&&!draw
  if(context)modules.music.mix(context).drain(driving?race.player.pallor:0)
+ if(context&&!playHorn&&race.horn){
+  playHorn=()=>{}
+  modules.music.createHornAudio(context).then(ready=>{playHorn=ready;updateMusic()}).catch(error=>{
+   console.warn('Horn audio unavailable',error)
+  })
+ }
+ playHorn?.(race,driving&&effectsOn)
  // Load each bank once after a draw that includes its car.
  if(context&&!draw&&!playCloud&&race.player.ultimate==='ghost'){
   playCloud=()=>{}
@@ -167,7 +185,8 @@ function updateMusic(){
   })
  }
  const duck=playBloom?.(race,driving,musicOn,effectsOn,brake)
- playMusic?.(musicOn&&driving&&race.time>=0,!!draw||race.done,duck)
+ // Start during the draw. Only the car effects wait for the grid.
+ playMusic?.(musicOn&&active,race.done,duck)
 }
 function effectsState(on){
  effectsOn=on
@@ -202,12 +221,22 @@ function unlockAudio(){
   musicState(false);effectsState(false)
  })
  updateMusic()
- if(musicOn&&!playMusic){
-  playMusic=()=>{}
-  modules.music.create(context).then(ready=>{playMusic=ready;updateMusic()}).catch(error=>{
+ if(!musicOn||!race||playMusic)return
+ const circuit=race.circuit
+ if(!songs.has(circuit)){
+  songs.set(circuit,null)
+  modules.music.create(context,circuit).then(ready=>{
+   songs.set(circuit,ready)
+   // An earlier selection may finish decoding after a track change.
+   if(race.circuit===circuit){playMusic=ready;updateMusic()}
+  }).catch(error=>{
+   songs.delete(circuit)
    console.warn('Music unavailable',error)
-   musicState(false);music.disabled=true
+   if(race.circuit===circuit)musicState(false)
   })
+ }else if(songs.get(circuit)){
+  playMusic=songs.get(circuit)
+  updateMusic()
  }
 }
 function toggleMusic(){
@@ -329,11 +358,11 @@ function showHUD(){
  // use right now.
  item.hidden=ultimate.hidden
  item.disabled=!canSummon(race,p)
- const cop=p.item==='chaser',halt=p.item==='light',block=p.item==='cone',shove=p.item==='cart',name=cop?'Racer Chaser':halt?'Red Light':block?'Traffic Cone':shove?'Shopping Cart':'Stop sign'
- for(const kind of ['chaser','sign','light','cone','cart'])item.classList.toggle(kind,p.item===kind)
+ const cop=p.item==='chaser',halt=p.item==='light',block=p.item==='cone',shove=p.item==='cart',name=p.item==='horn'?'Horn':cop?'Racer Chaser':halt?'Red Light':block?'Traffic Cone':shove?'Shopping Cart':'Stop sign'
+ for(const kind of ['chaser','sign','light','cone','cart','horn'])item.classList.toggle(kind,p.item===kind)
  item.classList.toggle('steady',cop&&!item.disabled&&calm.matches)
  item.classList.toggle('blue',cop&&flash(race.time)==='blue')
- const about=!p.item?'Item. Empty. Take a mystery bubble to get one.':name+'. '+(p.respawnAt?'You can use it once you are back on the road.':p.spin?'You can use it once your car has stopped spinning.':shove?'Push it off straight ahead, the way that your car points. The first rival that it hits spins round once and has no control of the car until then.':halt?race.light?'There is a Red Light on the road already. Wait until it is gone.':item.disabled?'There is nobody left to stop.':'A traffic light appears in front of everybody else. Six seconds later it turns red for three seconds, and whoever still moves then explodes.':block?'Drop it on the road behind you. It is a barrier for 15 seconds, and nobody can drive through it.':!cop?'Put it up on the road behind you. Everybody else drives 20% slower inside the red circle around it.':race.place===1?'You cannot summon it in first place.':item.disabled?'There is nobody left ahead of you to hunt.':'Summon a police car without a driver that hunts whoever is in first place.')
+ const about=!p.item?'Item. Empty. Take a mystery bubble to get one.':name+'. '+(p.respawnAt?'You can use it once you are back on the road.':p.spin?'You can use it once your car has stopped spinning.':p.item==='horn'?'Push every solid rival within 10 metres away.':shove?'Push it off straight ahead, the way that your car points. The first rival that it hits spins round once and has no control of the car until then.':halt?race.light?'There is a Red Light on the road already. Wait until it is gone.':item.disabled?'There is nobody left to stop.':'A traffic light appears in front of everybody else. Six seconds later it turns red for three seconds, and whoever still moves then explodes.':block?'Drop it on the road behind you. It is a barrier for 15 seconds, and nobody can drive through it.':!cop?'Put it up on the road behind you. Everybody else drives 20% slower inside the red circle around it.':race.place===1?'You cannot summon it in first place.':item.disabled?'There is nobody left ahead of you to hunt.':'Summon a police car without a driver that hunts whoever is in first place.')
  item.setAttribute('aria-label',about)
  item.title=about+(item.disabled?'':' (Q)')
  setText(el('prize'),!item.hidden&&p.item&&race.time-p.itemAt<1.5?name:'')
@@ -575,6 +604,7 @@ function advance(now,tap){
   flashedAt=now
   if(effectsOn&&!paused&&!draw&&!document.hidden)electric?.jump?.(race.player.warpDirection)
  }
+ if(action==='horn')updateMusic()
  if(tap&&(action||jumped)&&!race.done)render()
  if(race.done){
   finishDelay=now;clear()

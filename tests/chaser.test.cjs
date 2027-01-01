@@ -539,17 +539,17 @@ both('CPU drivers give it room, and a leader does what it can to get away',circu
  const [blind,wary]=[last(false),last(true)];assert.ok(wary>blind+1.5,`${blind} ${wary}`)
 })
 
-both('no driver can tell who else holds the item, or whether that is the player',circuit=>{
+both('drivers recognize a visible Racer Chaser bubble on a human or CPU rival',circuit=>{
  for(const level of [0,3])for(const s of [100,700,2*lapLength+300]){
-  const views=[null,0,2,3].map(holder=>{
+  for(const holder of [null,0,2,3]){
    const r=scene(circuit,[{s:s-20,x:3},{s,v:57},{s:s+35,x:-3,v:57},{s:s-45,x:-1,v:58}],{bubbles:true}),[,q]=r.cars
    wake(q,level,5,circuit)
    if(holder!==null)Object.assign(r.cars[holder],{item:'chaser',itemAt:18})
    const w=ponder(r,q)
-   // Compare what it sees and does, by the number of each car and not by the car itself.
-   return JSON.stringify(w,(key,v)=>r.cars.includes(v)?r.cars.indexOf(v):v)
-  })
-  for(const v of views)assert.equal(v,views[0])
+   const seen=w.others.filter(o=>o.item==='chaser').map(o=>r.cars.indexOf(o.car))
+   assert.deepEqual(seen,holder===null?[]:[holder])
+   assert.ok(!w.chaser,'a carried item is not an active pursuit')
+  }
  }
 })
 

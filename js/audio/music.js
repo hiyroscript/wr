@@ -1,15 +1,16 @@
 'use strict'
 modules.music=(()=>{
-// Waterfront Shift. Keep the stereo loop in the offline build.
-const {track}=modules.samples
+// Waterfront Shift and Kumo Sky Remix share the 132 BPM pulse.
+const {track,kumo}=modules.samples
 function decode(ctx,track){
  const bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(track):Uint8Array.from(atob(track),c=>c.charCodeAt(0))
  return ctx.decodeAudioData(bytes.buffer)
 }
-async function create(ctx){
- const buffer=await decode(ctx,track)
+async function create(ctx,circuit){
+ const sky=circuit==='kumo'
+ const buffer=await decode(ctx,sky?kumo:track)
  // Both ends have 120 ms of wraparound audio to keep MP3 padding off the beat.
- const start=.12,duration=48*4*60/132
+ const start=.12,duration=(sky?32:48)*4*60/132
  let source,volume,started,offset=0
  let lowered=false
  return function play(active,reset,duck=false){
@@ -995,5 +996,20 @@ async function createCloudAudio(ctx){
   rub.tune(gain*.122*p.slide,.85+.19*road)
  }
 }
-return {create,mix,createCloudAudio,createRaiderAudio,createClockAudio,createTurtleAudio,createHotRodAudio,createGraphiteAudio,createBoxAudio,createBloomAudio,createCoupeAudio,createElectricAudio}
+async function createHornAudio(ctx){
+ const {clamp,gap}=modules.race,effects=new Set(),heard=new WeakSet()
+ const buffer=await decode(ctx,modules.samples.hornBank)
+ const play=samplePlayer(ctx,buffer,{horn:[0,79200]},effects)
+ return (r,enabled)=>{
+  if(!enabled)for(const voice of effects)voice.stop()
+  for(const wave of r.waves){
+   if(heard.has(wave))continue
+   heard.add(wave)
+   if(!enabled||r.time-wave.born>.25)continue
+   const dx=wave.by.x-r.player.x,d=Math.hypot(dx,gap(wave.by,r.player))
+   if(d<48)play('horn',.39*(1-d/48)**2,1,false,clamp(dx/12,-.8,.8))
+  }
+ }
+}
+return {create,mix,createHornAudio,createCloudAudio,createRaiderAudio,createClockAudio,createTurtleAudio,createHotRodAudio,createGraphiteAudio,createBoxAudio,createBloomAudio,createCoupeAudio,createElectricAudio}
 })();
