@@ -11,7 +11,7 @@ const halo=garage.indexOf('black hoop-wing car')
 const physics=html.slice(html.indexOf('modules.race='),html.indexOf('modules.motor='))
 const settle=()=>new Promise(resolve=>setImmediate(resolve))
 const advance=html.slice(html.indexOf('function advance(now,tap)'),html.indexOf('function frame(){',html.indexOf('function advance(now,tap)')))
-async function setup(truck,coupe,electric=false,box=false,graphite,hotRod){
+async function setup(truck,coupe,electric=false,box=false,graphite,hotRod,turtle=false){
  const started=[],decoded=[],panners=[]
  const outputs=[],filters=[]
  const ctx={
@@ -46,6 +46,7 @@ async function setup(truck,coupe,electric=false,box=false,graphite,hotRod){
   race.rivals.length=0
   race.cars.length=1
  }
+ if(turtle)race.player.ultimate='shield'
  if(hotRod)hotRod(race).ultimate='missile'
  if(graphite)graphite(race).ultimate='oil'
  if(box)race.player.ultimate='drain'
@@ -625,4 +626,61 @@ test('a paused missile resumes without another launch, a burst ends the warning 
  race.missiles=[];update()
  assert.ok(burst.stopped)
  assert.equal(started.length,count)
+})
+
+const turtleAudio=()=>setup(null,null,false,false,null,null,true)
+
+test('turtle winds up under boost, warns faster near expiry and pops once',async()=>{
+ const {race,started,update,tap,toggleEffects}=await turtleAudio()
+ const p=race.player,roll=started[0]
+ race.time=1;update()
+ const song=started.at(-1)
+ p.v=60;race.time=4;update()
+ const rate=roll.playbackRate.value
+ p.boost=true;race.time=5;update()
+ assert.ok(roll.playbackRate.value>rate)
+ p.boost=false;race.time=60;update()
+ const before=started.length
+ tap();update();update()
+ assert.equal(started.length,before+2)
+ const since=started.length
+ for(let i=1;i<1800;i++){
+  race.time=60+i/120
+  update()
+ }
+ const warnings=started.slice(since)
+ assert.equal(warnings.filter(s=>s.level.value===.148).length,6)
+ assert.equal(warnings.filter(s=>s.level.value===.119).length,6)
+ assert.equal(warnings.filter(s=>s.level.value===.103).length,1)
+ race.time=75;p.ultimateEnd=0;update();update()
+ assert.equal(started.filter(s=>s.level.value===.298).length,1)
+ toggleEffects()
+ assert.ok(started.every(s=>s===song||s.stopped))
+})
+
+test('shield contacts share three pitches, never repeat in a row and do not replay after mute',async()=>{
+ const {race,started,update,tap,toggleEffects}=await turtleAudio()
+ const p=race.player
+ race.time=60;tap();update()
+ let last
+ for(let i=1;i<=12;i++){
+  const before=started.length
+  race.time=p.shieldHitAt=60+i/2
+  p.bump=i/12
+  update();update()
+  assert.equal(started.length,before+1)
+  const hit=started.at(-1)
+  assert.ok([1,1.035/.83,.691/.83].includes(hit.playbackRate.value))
+  if(last){
+   assert.equal(hit.offset,last.offset)
+   assert.notEqual(hit.playbackRate.value,last.playbackRate.value)
+  }
+  last=hit
+ }
+ toggleEffects()
+ assert.ok(last.stopped)
+ race.time=p.shieldHitAt=67;update()
+ const count=started.length
+ toggleEffects()
+ assert.equal(started.length,count+4)
 })
