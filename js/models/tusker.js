@@ -2,7 +2,7 @@
 
 modules.tusker=(()=>{
 const {seq,diff,scale,cross,unit,lerp,blend,abs,min,max,sin,cos,tau,PI}=modules.mesh
-const {along,clamp,both,once}=modules.bloom
+const {along,clamp,both,left:exhaustSide,once}=modules.bloom
 const {rail}=modules.cloud
 const {Raider}=modules.raider
 
@@ -11,7 +11,7 @@ const {Raider}=modules.raider
 // traced from one large drawing and five small ones: X from the centreline, Y above the
 // road, S from nose to tail, all in pixels of the side drawing. That one squeezes the
 // truck a little, which shows in its oval wheels, so S makes up for it. Where the drawings
-// disagree, most of them count: one alone has mirrors, and the pipes are at the back.
+// disagree, most of them count: one alone has mirrors, and one exhaust exits at the left rear.
 // Every tone is the drawings' own and flat.
 const ink=0,lemon=1,lime=2,bright=3,leaf=4,grass=5,green=6,fern=7,pine=8,moss=9,orchid=10,lilac=11,violet=12,grape=13,plum=14,dusk=15,night=16,slate=17,
  glass=18,sheen=19,pane=20,coal=21,iron=22,bar=23,steel=24,white=25,frost=26,mist=27,amber=28,red=29,rose=30,dust=31,ivory=32,horn=33,shade=34,
@@ -237,8 +237,15 @@ function scoop(m){
  const foot=rail([1703,62],[1712,64],[1786,61],[1812,47],[1832,34]),brim=x=>{const i=x<1785?0:1,[a,b]=[S[i],S[i+1]];return blend(a,b,(a[2]-station(x))/(a[2]-b[2]))},rim0=[48,up(1686,48)+.6,station(1686)],back=[0,up(1686,0)+.6,station(1686)]
  const rows=[1703,1720,1738,1757,1775,1785,1800,1812,1832].map(x=>[[foot(x),up(x,foot(x))+.8,station(x)],brim(x)]),peak=[0,up(1832,0)+1.6,station(1832)]
  const bulge=m.facets([[grass,back,rim0,S[0],[0,S[0][1],S[0][2]]],[green,rim0,rows[0][0],S[0]],...rows.slice(1).map(([p,q],i)=>[i>5?grass:green,rows[i][0],p,...(i===7?[]:[q]),rows[i][1]])],{out:[.3,1,0]})
- m.facets([[lime,S[0],S[1],[0,S[1][1],S[1][2]],[0,S[0][1],S[0][2]]],[leaf,S[1],S[2],peak,[0,S[1][1],S[1][2]]]],{out:[0,1,0]})
- m.edge(lemon,1,S[0],S[1],S[2]);m.edge(lemon,.9,S[0],[0,S[0][1],S[0][2]]);m.edge(lemon,.9,S[1],[0,S[1][1],S[1][2]]);m.edge(ink,.7,S[2],peak);m.edge(ink,.8,rim0,...rows.map(r=>r[0]))
+ // A narrow shoulder catches light along the crown of the intake.
+ const ridge=S.map(([x,y,z],i)=>[x-4,y+(i===2?.3:1.6),z])
+ const centre=ridge.map(([,y,z])=>[0,y,z])
+ centre[2]=peak
+ m.facets([0,1].flatMap(i=>[
+  [(i?lime:lemon)+.5,S[i],S[i+1],ridge[i+1],ridge[i]],
+  [(i?leaf:lime)+.5,ridge[i],ridge[i+1],centre[i+1],centre[i]]
+ ]).concat([[grass+.5,S[0],ridge[0],centre[0],[0,S[0][1],S[0][2]]]]),{out:[0,1,0]})
+ m.edge(lemon,.7,ridge[0],centre[0]);m.edge(lemon,.6,ridge[1],centre[1]);m.edge(ink,.7,S[2],peak);m.edge(ink,.8,rim0,...rows.map(r=>r[0]))
  const on=m.look(bulge,'plan'),vent=[[722,803],[734,794.4],[812,795],[836,811.4],[733,811.6]]
  m.fill(on,vent,ink,.5);m.stroke(on,[...vent,vent[0]].map(([x,y])=>[778+(x-778)*.955,803.4+(y-803.4)*.78]),.9,bar,.9)
  for(let i=0;i<9;i++)m.fill(on,[[733+i*9.6,797.4],[737+i*9.6,797.4],[742.4+i*9.6,809.4],[738.4+i*9.6,809.4]],i%2?bar:iron,.8)
@@ -294,14 +301,14 @@ function face(m){
 // The bumper below the face: a faceted corner with a dark panel, the sockets of the tusks, and
 // a guard of two blades with bars and a slatted plate between them.
 function bumper(m){
- const u1=V(1803,399,147),u2=V(1821,400,139),u3=V(1844,411,100),u4=V(1845,412,72),l1=V(1813,434,141),l2=V(1823,431,135),l3=V(1834,439,100),l4=V(1834,441,72),d1=V(1818,456,131),d2=V(1830,457,100),d3=V(1830,457,72)
- const far=x=>p=>[p[0]-4,p[1],station(x)],back=far(1792)
- const corner=m.facets([[violet,u1,u2,l2,l1],[grape,u2,u3,l3,l2],[grape,u3,u4,l4,l3],[plum,l1,l2,d1],[plum,l2,l3,d2,d1],[dusk,l3,l4,d3,d2],[violet,u1,u2,V(1808,397,139)],[night,u2,u3,u4,V(1815,400,72),V(1808,397,139)],[night,u1,l1,d1,back(d1),back(u1)],[night,d1,d2,d3,back(d3),back(d1)]],{out:([x,y,s])=>[x-90,y-106,s-station(1808)]})
+ const u1=V(1810,399,147),u2=V(1821,400,139),u3=V(1844,411,100),u4=V(1845,412,72),l1=V(1816,434,141),l2=V(1823,431,135),l3=V(1834,439,100),l4=V(1834,441,72),d1=V(1818,456,131),d2=V(1830,457,100),d3=V(1830,457,72)
+ const far=x=>p=>[p[0]-4,p[1],station(x)],back=far(1815)
+ const corner=m.facets([[violet,u1,u2,l2,l1],[grape,u2,u3,l3,l2],[grape,u3,u4,l4,l3],[plum,l1,l2,d1],[plum,l2,l3,d2,d1],[dusk,l3,l4,d3,d2],[violet,u1,u2,V(1813,397,139)],[night,u2,u3,u4,V(1819,400,72),V(1813,397,139)],[night,u1,l1,d1,back(d1),back(u1)],[night,d1,d2,d3,back(d3),back(d1)]],{out:([x,y,s])=>[x-90,y-106,s-station(1808)]})
  m.edge(orchid,.8,u1,u2,u3);m.edge(violet,.9,u2,l2,l3);m.edge(violet,.7,l1,l2);m.edge(violet,.7,l2,d1)
  const on=m.look(corner,'front');m.fill(on,[[79,404.6],[111,414],[111,431],[104,433],[84,428]],slate,.4);m.stroke(on,[[79,404.6],[84,428],[104,433]],.8,lilac,.6);m.stroke(on,[[79,404.6],[111,414]],1,ink,.6)
  // The socket.
  const ring=(at,k)=>[[-19,-20],[9,-23],[20,-14],[22,8],[12,22],[-15,24],[-21,12]].map(([x,y])=>[94+x*k,99-y*k,station(at)+x*.5])
- m.block(ring(1838,.92),ring(1812,1.1),[lilac,violet,violet,grape,plum,dusk,grape],{ends:[dusk,night]});m.edge(orchid,.6,...[0,1,2,3].map(i=>ring(1838,.93)[i]))
+ m.block(ring(1838,.92),ring(1819,1.1),[lilac,violet,violet,grape,plum,dusk,grape],{ends:[dusk,night]});m.edge(orchid,.6,...[0,1,2,3].map(i=>ring(1838,.93)[i]))
 
  // The guard. Each row: along the side drawing, then the inner and outer edge.
  const rows=[[1846,401,53,69],[1858,411.6,53,69],[1854,436,51.6,67],[1841,457,50,64],[1803,488.6,45,58]],line=rows.map(([x,y,a,b])=>[V(x,y,a),V(x,y,b)]),deep=line.map(([a,b],i)=>[a,b].map(p=>[p[0],p[1]+(i>2?10:0),p[2]+(i>2?8:13)]))
@@ -313,13 +320,13 @@ function bumper(m){
  m.edge(steel,.6,...rungs[2]);m.edge(steel,.5,...rungs[7])
  const mesh=m.look(plate,'front');for(const x of [176,190,204])m.stroke(mesh,[[x,426],[x-2,443]],1,ink,.5);m.stroke(mesh,[[168,434],[216,434]],.8,ink,.5)
  for(const x of [172,192,212])m.fill(mesh,[[x,461],[x+9,461],[x+8.6,487],[x+.6,487]],ink,.5);m.stroke(mesh,[[183,461],[183,487]],.9,bar,.5);m.stroke(mesh,[[203,461],[203,487]],.9,bar,.5)
- // What can be seen of the frame beside it.
- m.block([V(1822,452,58),V(1822,452,92),V(1806,478,86),V(1800,487,58)],[V(1776,452,58),V(1776,452,92),V(1776,478,86),V(1776,487,58)],[coal,iron,coal,coal])
+ // Keep the chassis rail inside the tyre's swept path.
+ m.block([V(1822,452,42),V(1822,452,52),V(1818,478,52),V(1800,487,42)],[V(1776,452,42),V(1776,452,52),V(1776,478,52),V(1776,487,42)],[coal,iron,coal,coal])
 }
 
 // Tusks: a light inner face and a dark outer one that meet in a ridge. Each curls out of its
 // socket, forward and up, and ends in a point that leans back in.
-const curl=rail([0,96,99,82,17.4],[1,109,94.6,53,18.6],[2,124,101,25,19.2],[3,137,118,4,18.4],[4,144,142,-5,16],[5,143.5,166,-1,12.2],[6,139,188,13,7.8],[7,132,203,30,3.7],[8,124,213.5,47,.3])
+const curl=rail([0,96,99,82,15.8],[1,109,94.6,53,16.7],[2,124,101,25,17.4],[3,137,118,4,16.7],[4,144,142,-5,14.8],[5,143.5,166,-1,11.6],[6,139,188,13,7.8],[7,132,203,30,3.7],[8,124,213.5,47,.3])
 function tusks(m){
  const n=32,core=[126,160,66],rows=seq(n+1,i=>{
   const t=i/n*8,[x,y,s,r]=curl(t),a=curl(max(0,t-.02)),b=curl(min(8,t+.02)),way=unit(diff(b,a).slice(0,3)),c=[x,y,s],to=diff(core,c),inn=unit(along(to,way,-dot(to,way))),out=cross(way,inn)
@@ -336,8 +343,8 @@ function tusks(m){
 function arches(m){
  const sets=[
   [[1630,416],[1636,390],[1653,362],[1680,329],[1702,327.6],[1740,331],[1772,339.6],[1800,366],[1816,396]],
-  [[1641,417],[1647,388],[1664,362],[1688,338.4],[1703,336.6],[1740,339.6],[1768,348.6],[1793,372],[1809,396]],
-  [[1645,417.6],[1651.6,392],[1671,364],[1692,345],[1705,343],[1739,346],[1763,354],[1786,376],[1802,397]]
+  [[1636,417],[1645,388],[1664,362],[1688,338.4],[1703,336.6],[1740,339.6],[1768,348.6],[1793,372],[1809,396]],
+  [[1639,417.6],[1649,392],[1671,364],[1692,345],[1705,343],[1739,346],[1763,354],[1786,376],[1802,397]]
  ],rear=[
   [[1206,398],[1203,374],[1228,342],[1297,341],[1328,378],[1333,378],[1361,342],[1440,344],[1483,414]],
   [[1212,396],[1210,378],[1231,351],[1295,350.6],[1321,381],[1338,381],[1364,350.6],[1437,353],[1476,414]],
@@ -416,34 +423,42 @@ function cargo(m){
 // The rear bumper, in pixels of the rear drawing: a dark middle and a purple frame on each
 // side with a grille in it. Below it the pipes, the axle and the hook.
 function stern(m){
- const at=1183,out=1176,lay=(l,x)=>l.map(([u,v])=>B(u,v,x)),frame=(l,tones,o)=>m.block(lay(l,out),lay(l,at+16),tones,o)
- m.facets([[coal,...lay([[1434,911],[1522,911],[1522,950],[1454,950]],at-2)],[ink,...lay([[1352,911],[1440,911],[1456,951],[1384,954],[1366,940]],at+2)],[ink,...lay([[1434,911],[1522,911]],at-2),...lay([[1522,911],[1434,911]],at+30)]],{out:([x,y])=>[0,y>128?1:0,1]})
+ const at=1183,out=1176,inside=1185,lay=(l,x)=>l.map(([u,v])=>B(u,v,x)),frame=(l,tones,o)=>m.block(lay(l,out),lay(l,inside),tones,o)
+ m.facets([[coal,...lay([[1434,911],[1522,911],[1522,950],[1454,950]],at-2)],[ink,...lay([[1352,911],[1440,911],[1456,951],[1384,954],[1366,940]],at+2)],[ink,...lay([[1434,911],[1522,911]],at-2),...lay([[1522,911],[1434,911]],inside)]],{out:([x,y])=>[0,y>128?1:0,1]})
  frame([[1348,914.6],[1362,916.6],[1362,924],[1346,920]],[lilac,violet,violet,violet],{ends:[violet,night]})
  frame([[1362,916.6],[1436,917],[1438.6,925],[1362,924]],[lilac,lilac,violet,grape],{ends:[violet,night]})
  frame([[1346,920],[1362,924],[1377,950],[1368,947],[1354,938]],[violet,grape,plum,plum,plum],{ends:[dusk,night]})
  frame([[1431,925],[1439.6,923],[1455,949.6],[1452,957.6]],[violet,lilac,plum,plum],{ends:[grape,night]})
- m.block(lay([[1452,951],[1522,951],[1522,957.6],[1452,957.6]],out),lay([[1452,951],[1522,951],[1522,957.6],[1452,957.6]],at+16),[violet,plum,plum,plum],{ends:[grape,night]})
+ m.block(lay([[1452,951],[1522,951],[1522,957.6],[1452,957.6]],out),lay([[1452,951],[1522,951],[1522,957.6],[1452,957.6]],inside),[violet,plum,plum,plum],{ends:[grape,night]})
  const line=(mat,r,...l)=>m.edge(mat,r,...lay(l,out).map(([x,y,s])=>[x,y,s+.6]));line(orchid,.8,[1348,915],[1362,917],[1436,917.4],[1455,949.6]);line(orchid,.8,[1452,951.4],[1522,951.4]);line(orchid,.6,[1362,924],[1377,949]);line(orchid,.6,[1362,924],[1431,925])
  const grille=m.look(m.facets([[undefined,...lay([[1352,911],[1440,911],[1456,951],[1384,954],[1366,940]],at+1)]],{out:[0,0,1]}),'rear')
  for(const [y,a,b] of [[929,1368,1430],[934,1371,1433],[939,1374,1436],[944,1377,1439]])m.fill(grille,[[a,y],[b,y],[b+1,y+2.4],[a+1,y+2.4]],iron,.6);m.stroke(grille,[[1380,949],[1444,951]],1.4,bar,.7)
  // The sides of it.
- m.facets([[slate,V(1185,399,141),V(1204,399,145),V(1203,424,134),V(1190,424,132)],[plum,V(1182,399,139),V(1186,399,142),V(1190,424,133),V(1184,420,134)]],{out:[1,0,0]})
+ m.facets([[slate,V(1185,399,141),V(1195,399,145),V(1187,424,134),V(1187,424,132)],[plum,V(1182,399,139),V(1186,399,142),V(1187,424,133),V(1184,420,134)]],{out:[1,0,0]})
 }
+// The same outlet locates the metal lip and the boost flame.
+const outlet=[61,45.6,788]
 function pipe(m){
  // It points out and down a little. Light runs along it.
- const a=[97,64,700],b=[124,45.6,788],way=unit(diff(b,a)),u=unit(cross(way,[0,1,0])),v=cross(u,way),ring=(k,r)=>seq(18,i=>{const w=tau*i/18;return along(along(blend(a,b,k),u,r*cos(w)),v,r*sin(w))})
+ const a=[43,64,700],b=outlet,way=unit(diff(b,a)),u=unit(cross(way,[0,1,0])),v=cross(u,way),ring=(k,r)=>seq(18,i=>{const w=tau*i/18;return along(along(blend(a,b,k),u,r*cos(w)),v,r*sin(w))})
  const tone=i=>{const h=sin(tau*(i+.5)/18);return h>.86?ivory:h>.5?white:h>.1?ivory:h>-.3?horn:shade}
- m.loft([ring(0,13),ring(.97,16.4),ring(1,16)],(j,i)=>tone(i),{loop:true});m.loft([ring(1,16),ring(1,13.4)],()=>steel+.5,{loop:true});m.loft([ring(1,13.4),ring(.7,12.6),ring(.7,.1)],()=>ink,{loop:true})
- m.wire([...ring(1.002,15.8),ring(1.002,15.8)[0]],.7,white)
+ m.loft([ring(0,13),ring(.97,16.4),ring(1,16)],(j,i)=>tone(i),{loop:true,sides:exhaustSide});m.loft([ring(1,16),ring(1,13.4)],()=>steel+.5,{loop:true,sides:exhaustSide});m.loft([ring(1,13.4),ring(.7,12.6),ring(.7,.1)],()=>ink,{loop:true,sides:exhaustSide})
+ m.wire([...ring(1.002,15.8),ring(1.002,15.8)[0]],.7,white,{sides:exhaustSide})
 }
 
 // Frame, axles and the dark above the wheels.
 function floor(m){
  const box=(x0,x1,y0,y1,c,tones=[coal])=>m.facets([[tones[0],V(x0,y0,c),V(x1,y0,c),V(x1,y1,c-4),V(x0,y1,c-4)],[ink,V(x0,y1,c-4),V(x1,y1,c-4),V(x1,y1,0),V(x0,y1,0)],[coal,V(x0,y0,0),V(x0,y0,c),V(x0,y1,c-4),V(x0,y1,0)],[coal,V(x1,y0,0),V(x1,y0,c),V(x1,y1,c-4),V(x1,y1,0)]],{out:([x,y,s])=>[x*.3,y-130,(s-station((x0+x1)/2))*.6]})
- box(1200,1812,360,446,77);box(1466,1652,440,463,112);box(1500,1620,440,470,84,[iron]);box(1196,1300,446,468,68,[iron]);box(1194,1210,440,478,15)
- // The ceilings over the wheels, and the walls behind them.
- m.facets([[ink,V(1630,330,72),V(1700,318,72),V(1800,334,72),V(1822,350,72),V(1812,450,72),V(1636,450,72)],[ink,V(1196,345,74),V(1484,345,74),V(1484,450,74),V(1196,450,74)]],{out:[1,0,0]})
- m.facets([[ink,V(1200,350,140),V(1480,350,140),V(1480,350,70),V(1200,350,70)],[ink,V(1652,338,136),V(1802,346,132),V(1802,346,70),V(1652,338,70)],[ink,V(1480,350,140),V(1480,350,70),V(1478,446,70),V(1478,446,140)],[ink,V(1652,338,136),V(1652,338,70),V(1640,446,70),V(1640,446,140)],[ink,V(1200,340,138),V(1200,340,20),V(1202,430,20),V(1202,430,136)],[ink,V(1802,346,132),V(1802,346,60),V(1806,446,60),V(1806,446,128)]],{out:[0,-1,0],border:0})
+ box(1200,1630,360,446,74);box(1630,1812,360,446,36);box(1477,1630,440,463,112);box(1500,1620,440,470,84,[iron]);box(1196,1300,446,468,68,[iron]);box(1194,1210,440,478,15)
+ // The front liners leave room for the tread at full steering lock.
+ const well=(back,front,top,inner,outer,upper=back)=>{
+  const a=V(upper,top,inner),b=V(front,top,inner),c=V(front,450,inner),d=V(back,450,inner)
+  const e=V(upper,top,outer),f=V(front,top,outer)
+  m.facets([[ink,a,b,c,d]],{out:[1,0,0]})
+  m.facets([[ink,a,b,f,e],[ink,a,e,V(back,450,outer),d],[ink,b,f,V(front,450,outer),c]],{out:[0,-1,0],border:0})
+ }
+ well(1630,1816,348,36,136)
+ well(1185,1476,350,74,140,1204)
 }
 
 // The rack: a hoop across the roof in front and behind, a bar along each side, and two lamps.
@@ -483,11 +498,11 @@ function wheel(side,{s,r,k},detail){
  const block=(row,a,w,low,lean,mats,light)=>{
   const top=row.map(([x,q],c)=>[P(q,a-w+lean*c,x),P(q,a+w+lean*c,x)]),foot=row.map(([x],c)=>{const g=low[c],e=w*1.1+.012;return [P(g,a-e+lean*c,x),P(g,a+e+lean*c,x)]}),last=row.length-1,mid=P(60,a,row[0][0]/2+row[last][0]/2)
   m.facets([...top.slice(1).map(([p,q],c)=>[mats[c],p,q,top[c][1],top[c][0]]),...top.slice(1).flatMap(([p,q],c)=>[[tread,p,top[c][0],foot[c][0],foot[c+1][0]],[tread,q,top[c][1],foot[c][1],foot[c+1][1]]]),[tread,...top[0],foot[0][1],foot[0][0]],[tread,...top[last],foot[last][1],foot[last][0]]],{sides,out:p=>diff(p,mid),border:detail?2:0})
-  if(light)m.wire([top[1][0],top[1][1],top[light===white?0:2][1]],.42,light,{sides})
+  if(light)m.wire([top[1][0],top[1][1],top[2][1]],.32,dust,{sides})
  }
  for(let i=0;i<count;i++){
   const a=step*i,w=step*(.3+.02*(i%3))
-  block([[152,78.4],[178,78.8],[184.4,66]],a,w,[67,67,63],.035,[lug,i%2?rubber:lug],detail&&(i%3?ivory:white))
+  block([[152,78.4],[178,78.8],[184.4,66]],a,w,[67,67,63],.035,[lug,i%2?rubber:lug],detail)
   block([[80,70],[84,78],[110,78.6]],a+.04,w*1.06,[62,66,67],-.02,[rubber,lug])
   if(!detail)continue
   block([[115,78.8],[146,78.8]],a+step/2,w*1.1,[67,67],.03,[lug]);block([[156,73.6],[177,73.6],[181.6,65]],a+step/2,step*.14,[67,67,63],0,[rubber,rubber])
@@ -517,7 +532,7 @@ function createTusker(){
   const [x,y,z]=place([k*133,a.r,a.s])
   wheels.push({x,y,z,front:a===axles[0],mesh:wheel(k,a,true),low:wheel(k,a,false),line:drum(k,a)})
  }
- return {name:'tusked six-wheeler',shell:shell.finish(),nose:nose.finish(),tail:rump.finish(),hood:roof.finish(),belly:under.finish(),wheels,paints,ink:[.018,.004],pipes:[[124*size,45.6*size,(mid-788)*size]],height:341*size,half:[186*size,2.2],streaks:['#6cc203','#d4a2ff'],ultimate:'ram'}
+ return {name:'tusked six-wheeler',shell:shell.finish(),nose:nose.finish(),tail:rump.finish(),hood:roof.finish(),belly:under.finish(),wheels,paints,ink:[.018,.004],pipes:[place(outlet)],pipeSides:exhaustSide,height:341*size,half:[186*size,2.2],streaks:['#6cc203','#d4a2ff'],ultimate:'ram'}
 }
 
 return {createTusker}
