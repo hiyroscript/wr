@@ -171,7 +171,7 @@ test('City Grand Prix preserves the music position when interrupted during the d
 
 test('Kumo music loops for every car without restarting at GO',async()=>{
  const {race,started,update}=await setup()
- assert.ok(garage.length>=10)
+ assert.ok(garage.length>=11)
  update()
  race.time=0;update()
  assert.equal(started.length,1)

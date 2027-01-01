@@ -15,6 +15,7 @@ const {createGraphite}=modules.graphite
 const {createCardboard}=modules.cardboard
 const {createHotrod}=modules.hotrod
 const {createClockwork}=modules.clockwork
+const {createTusker}=modules.tusker
 const {createPolice}=modules.police
 const {createCart}=modules.cart
 const {createSword,crown}=modules.blade
@@ -31,7 +32,7 @@ const {draw:drawBubble,drawMark,prepare:prepareBubbles}=modules.bubble
 // of their fire if it is not orange. The others have a GLOW instead, the colour of
 // the light under them. STREAKS are the colours of its speed lines:
 // the dominant colour of the car, then a glint. A car with a HOVER outline flies.
-const garage=[createCoupe(),createHalo(),createBloom(),createTurtle(),createCloud(),createRaider(),createGraphite(),createCardboard(),createHotrod(),createClockwork()],drawCar=createCars()
+const garage=[createCoupe(),createHalo(),createBloom(),createTurtle(),createCloud(),createRaider(),createGraphite(),createCardboard(),createHotrod(),createClockwork(),createTusker()],drawCar=createCars()
 // Cars that both painters know but no racer gets: the draw, the rivals and the cards
 // on Home all pick from the garage alone.
 const fleet=[createPolice(),createCart()]
