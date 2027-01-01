@@ -441,5 +441,95 @@ async function createBoxAudio(ctx){
   rub.tune(.11*p.slide,.84+.15*speed)
  }
 }
-return {create,mix,createBoxAudio,createBloomAudio,createCoupeAudio,createElectricAudio}
+// Graphite roadster and oil on the local player's tyres. Offsets are 48 kHz frames.
+const {graphiteBank}=modules.samples
+const graphiteClips={
+ idle:[5760,112800],low:[130080,55680],high:[197280,78873],
+ road:[287673,174159],rub:[473352,96480],vent:[581352,65760],
+ shift:[658632,23520],hit:[693672,41856],wet:[747048,96480]
+}
+async function createGraphiteAudio(ctx){
+ const {clamp,topSpeed,steered}=modules.race
+ const voices=new Set()
+ const play=samplePlayer(ctx,await decode(ctx,graphiteBank),graphiteClips,voices)
+ const ease=x=>.5-.5*Math.cos(Math.PI*clamp(x,0,1))
+ const shifts=[20,36,50]
+ let engine,previous,gear,shifted,charge,boost,braking,bump,lastHit
+ let slide,slick=0,pickedUp
+ function updateOil(p,now){
+  // Only contact counts. Neither a leak nor a puddle on another car makes sound.
+  if(now>=0&&steered(p,1,now)<0){
+   if(p.slick>slick){
+    play('wet',.38,1.07)
+    pickedUp=now
+   }
+   if(!slide)slide=play('rub',0,1,true)
+   const age=now-pickedUp
+   const level=.062+.105*Math.sin(age*3)**2+.12*(1-ease(age/.85))
+   slide.tune(level*ease((p.slick-now)/.24),.89+.17*Math.cos(age*6.3))
+  }else if(slide){
+   slide.stop()
+   slide=null
+  }
+  slick=p.slick
+ }
+ return function update(r,enabled,brake){
+  const p=r.player,now=r.time,v=p.v
+  if(!enabled||p.respawnAt||p.finishTime!==null){
+   for(const voice of voices)voice.stop()
+   engine=slide=null
+   if(p.slick!==slick)pickedUp=now
+   slick=p.slick
+   return
+  }
+  updateOil(p,now)
+  if(p.ultimate!=='oil')return
+  const power=p.boost||p.ultimateEnd>0&&p.ultimateEnd>now
+  if(!engine){
+   engine=['idle','low','high','road','rub'].map(name=>play(name,0,1,true))
+   previous=now
+   gear=shifts.filter(limit=>v>limit).length
+   shifted=lastHit=-Infinity
+   charge=power?1:0
+   boost=p.boost
+   braking=brake
+   bump=p.bump
+  }
+  const dt=Math.max(0,now-previous)
+  previous=now
+  charge+=((power?1:0)-charge)*(1-Math.exp(-dt/.17))
+  const before=gear
+  while(v>shifts[gear])gear++
+  while(gear&&v<shifts[gear-1]-4)gear--
+  if(gear>before){
+   shifted=now
+   play('shift',.033,1.74+.01*shifts[before])
+  }
+  if(boost&&!p.boost)play('vent',.061,1.46)
+  else if(brake&&!braking&&v>13)play('vent',.039,1.23)
+  if(p.bump>bump&&now-lastHit>.16){
+   play('hit',.29*p.bump**.7,1.09)
+   lastHit=now
+  }
+  bump=p.bump
+  boost=p.boost
+  braking=brake
+  const speed=Math.min(1,v/topSpeed),run=ease(v/9),cruise=ease((v-51)/9)
+  // Exhaust pitch in Hz, with a small extra rise above normal top speed.
+  const note=gear===0?Math.min(52+12*v,112+(v-5)*104/15):
+   gear===1?145+(v-20)*75/16:
+   gear===2?154+(v-36)*61/14:
+   v<=topSpeed?155+(v-50)*2.8:183+(v-topSpeed)*1.67
+  const rpm=note+22*charge-(brake?29:0)+1.3*Math.sin(now*2.7)+.65*Math.sin(now*5.6)
+  const push=ease((rpm-89)/70),lift=1-.37*clamp(1-(now-shifted)/.144,0,1)
+  const load=lift*((1-.42*cruise)*(brake?.57:1)+.1*charge)
+  const [idle,low,high,road,rub]=engine
+  idle.tune(.119-.097*run,.8+.37*run)
+  low.tune((.145-.093*push)*load,rpm/85)
+  high.tune(.196*push*load,rpm/168)
+  road.tune(.072*speed+.065*p.rumble,.48+.72*speed)
+  rub.tune(.12*p.slide,.86+.21*speed)
+ }
+}
+return {create,mix,createGraphiteAudio,createBoxAudio,createBloomAudio,createCoupeAudio,createElectricAudio}
 })();
