@@ -1,15 +1,16 @@
 'use strict'
 modules.music=(()=>{
-// Waterfront Shift. Keep the stereo loop in the offline build.
-const {track}=modules.samples
+// Waterfront Shift and Kumo Sky Remix share the 132 BPM pulse.
+const {track,kumo}=modules.samples
 function decode(ctx,track){
  const bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(track):Uint8Array.from(atob(track),c=>c.charCodeAt(0))
  return ctx.decodeAudioData(bytes.buffer)
 }
-async function create(ctx){
- const buffer=await decode(ctx,track)
+async function create(ctx,circuit){
+ const sky=circuit==='kumo'
+ const buffer=await decode(ctx,sky?kumo:track)
  // Both ends have 120 ms of wraparound audio to keep MP3 padding off the beat.
- const start=.12,duration=48*4*60/132
+ const start=.12,duration=(sky?32:48)*4*60/132
  let source,volume,started,offset=0
  let lowered=false
  return function play(active,reset,duck=false){
