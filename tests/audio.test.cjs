@@ -264,6 +264,15 @@ test('a Red Light makes no sound, from the moment it appears until it is gone',a
  race.light=p.light=null;update();assert.equal(started.length,before)
 })
 
+test('a traffic cone makes no sound of its own, from the moment it appears until it is gone',async()=>{
+ const {race,started,update}=await setup()
+ race.time=5;update()
+ const before=started.length
+ for(const by of race.cars)race.cones.push({by,s:race.player.s+30,x:0,heading:0,hitbox:null,born:5,end:20,firm:true})
+ for(let i=0;i<6;i++){update();race.time+=3;assert.equal(started.length,before);assert.ok(!started[0].stopped)}
+ race.cones=[];update();assert.equal(started.length,before)
+})
+
 test('coupe shifts, burbles on braking and uses pitch alone for boost',async()=>{
  const {race,started,update,toggleEffects}=await setup(null,r=>r.player)
  const p=race.player
