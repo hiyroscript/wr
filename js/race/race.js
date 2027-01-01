@@ -302,7 +302,7 @@ const blot={drops:[],outlines:[Array.from({length:24},(_,i)=>[2.5*sin(i*pi/12),2
 function leak(r){
  for(const c of r.cars){
   // A wreck has to wait until it respawns.
-  if(!c.leaks||c.respawnAt||c.finishTime!==null||c.ultimateEnd-r.time>leakGap*c.leaks+1e-9)continue
+  if(!c.leaks||c.swallowed||c.respawnAt||c.finishTime!==null||c.ultimateEnd-r.time>leakGap*c.leaks+1e-9)continue
   c.leaks--
   // With a sword in its roof it is driving on its own oil already.
   if(pierced(r,c))continue
@@ -537,7 +537,7 @@ function collect(r){
   if(!floating(r,b))continue
   let nearest=bubbleSize,by=null
   for(const c of r.cars){
-   if(c.respawnAt||Math.abs(gap(b,c))>6||r.bubbles.some(q=>q.s===b.s&&q.by===c&&r.time-q.takenAt<1))continue
+   if(c.swallowed||c.respawnAt||Math.abs(gap(b,c))>6||r.bubbles.some(q=>q.s===b.s&&q.by===c&&r.time-q.takenAt<1))continue
    const far=distance(c,b)
    if(far<nearest){nearest=far;by=c}
   }
@@ -575,8 +575,8 @@ function backfire(r,c,boost){
  }
  else if(c.ultimate==='autopilot'){b.spent=true;expire(r,c,r.time,boost)}
  else if(c.ultimate==='teleport'){b.spent=true;warp(r,c,-1)}
- // The truck spins round itself, and rams nobody after that.
- else if(c.ultimate==='ram'){b.spent=true;c.tusks=false;topple(r,c,c)}
+ // A reversed front attack costs a spin and disarms the car for this ultimate.
+ else if(c.ultimate==='ram'||c.ultimate==='gulp'){b.spent=true;c.tusks=c.bite=false;topple(r,c,c)}
  // The box car gives back all the time that it has gained so far.
  else if(c.ultimate==='drain')c.ultimateEnd=Math.max(r.time,Math.min(c.ultimateEnd,c.ultimateStart+ultimateDuration))
  else if(c.ultimate==='oil'&&!(c.slick-r.time>1e-9)){
@@ -700,7 +700,7 @@ const touching=.01
 // Three cars get a second action during the speed bonus: the hoop-wing car jumps
 // ahead, the clock car plants its sword and the blue car launches its missile.
 function activateUltimate(r,c=r.player){
- if(r.done||!c.ultimate||c.respawnAt||c.spin||c.finishTime!==null||cooldownLeft(r,c)>0)return
+ if(r.done||!c.ultimate||c.respawnAt||c.swallowed||c.spin||c.finishTime!==null||cooldownLeft(r,c)>0)return
  if(!c.ultimateEnd){
   c.ultimateStart=r.time
   c.ultimateEnd=r.time+ultimateDuration
@@ -710,6 +710,7 @@ function activateUltimate(r,c=r.player){
   c.leaks=c.ultimate==='oil'?ultimateDuration/leakGap:0
   c.armed=c.ultimate==='missile'
   c.tusks=c.ultimate==='ram'
+  c.bite=c.ultimate==='gulp'
   c.v*=ultimateSpeed
   if(spotless(r,c)){
    // Any oil that it already has on its tyres comes off.
@@ -763,7 +764,7 @@ function land(r,c){
 // The ultimate of car C ends at time AT, and it starts to charge again.
 function expire(r,c,at=c.ultimateEnd,boost=false){
  c.v/=ultimateSpeed
- Object.assign(c,{ultimateAt:at+cooldown,ultimateStart:0,ultimateEnd:0,canTeleport:false,canPlant:false,leaks:0,armed:false,tusks:false})
+ Object.assign(c,{ultimateAt:at+cooldown,ultimateStart:0,ultimateEnd:0,canTeleport:false,canPlant:false,leaks:0,armed:false,tusks:false,bite:false})
  // The driver is back in control. A boost carries on if its button is held.
  if(c.plan){c.plan=null;c.boostHeld=c===r.player&&boost}
 }
@@ -771,7 +772,7 @@ function expire(r,c,at=c.ultimateEnd,boost=false){
 // or one that has finished. This comes before any contact, so not even the burning
 // coupe can hurt them.
 function solid(c){
- return !c.ghost&&!c.respawnAt&&!c.blinkEnd&&c.finishTime===null
+ return !c.swallowed&&!c.ghost&&!c.respawnAt&&!c.blinkEnd&&c.finishTime===null
 }
 // The cars in BACK have just turned solid or teleported, and each blows up every car
 // that it is inside. A shield turns the blast back on it, and so does a burning car, which
@@ -804,8 +805,8 @@ function burnOnContact(r,c,q){
 }
 function respawn(r,c){
  // Its ultimate, its tank, its item and the light in front of it carry on as they were.
- const {model,hitbox,ultimate,ultimateAt,ultimateStart,ultimateEnd,canTeleport,canPlant,leaks,armed,tusks,fuel,spent,boostHeld,item,itemAt,wheelEnd,light}=c
- const kept={model,hitbox,ultimate,ultimateAt,ultimateStart,ultimateEnd,canTeleport,canPlant,leaks,armed,tusks,fuel,spent,boostHeld,item,itemAt,wheelEnd,light,think:0,blinkEnd:c.respawnAt+blinkTime}
+ const {model,hitbox,ultimate,ultimateAt,ultimateStart,ultimateEnd,canTeleport,canPlant,leaks,armed,tusks,bite,fuel,spent,boostHeld,item,itemAt,wheelEnd,light}=c
+ const kept={model,hitbox,ultimate,ultimateAt,ultimateStart,ultimateEnd,canTeleport,canPlant,leaks,armed,tusks,bite,fuel,spent,boostHeld,item,itemAt,wheelEnd,light,think:0,blinkEnd:c.respawnAt+blinkTime}
  Object.assign(c,vacant(r,c.s,c.x,kept,c))
 }
 // Whether cone B is on the spot, or so close in front of it that a car would only run into it.
@@ -894,7 +895,7 @@ function wheelGlow(r,c){
  return clamp(Math.min((wheelDuration-left)/.45,left/1.5),0,1)
 }
 // Whether a tap on the item would do anything now.
-const canSummon=(r,c=r.player)=>!r.done&&!!c.item&&!c.respawnAt&&!c.spin&&c.finishTime===null&&(['sign','cone','cart','horn','wheel'].includes(c.item)||(c.item==='light'?!r.light&&r.cars.some(q=>q!==c&&q.finishTime===null):!r.chaser&&!leads(r,c)))
+const canSummon=(r,c=r.player)=>!r.done&&!!c.item&&!c.respawnAt&&!c.swallowed&&!c.spin&&c.finishTime===null&&(['sign','cone','cart','horn','wheel'].includes(c.item)||(c.item==='light'?!r.light&&r.cars.some(q=>q!==c&&q.finishTime===null):!r.chaser&&!leads(r,c)))
 function summon(r,c=r.player){
  if(!canSummon(r,c))return
  const {item}=c
@@ -1039,7 +1040,7 @@ function crash(r,c,b,before){
 // It only fades in for show. It is FIRM from the first moment at which nobody is on the spot.
 const droppedAt=4.5
 const firm=(r,b)=>b.firm&&standsUp(r,b)
-const onRoad=c=>!!c&&!c.respawnAt&&c.finishTime===null
+const onRoad=c=>!!c&&!c.swallowed&&!c.respawnAt&&c.finishTime===null
 function drop(r,c){
  const s=c.s-droppedAt
  r.cones.push({by:c,s,x:c.x,heading:road(s).angle,hitbox:r.pylon,born:r.time,end:r.time+standing,firm:false})
@@ -1194,7 +1195,7 @@ function caughtMoving(r,inputs){
  if(!r.light)return
  r.cars.forEach((c,i)=>{
   // Nobody can brake in a spin. What counts is what they do after it.
-  if(!c.light||c.spin)return
+  if(!c.light||c.swallowed||c.spin)return
   if(!inputs[i]?.brake)c.stood=false
   else if(c.v<=crawl)c.stood=true
   if(c.light!=='red'||c.stood||c.v<=crawl||!solid(c)||shielded(r,c))return
@@ -1412,7 +1413,7 @@ function rehearse(r,c,near,plan,best,factor){
    // A blinking car is harmless until just before it is solid again.
    if(Math.max(q.blinkEnd,me.blinkEnd)-.3>world.time){if(room<0)cost+=.2*weight;continue}
    // Give the Chaser, and a car that burns or could, a much wider berth.
-   const fiery=!!q.by||ramming(world,q)||q.ultimate==='fire'&&(q.ultimateEnd>0||!cooldownLeft(world,q)),margin=fiery?2.4:q.berth
+   const fiery=!!q.by||ramming(world,q)||hungry(world,q)||q.ultimate==='fire'&&(q.ultimateEnd>0||!cooldownLeft(world,q)),margin=fiery?2.4:q.berth
    const hit=room<.3&&contact(me,shielded(world,q)?guarded(q,1):q,.12)
    if(hit)risk+=weight*(fiery?3:1)*(hit.depth>0?40+40*hit.depth:10)+(c.by?bystander:0)
    else if(room<margin)cost+=weight*6*(1-Math.max(0,room)/margin)**2
@@ -1593,7 +1594,7 @@ function glance(r,c,m){
  m.sights.push({at:r.time,fog:inBloom(r,c),x:c.x,
   cars:r.cars.filter(q=>q!==c).map(q=>{
    const t=road(q.s),off=turned(q.course-t.angle)
-   return {car:q,wheelEnd:q.wheelEnd,item:q.respawnAt?null:q.item,near:gap(q,c),s:q.s,x:q.x,v:q.v,drift:q.v*sin(off),tilt:q.spin?sin(q.heading-t.angle):turned(q.heading-t.angle),boost:q.boost,active:q.ultimateEnd>0,ghost:q.ghost,shield:shielded(r,q),fire:onFire(r,q),rams:ramming(r,q),blink:q.blinkEnd>0,out:q.respawnAt>0,done:q.finishTime!==null,slick:q.slick>r.time,drained:inDrain(r,q),pierced:pierced(r,q),light:q.light}
+   return {car:q,wheelEnd:q.wheelEnd,item:q.respawnAt?null:q.item,near:gap(q,c),s:q.s,x:q.x,v:q.v,drift:q.v*sin(off),tilt:q.spin?sin(q.heading-t.angle):turned(q.heading-t.angle),boost:q.boost,active:q.ultimateEnd>0,ghost:q.ghost,shield:shielded(r,q),fire:onFire(r,q),rams:ramming(r,q),bite:hungry(r,q),blink:q.blinkEnd>0,out:q.respawnAt>0||!!q.swallowed,done:q.finishTime!==null,slick:q.slick>r.time,drained:inDrain(r,q),pierced:pierced(r,q),light:q.light}
   }),
   // Everybody knows their own Chaser. Nobody can tell who summoned another.
   chaser:cop&&{car:cop,mine:cop.by===c,near:gap(cop,c),s:cop.s,x:cop.x,v:cop.v,drift:cop.v*sin(turned(cop.course-road(cop.s).angle)),solidAt:cop.blinkEnd},
@@ -1639,7 +1640,7 @@ function recall(m,shot){
    const over=clamp(g.drift*Math.sign(shot.x-g.x)/2.5,-.4,1)
    q.guard=clamp(q.guard+(over-q.guard)*Math.min(1,.9*dt),0,1)
   }else q.guard*=1-.05*dt
-  if((g.fire&&!q.fire||g.rams&&!q.rams)&&far<60||g.out!==!!q.out&&far<25)alarm=true
+  if((g.fire&&!q.fire||g.rams&&!q.rams||g.bite!==!!q.bite)&&far<60||g.out!==!!q.out&&far<25)alarm=true
   const {car,near,...plain}=g
   Object.assign(q,plain,{at:shot.at,clear:shot.at})
  }
@@ -1672,7 +1673,7 @@ const thrust=(v,boost,factor)=>(boost?4+15*(1-(v/factor/65)**1.6):15*(1-(v/facto
 function survey(r,c,m){
  const now=r.time,t=road(c.s),me=build(c.hitbox),away=finish-c.s,v=Math.max(c.v,5),lean=turned(c.course-t.angle)
  const w={r,c,m,now,left:away/62+.03*Math.max(0,topSpeed-c.v),drift:c.v*sin(lean),lean,nose:lean+c.slip-t.k*v/(grab(v)*response(c,now)),lock:c.lock-t.k*v/agility(v),active:c.ultimateEnd>0,
-  shield:shielded(r,c),fire:onFire(r,c),rams:ramming(r,c),ghost:c.ghost,blink:c.blinkEnd,stuck:pierced(r,c),others:[]}
+  shield:shielded(r,c),fire:onFire(r,c),rams:ramming(r,c),bite:hungry(r,c),ghost:c.ghost,blink:c.blinkEnd,stuck:pierced(r,c),others:[]}
  Object.assign(w,{wide:w.shield?shieldRadius:me.wide,front:w.shield?shieldRadius:me.front,back:w.shield?shieldRadius:me.back,tread:me.tread})
  w.lap=clamp(Math.floor(c.s/lapLength)+1,1,laps);w.rank=rank(r,c);w.leads=leads(r,c);w.corner=cornerAhead(c.s)
  // How far over it dares to go, and how much room it leaves beside another car.
@@ -1687,7 +1688,7 @@ function survey(r,c,m){
   const ends=q.active?Math.max(q.ends,now+.1):0
   const o={car,mem:q,wheelEnd:q.wheelEnd,item:now-q.clear<1&&!q.done&&!q.out?q.item:null,look:car.ultimate,s,x,v:q.v,drift:q.drift,tilt:q.tilt||0,ds:gap({s},c),lead:c.s-s,wide:e.wide,front:e.front,back:e.back,
    conf:Math.exp(-Math.max(0,now-q.clear-.5)/1.2),boost:!!q.boost,fuel:q.fuel,active:!!q.active,ends,left:ends?ends-now:0,ready:q.active?ends+cooldown:q.ready,held:q.held,guard:q.guard,
-   fire:!!q.fire,rams:!!q.rams,shield:!!q.shield,ghost:!!q.ghost,blink:!!q.blink,out:!!q.out,done:!!q.done,slick:!!q.slick,pierced:!!q.pierced,light:w.light&&q.light||null,solidAt:q.blink?q.solidAt:q.ghost?ends:0,
+   fire:!!q.fire,rams:!!q.rams,bite:!!q.bite,shield:!!q.shield,ghost:!!q.ghost,blink:!!q.blink,out:!!q.out,done:!!q.done,slick:!!q.slick,pierced:!!q.pierced,light:w.light&&q.light||null,solidAt:q.blink?q.solidAt:q.ghost?ends:0,
    ultimate:car.ultimate,ultimateEnd:ends,ultimateAt:q.ready,hitbox:car.hitbox,model:car.model,heading:road(s).angle+(q.tilt||0),course:road(s).angle+Math.asin(clamp(q.drift/Math.max(q.v,1),-1,1)),
    finishTime:q.done?car.finishTime:null,respawnAt:q.out?now+1:0,blinkEnd:q.blink?q.solidAt:0}
   o.auto=o.look==='autopilot'&&o.active
@@ -1739,7 +1740,7 @@ function survey(r,c,m){
 }
 // A sword in the roof spoils the ultimate for as long as it is there: more for a car
 // that would blow itself up, and hardly anything for one that is far from ready.
-const reversal={fire:wrecked,missile:wrecked,autopilot:70,teleport:55,ram:toppled,oil:50,drain:45,bloom:25,shield:0,ghost:0,sword:10}
+const reversal={fire:wrecked,missile:wrecked,autopilot:70,teleport:55,ram:toppled,gulp:toppled,oil:50,drain:45,bloom:25,shield:0,ghost:0,sword:10}
 const bladeCost=({c,active,now})=>reversal[c.ultimate]*(active?1:c.ultimateAt-now<8?.4:.08)+4
 // Whether another car can be touched at a certain time, and whether that would hurt it.
 const there=(q,at)=>!q.done&&!q.out&&(!q.solidAt||q.solidAt<=at)
@@ -1759,6 +1760,7 @@ function project(w,plan){
   near.push({q,ds:q.ds,x:q.x,v:q.v,drift:q.drift,lost:0,met:false})
  }
  const most=plan.tau<.5?.32:.22
+ let canGulp=w.bite
  let x=c.x,drift=w.drift,{lean,nose,lock}=w,was=plan.live?plan.live(c.s+.3*c.v-.15*c.v):0,v=c.v,run=0,risk=0,treats=0,stop=null,spun=null,worst=0,why=null,whom=null,blockedBy=null
  const pay=(much,name,q)=>{risk+=much;if(much>worst){worst=much;why=name;whom=q}}
  const cop=w.chaser&&!w.chaser.mine&&w.chaser.conf>.12&&Math.abs(w.chaser.ds)<60?{...w.chaser,met:false}:null
@@ -1792,7 +1794,7 @@ function project(w,plan){
    const {q}=n
    // A car on fire goes after whoever is in front of it, a moment late. One that has
    // shut the door before will do so again.
-   if(q.fire&&n.ds<0&&n.ds>-40&&!safe)n.drift+=.4*(clamp((x-.3*drift-n.x)*1.6,-7,7)-n.drift)
+   if((q.fire||q.bite)&&n.ds<0&&n.ds>-40&&!safe)n.drift+=.4*(clamp((x-.3*drift-n.x)*1.6,-7,7)-n.drift)
    else if(q.guard>.25&&n.ds>3&&n.ds<30&&t>.2)n.drift+=.4*(clamp((x-n.x)*1.2,-3.5,3.5)*q.guard-n.drift)
    else n.drift*=.85
    n.x=clamp(n.x+n.drift*pace,-6.6,6.6)
@@ -1840,6 +1842,11 @@ function project(w,plan){
      // Bumper to bumper: whoever is behind is held up.
      const closing=ds>0?v-n.v:n.v-v
      if(closing>0){
+      if(canGulp&&ds>0&&!q.shield&&c.ultimateEnd>at){
+       canGulp=false;n.met=true;n.lost+=toppled;n.ds=-w.back-q.front-7
+       continue
+      }
+      if(!n.met&&ds<0&&q.bite&&!safe&&q.ends>at)pay(toppled*q.conf,'gulp',q)
       // The tusks of whoever is behind count once.
       if(!n.met&&(ds>0?w.rams&&!q.shield:q.rams&&!safe))if(ds>0)n.lost+=toppled;else pay(toppled*q.conf*(1-.4*t/m.far),'ram',q)
       pay(n.met?1.5*pace:.6+.4*closing+.06*closing*closing,'bumper',q)
@@ -1953,7 +1960,7 @@ function choices(w){
   }
   // Shut the door early, but never on somebody who is already alongside.
   const behind=-q.ds
-  if(behind>w.back+q.front+.8&&behind<26&&!q.out&&!q.solidAt&&!q.fire&&!q.rams&&(q.v>c.v+.4||q.boost)&&Math.abs(q.x-c.x)>.3){
+  if(behind>w.back+q.front+.8&&behind<26&&!q.out&&!q.solidAt&&!q.fire&&!q.rams&&!q.bite&&(q.v>c.v+.4||q.boost)&&Math.abs(q.x-c.x)>.3){
    add('cover',clamp(q.x,c.x-2.6,c.x+2.6),{target:q,side:Math.sign(q.x-c.x)})
    if(w.corner.away<110&&w.corner.way*(w.corner.way*3.2-c.x)>0)add('cover',w.corner.way*3.2,{target:q,side:w.corner.way})
   }
@@ -1963,13 +1970,13 @@ function choices(w){
    if(q.ds<0&&q.ds>-9)add('escape',c.x+(c.x>q.x?2:-2),{target:q,side:Math.sign(c.x-q.x),tau:.55,brake:.3})
   }
   // Tusks only hurt from behind, so it is enough to let them pass.
-  if(q.rams&&q.ds<0&&q.ds>-32&&!w.safe(w.now+1))for(const side of [-1,1])add('escape',q.x+side*beside,{target:q,side,tau:.55})
+  if((q.rams||q.bite)&&q.ds<0&&q.ds>-32&&!w.safe(w.now+1))for(const side of [-1,1])add('escape',q.x+side*beside,{target:q,side,tau:.55})
   if(q.active&&(q.look==='drain'||q.look==='bloom')&&Math.abs(q.ds)<14&&!w.shield&&!w.ghost)add('leave',c.x+(c.x>q.x?2.5:-2.5),{target:q,side:Math.sign(c.x-q.x),brake:q.ds>3?.25:0})
   if(w.active&&hittable(q,w.now+1)){
    const mine=c.ultimate
    if(mine==='fire'&&q.ds>-4&&q.ds<70)add('hunt',q.x+q.drift*.3,{target:q,tau:.6,hope:hunt(w,q)})
    // The tusks only work from behind, so there is nothing to hunt once it is alongside.
-   if(w.rams&&!q.fire&&q.ds>w.front+q.back-.5&&q.ds<45)add('hunt',q.x+q.drift*.3,{target:q,tau:.6,hope:hunt(w,q,toppled)})
+   if((w.rams||w.bite)&&!q.fire&&q.ds>w.front+q.back-.5&&q.ds<45)add('hunt',q.x+q.drift*.3,{target:q,tau:.6,hope:hunt(w,q,toppled)})
    if(mine==='teleport'&&c.canTeleport&&q.ds>teleportDistance-3&&q.ds<teleportDistance+32)add('hunt',q.x,{target:q,hope:.25*w.stake(q,wrecked)*clamp(1-(q.ds-teleportDistance)/32,0,1)})
    if((mine==='drain'&&charged(q,w.now+1)||mine==='bloom')&&Math.abs(q.ds)<30)add('hunt',clamp(q.x+(c.x>q.x?1:-1)*(beside+.2),-edge,edge),{target:q,brake:q.ds<-9?.12:0})
   }
@@ -2160,7 +2167,7 @@ function tank(w){
 function threatTo(w){
  if(w.incoming)return {kind:'missile',car:w.incoming.by,eta:w.incoming.eta}
  for(const q of w.others)if(!q.done&&!q.out&&q.fire&&q.ds>-32&&q.ds<14)return {kind:'fire',car:q.car,ds:q.ds}
- for(const q of w.others)if(!q.done&&!q.out&&q.rams&&q.ds>-32&&q.ds<0)return {kind:'ram',car:q.car,ds:q.ds}
+ for(const q of w.others)if(!q.done&&!q.out&&(q.rams||q.bite)&&q.ds>-32&&q.ds<0)return {kind:q.bite?'gulp':'ram',car:q.car,ds:q.ds}
  const cop=w.chaser
  if(cop&&!cop.mine&&cop.conf>.15&&cop.ds>(w.chased?-45:-32)&&cop.ds<14)return {kind:'chaser',car:cop.car,ds:cop.ds}
  for(const q of w.others)if(q.look==='teleport'&&q.active&&q.held&&Math.abs(q.ds+teleportDistance)<8&&Math.abs(q.x-w.c.x)<2.6)return {kind:'teleport',car:q.car,ds:q.ds}
@@ -2180,7 +2187,7 @@ function effects(w){
  if(['shield','fire','ghost','autopilot'].includes(mine)){
   if(w.incoming&&w.incoming.eta<3)save('stops the missile',mine==='autopilot'?.6:.92,wrecked,w.incoming.by)
   if(burnt&&mine!=='fire')save('gets away from the fire',.45*burnt,wrecked,threat.car)
-  if(threat?.kind==='ram')save('gets away from the tusks',.45*clamp((threat.ds+26)/26,0,1),toppled,threat.car)
+  if(threat?.kind==='ram'||threat?.kind==='gulp')save(threat.kind==='gulp'?'avoids being swallowed':'gets away from the tusks',.45*clamp((threat.ds+26)/26,0,1),toppled,threat.car)
   if(wet)save('drives over the oil',.8,smeared)
  }
  // A jump leaves the Racer Chaser behind, and it cannot touch the others that help here.
@@ -2211,7 +2218,7 @@ function effects(w){
    if(q.ds>0){const time=Math.max(shut,reach/7);if(time<11)hurt('catches the car ahead',q,.5*(1-time/11)*Math.exp(-time/7)*(lane<3?1:.75),wrecked)}
    else if(reach<9)hurt('burns whoever comes close',q,reach<1&&lane<2.6?.6:.22*(1-reach/9),wrecked)
   }
-  if(mine==='ram'&&q.ds>0&&!q.shield&&!q.ghost&&!q.fire&&!q.auto){const time=Math.max(shut,reach/7);if(time<8)hurt('rams the car ahead',q,.6*(1-time/8)*Math.exp(-time/5)*(lane<3?1:.75),toppled)}
+  if((mine==='ram'||mine==='gulp')&&q.ds>0&&!q.shield&&!q.ghost&&!q.fire&&!q.auto){const time=Math.max(shut,reach/7);if(time<8)hurt(mine==='gulp'?'swallows the car ahead':'rams the car ahead',q,.6*(1-time/8)*Math.exp(-time/5)*(lane<3?1:.75),toppled)}
   if(mine==='teleport'&&away>teleportDistance-6&&q.ds<teleportDistance+14&&q.ds>0&&shut<1.5&&!q.fire)hurt('lines up a landing',q,.3*(lane<1.5?1:.5),wrecked)
   if(mine==='bloom'&&!q.auto&&shut<2){const d=Math.hypot(q.ds,lane);if(d<ringRadius+5)hurt('blinds whoever is near',q,.85*clamp((ringRadius+5-d)/8,0,1),w.corner.away<130?20:12)}
   if(mine==='drain'&&shut<2){const d=Math.hypot(q.ds,lane);if(d<ringRadius+4&&charged(q,now+1)){const chance=.8*clamp((ringRadius+4-d)/7,0,1);hurt('drains whoever is near',q,chance,45);list.push({why:'gains time from it',target:q.car,worth:chance*w.self(50),chance})}}
@@ -2225,6 +2232,8 @@ function effects(w){
     hurt('oil in the path of the car behind',q,clamp(1.25-Math.abs(cross-c.x)/3.4,0,.85)*Math.exp(-Math.max(0,arrive-.3)/1.6),smeared)
   }
  }
+ // Only one catch can pay off, even in a pack.
+ if(mine==='gulp'&&list.length>1)return [list.reduce((a,b)=>a.worth>b.worth?a:b)]
  if(mine==='missile'){const shot=aimed(w);if(shot)hurt('has a clear shot',shot.q,shot.chance*.95,wrecked)}
  if(mine==='sword'){const spot=marked(w);if(spot.own)list.push({why:'leads, so its own roof',target:c,worth:w.self(6*reward)*.95,chance:1});else if(spot.chance)hurt('a sword in the way of the car ahead',spot.q,spot.chance,spot.metres)}
  return list
@@ -2272,7 +2281,7 @@ function slack(w){
 // Start the ultimate, use its second tap, or wait? The speed is the same whenever it is
 // used, as long as there is time, so what counts is what else it does right now. The
 // longer a driver can wait, the more it asks for.
-const hopes={fire:15,teleport:6,bloom:5,shield:13,ghost:9,autopilot:8,oil:8,drain:13,missile:19,sword:16,ram:8}
+const hopes={fire:15,teleport:6,bloom:5,shield:13,ghost:9,autopilot:8,oil:8,drain:13,missile:19,sword:16,ram:8,gulp:8}
 function power(w){
  const {c,m,now}=w,mine=c.ultimate
  if(!mine||c.finishTime!==null||c.respawnAt)return
@@ -2491,10 +2500,10 @@ function decide(r,c){
  if(r.time>=m.look-1e-9){m.look=Math.max(m.look+glimpse,r.time+.5*glimpse);glance(r,c,m)}
  while(m.sights.length&&m.sights[0].at<=r.time-m.lag+1e-9)alarm=recall(m,m.sights.shift())||alarm
  m.tap=null;m.call=false
- if(c.respawnAt||c.spin||onAutopilot(c)){
+ if(c.respawnAt||c.swallowed||c.spin||onAutopilot(c)){
   m.plan=m.burn=m.bend=null;m.brakeUntil=0
   // The autopilot leaves the item to its driver.
-  if(!c.item||c.respawnAt||c.spin||r.time<m.next-1e-9)return null
+  if(!c.item||c.respawnAt||c.swallowed||c.spin||r.time<m.next-1e-9)return null
   m.next=Math.max(m.next+beat,r.time+.5*beat)
   hail(survey(r,c,m))
   return m.call?m:null
@@ -2787,6 +2796,49 @@ function gore(r,key,a,b,[was,is]){
   r.contacts[held]=.35
  }
 }
+// Use the contact normal in the Gobbler's frame, independent of the other
+// racer's heading. Either order of the pair can put the mouth against a car.
+const hungry=(r,c)=>!!c.bite&&c.ultimateEnd-r.time>1e-9
+function swallow(r,c,q,hit,sign){
+ if(!hungry(r,c)||c.spin||shielded(r,q))return false
+ if(sign*(hit.x*sin(c.heading)+hit.z*cos(c.heading))<Math.SQRT1_2)return false
+ c.bite=false
+ const ahead=gap(q,c)
+ // Follow the same stretch of track even when the cars are a lap apart.
+ q.swallowed={by:c,start:r.time,lap:q.s-c.s-ahead,ahead,side:q.x-c.x,size:1}
+ Object.assign(q,{boost:false,flame:0,spin:0,shove:0,slip:0,yaw:0,steer:0,slide:0,bump:.6})
+ if(facing(q))q.stood=true
+ if(c.mind)refresh(c)
+ return true
+}
+function digest(r,q,dt){
+ const bite=q.swallowed,{by:c,start,lap,ahead,side}=bite
+ const t=clamp((r.time-start)/.48,0,1),pull=Math.max(0,1-3*t),out=Math.max(0,3*t-2)
+ bite.size=pull+out
+ const back=build(c.hitbox).back+build(q.hitbox).front+.18
+ const previous=q.s
+ q.s=c.s+lap+ahead*pull-back*out
+ q.x=c.x+side*pull
+ q.heading=q.course=road(q.s).angle
+ q.view+=turned(q.course-q.view)*(1-Math.exp(-12*dt))
+ shift(q,0)
+ checkFinish(q,previous)
+ if(t>=1||q.finishTime!==null){
+  q.swallowed=null
+  q.bump=1
+  q.v=Math.min(q.v,c.v*.7)
+  q.kick=0
+  if(q.mind)refresh(q)
+ }
+}
+// Like a horn push, a short, decaying displacement. Keep the wheels facing
+// forward and let the usual collision solver handle traffic behind the car.
+function eject(c,dt){
+ const t=c.kick,next=Math.min(1,t+dt/.45)
+ if(!solid(c)){c.kick=null;return}
+ c.s-=7*((1-t)**3-(1-next)**3)
+ c.kick=next===1?null:next
+}
 // Resolve one pair. BEFORE holds copies of both from before this step.
 function touch(r,key,a,b,before){
  if(!solid(a)||!solid(b))return
@@ -2796,6 +2848,7 @@ function touch(r,key,a,b,before){
  const [A,B]=[a,b].map(c=>shielded(r,c)?guarded(c):c)
  const hit=contact(A,B,0,[A===a?before[0]:guarded(before[0]),B===b?before[1]:guarded(before[1])])
  if(!hit)return
+ if(swallow(r,a,b,hit,1)||swallow(r,b,a,hit,-1))return
  part(a,b,hit)
  // Whoever is braking for a light cannot help it if somebody runs into the back of the car.
  const front=gap(a,b)>0?a:b
@@ -2828,7 +2881,7 @@ function step(r,turn,dt,brake=false,boost=false){
  // The autopilot takes every control away from its driver. A car with neither a mind nor
  // a player just keeps the controls that it has been given.
  const inputs=cars.map(c=>{
-  if(c.respawnAt)return null
+  if(c.respawnAt||c.swallowed)return null
   // In a spin nobody has any, not even the autopilot.
   if(c.spin)return {turn:0,brake:false,boost:false}
   if(onAutopilot(c))return autopilot(r,c,dt)
@@ -2839,6 +2892,8 @@ function step(r,turn,dt,brake=false,boost=false){
   const input=inputs[i]
   // Motor audio follows the applied brake, even when autopilot has the controls.
   if(c===p)r.playerBraking=!!input?.brake
+  if(c.swallowed)return
+  if(c.kick!=null)eject(c,dt)
   if(input)return drive(c,input.turn,dt,input.brake,input.boost,c.ultimateEnd?ultimateSpeed:1,prev)
   // A wreck's tank refills, but only a new press can start boost again. The
   // camera swings round to face the way the car will.
@@ -2846,6 +2901,7 @@ function step(r,turn,dt,brake=false,boost=false){
   c.boostHeld=c===p&&boost
   c.view+=turned(road(c.s).angle-c.view)*(1-Math.exp(-3*dt))
  })
+ for(const c of cars)if(c.swallowed)digest(r,c,dt)
  if(r.waves.length)scatter(r)
  for(const key in r.contacts)r.contacts[key]=Math.max(0,r.contacts[key]-dt)
  for(const c of cars)c.shell=shielded(r,c)&&solid(c)?Math.min(1,c.shell+dt/raising):0

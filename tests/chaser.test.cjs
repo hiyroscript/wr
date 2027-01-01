@@ -572,6 +572,9 @@ both('the violet autopilot dodges it, and takes no notice of its own',circuit=>{
 both('the same seed still gives the same race',circuit=>{
  const go=()=>{
   const r=field(circuit,2,6),trail=[];r.log=[];let summoned=0
+  // Keep the replay independent of garage length and unseeded oil shapes.
+  const lineup=[box,hotrod,clock,named('tusked six-wheeler'),named('Gobbler')]
+  r.cars.forEach((c,i)=>seat(c,lineup[i]))
   for(let i=0;i<70*hz;i++){const was=r.chaser;step(r,0,tick);summoned+=!was&&!!r.chaser;if(i%60===0)trail.push(...r.cars.map(c=>[c.s,c.x,c.item]),r.chaser&&[r.chaser.s,r.chaser.x])}
   return {summoned,trail:JSON.stringify(trail),log:JSON.stringify(r.log.map(({time,action,why})=>[time,action,why]))}
  }
