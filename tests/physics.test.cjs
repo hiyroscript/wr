@@ -103,7 +103,7 @@ test('the police wagon and the shopping cart are in the game, but no racer can g
   assert.ok(garage[car.model]&&fleet.every(other=>car.hitbox!==other.hitbox))
  }
  // Both car painters know them, after everything that a race can already hold.
- assert.match(html,/models=\[\.\.\.garage,sword,missile,\.\.\.fleet,sign,signal,cone,horn\]/)
+ assert.match(html,/models=\[\.\.\.garage,sword,missile,\.\.\.fleet,sign,signal,cone,horn,wheel\]/)
  for(const car of fleet){
   assert.ok(!html.includes(`data-car="${car.name}"`))
   // They fit them too: 40 paints, and corners that a 16 bit index can reach.
@@ -151,7 +151,7 @@ test('the traffic light fits both car painters, stands on its foot and shows red
 test('the stop sign is as tall as in its large drawing, and no car',()=>{
  const {sign}=garage,{data,indices}=sign.shell
  // Both car painters know it, and it fits them: 40 paints, and corners that a 16 bit index can reach.
- assert.match(html,/sign=createStopSign\(\),signal=createSignal\(\),cone=createCone\(\),horn=createHorn\(\),models=\[\.\.\.garage,sword,missile,\.\.\.fleet,sign,signal,cone,horn\]/)
+ assert.match(html,/sign=createStopSign\(\),signal=createSignal\(\),cone=createCone\(\),horn=createHorn\(\),wheel=createWheel\(\),models=\[\.\.\.garage,sword,missile,\.\.\.fleet,sign,signal,cone,horn,wheel\]/)
  assert.ok(sign.paints.length<=40&&data.length/7<65536&&data.every(Number.isFinite)&&indices.every(i=>i<data.length/7))
  const low=[9,9,9],high=[-9,-9,-9]
  let plate=9
@@ -202,6 +202,32 @@ test('the bulb horn fits both painters and stays out of the car draw',()=>{
  const near=(a,b)=>assert.ok(Math.abs(a-b)<.01,`${a} is not ${b}`)
  for(const k of [0,1]){near(low[k],-high[k]);near(high[k],horn.half[0])}
  near(low[2],-high[2]);near(high[2],horn.half[1]);near(high[1],horn.height)
+})
+
+test('the car wheel is in the game as a model that can roll, but no race has one',()=>{
+ const {wheel}=garage,{shell,wheels:[star]}=wheel
+ assert.ok(!garage.includes(wheel)&&!fleet.includes(wheel)&&named(wheel.name)<0)
+ // It fits both car painters: 40 paints, and corners that a 16 bit index can reach.
+ assert.ok(wheel.paints.length<=40&&wheel.wheels.length===1&&star.low===star.mesh)
+ const near=(a,b)=>assert.ok(Math.abs(a-b)<.003,`${a} is not ${b}`),tall=wheel.height/2
+ // How far a part reaches: to both sides, and from the axle. Shadow aside, which lies on the road.
+ const reach=({data,indices})=>{
+  const left=[9],right=[-9];let round=0,blot=0
+  assert.ok(data.length/7<65536&&data.every(Number.isFinite)&&indices.every(i=>i<data.length/7))
+  for(let i=0;i<data.length;i+=7){
+   const [x,y,z]=data.slice(i,i+3)
+   assert.ok(data[i+6]>=0&&data[i+6]<wheel.paints.length)
+   if(Math.abs(y-.02)<1e-6&&data[i+4]>.99){blot=Math.max(blot,Math.hypot(x,z));continue}
+   left[0]=Math.min(left[0],x);right[0]=Math.max(right[0],x);round=Math.max(round,Math.hypot(y-tall,z))
+  }
+  return {left:left[0],right:right[0],round,blot}
+ }
+ // The tread is the outside of it. It turns about the axle and stands on the road. The sides of
+ // the tyre, its shadow and the brake stay as they are.
+ const still=reach(shell),turning=reach(star.mesh)
+ assert.deepEqual([star.x,star.z,star.still],[0,0,undefined]);near(star.y,tall)
+ near(turning.round,tall);near(wheel.half[1],tall);assert.ok(still.round<turning.round&&!turning.blot)
+ near(still.blot,wheel.half[0]);near(still.left,-still.right);assert.ok(still.right<wheel.half[0])
 })
 
 test('every hitbox follows the outline of its own car',()=>{

@@ -23,6 +23,7 @@ const {createSignal}=modules.signal
 const {createStopSign}=modules.stopsign
 const {createCone}=modules.cone
 const {createHorn}=modules.horn
+const {createWheel}=modules.wheel
 const {measure,enclose}=modules.hitbox
 const {draw:drawBubble,drawMark,prepare:prepareBubbles}=modules.bubble
 // Every car in the draw. A driver's MODEL is an index into this list. PIPES
@@ -44,8 +45,9 @@ for(const car of [...garage,...fleet])car.crown=crown(car)
 // the missile after the cars, then the fleet, which has the shopping cart in it, the sign, the
 // light and the traffic cone. The face
 // of the sign looks back down the road at whoever comes up to it, and so does the side of the cone
-// that its drawing shows. The cone brings its own shadow. The bulb horn sits inside the glass of a carried bubble.
-const missile=createMissile(),sign=createStopSign(),signal=createSignal(),cone=createCone(),horn=createHorn(),models=[...garage,sword,missile,...fleet,sign,signal,cone,horn]
+// that its drawing shows. The bulb horn sits inside the glass of a carried bubble. The car wheel
+// comes last, and no race has one yet. The cone and the wheel bring their own shadow.
+const missile=createMissile(),sign=createStopSign(),signal=createSignal(),cone=createCone(),horn=createHorn(),wheel=createWheel(),models=[...garage,sword,missile,...fleet,sign,signal,cone,horn,wheel]
 // The Racer Chaser drives the police wagon. PATROL is its place among the models, and PLACARD
 // that of the stop sign, LANTERN that of the traffic light, PYLON that of the traffic cone and
 // TROLLEY that of the shopping cart.
@@ -56,6 +58,7 @@ sign.hitbox=measure(sign)
 sign.extent=[[-sign.half[0]-.05,sign.half[0]+.05],[-.02,sign.height+.05],[-sign.half[1]-.05,sign.half[1]+.05]]
 cone.hitbox=enclose(cone.outline)
 cone.extent=[[-cone.half[0],cone.half[0]],[0,cone.height],[-cone.half[1],cone.half[1]]]
+wheel.extent=[[-wheel.half[0]-.05,wheel.half[0]+.05],[-.02,wheel.height+.05],[-wheel.half[1]-.05,wheel.half[1]+.05]]
 const sin=Math.sin,cos=Math.cos
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 function camera(w,h,r,inspect,zoom){
