@@ -83,8 +83,8 @@ both('it fades in on the road behind whoever puts it up, in any place, and is us
  assert.deepEqual(newRace({circuit}).signs,[])
 })
 
-both('inside its circle everybody has exactly 0.95 times the speed, until the moment they leave it',circuit=>{
- assert.equal(slowdown,.95);assert.ok(signRadius<ringRadius*.6)
+both('inside its circle everybody has exactly 0.9 times the speed, until the moment they leave it',circuit=>{
+ assert.equal(slowdown,.9);assert.ok(signRadius<ringRadius*.6)
  const ways={'at full speed':{v:topSpeed},'from rest':{v:0,far:2},'with boost':{v:63,boost:true},'with an ultimate':{v:66,ultimateStart:19,ultimateEnd:34}}
  for(const [way,{far=30,boost=false,...more}] of Object.entries(ways)){
   // Past the sign itself, 3.5 metres to the side.
@@ -98,8 +98,8 @@ both('inside its circle everybody has exactly 0.95 times the speed, until the mo
    assert.ok(Math.abs(p.v/q.v/(within?slowdown:1)-1)<.012,`${way} ${p.s} ${p.v} ${q.v}`)
   }
   assert.ok(inside>15&&after>5,`${way} ${inside} ${after}`)
-  // A pass at full speed costs a twentieth of the way through, and no more.
-  if(far===30)assert.ok(Math.abs(q.s-p.s-.05*2*Math.sqrt(signRadius**2-x*x))<.25,`${way} ${q.s-p.s}`)
+  // A pass at full speed costs a tenth of the way through, and no more.
+  if(far===30)assert.ok(Math.abs(q.s-p.s-.1*2*Math.sqrt(signRadius**2-x*x))<.25,`${way} ${q.s-p.s}`)
  }
  // Two circles that overlap are no worse than one.
  const r=scene(circuit,[{s:700,v:topSpeed},{}]);sign(r,r.cars[1],702,3);sign(r,r.cars[2],703,-3);run(r,.02);assert.equal(r.player.rate,slowdown)
@@ -176,7 +176,7 @@ both('the sign itself is solid: whoever runs into it loses speed and gets round 
    assert.ok(a.b.s===100&&a.b.x===across&&a.b.struckAt>0)
   }
   // Next to it there is only the circle.
-  const wider=go({model,across:wide+placard.hitbox.wide+.1});assert.ok(!wider.hit&&free.s-wider.s<1.5,garage[model].name)
+  const wider=go({model,across:wide+placard.hitbox.wide+.1});assert.ok(!wider.hit&&free.s-wider.s<2,garage[model].name)
  }
  // Right at the rail it lets them out on the side of the road.
  for(const side of [-1,1]){const a=go({x:side*6.2,across:side*.5});assert.ok(a.hit&&a.s>a.b.s+20&&side*a.c.x<6.2,`${side} ${a.s} ${a.c.x}`)}
