@@ -2808,7 +2808,7 @@ test('a rival that the tusked truck hits from behind spins round once, as after 
    if(q.spin)place(ram,q.s-nose(tusker)-.8,q.x,60)
    else if(spins)place(ram,q.s-nose(tusker)-tail(model)+.3,q.x,60)
    step(r,0,1/120)
-   if(q.spin&&!was)spins++
+   if(q.spin&&!was){spins++;assert.equal(ram.ramHitAt,r.time)}
    // Halfway through it faces the way that it came from.
    const way=Math.cos(q.heading-q.course);back||=way<-.98
    if(was&&!q.spin)front=way>.98

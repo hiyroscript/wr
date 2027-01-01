@@ -2781,6 +2781,7 @@ function gore(r,key,a,b,[was,is]){
   if(!ramming(r,c)||shielded(r,q))continue
   if(!r.contacts[held]&&!q.spin){
    if(c.spin||!trails(from,to))continue
+   c.ramHitAt=r.time
    topple(r,q,c)
   }
   r.contacts[held]=.35

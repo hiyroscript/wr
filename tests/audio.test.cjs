@@ -981,3 +981,50 @@ test('wheel change plays once per activation and respects distance and effects m
  update();toggleEffects()
  assert.equal(started.length,count+2)
 })
+
+test('Tusker follows speed, boost and braking and roars once on a successful ultimate',async()=>{
+ const {race,update,started,tap,toggleEffects}=await setup()
+ const p=race.player
+ p.ultimate='ram';race.time=61
+ update();await settle()
+ const loops=started.filter(s=>s.loop&&s.loopEnd<12)
+ assert.equal(loops.length,3)
+ const rate=loops[1].playbackRate.value
+ p.v=42;update()
+ assert.ok(loops[1].playbackRate.value>rate)
+ const n=started.length
+ p.boost=true;update();update()
+ assert.equal(started.length,n+1)
+ p.boost=false;update({braking:true});update({braking:true})
+ assert.equal(started.length,n+2)
+ tap();update();update()
+ assert.equal(started.length,n+3)
+ assert.equal(started.at(-1).offset,414282/48000)
+ toggleEffects()
+ assert.ok(loops.every(s=>s.stopped))
+ toggleEffects();update()
+ assert.equal(started.length,n+6)
+ p.respawnAt=62;update()
+ assert.ok(started.slice(-3).every(s=>s.stopped))
+})
+
+test('nearby CPU Tusker roars and lands hits without replaying muted or distant cues',async()=>{
+ const {race,started,update,toggleEffects}=await setup()
+ const c=race.rivals[0]
+ c.ultimate='ram';race.time=65
+ update();await settle()
+ const n=started.length
+ Object.assign(c,{tusks:true,ultimateStart:65,ultimateEnd:80})
+ update();update()
+ assert.equal(started.length,n+1)
+ const roar=started.at(-1)
+ assert.ok(!roar.loop&&roar.level.value<.57)
+ c.ramHitAt=65;update();update()
+ assert.equal(started.length,n+2)
+ assert.equal(started.at(-1).offset,527384/48000)
+ toggleEffects()
+ race.time=66;c.ramHitAt=66;update();toggleEffects()
+ c.s=race.player.s+75;race.time=67;c.ramHitAt=67;update()
+ c.s=race.player.s;update()
+ assert.equal(started.length,n+2)
+})
