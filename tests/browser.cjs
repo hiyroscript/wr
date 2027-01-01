@@ -188,7 +188,7 @@ const checks={
     r.time=Math.max(r.time,1);r.chaser=null
     place(r.player,60,0);r.rivals.forEach((c,i)=>place(c,i||!ahead?-300-40*i:140,3))
     Object.assign(r.player,{item,itemAt:r.time})
-    window.pushed=[];r.signs=[];r.cones=[];r.carts=[];for(const c of r.cars)c.spin=0
+    window.pushed=[];r.light=null;r.signs=[];r.cones=[];r.carts=[];for(const c of r.cars)c.spin=0
    },[item,ahead]);await drawn()}
    // Wait until the page has drawn what is there now, however busy the machine is.
    const drawn=()=>p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(done)))))
@@ -449,6 +449,43 @@ const checks={
    await close()
   })))
  },
+ async 'the red trail of the plane fades in and out while it is high, and is gone on the ground, on both tracks'(browser){
+  await Promise.all([['city'],['kumo'],['city',true]].map(async([track,plain])=>{
+   const {p,close}=await staged(browser,track,undefined,plain)
+   for(const s of [60,1230,2500]){
+    // How much red the trail adds to the picture, all of it and in the top and bottom halves of
+    // where it shows. Without any climb there is no trail, but everything else stays the same.
+    const f=await p.evaluate(s=>{
+     const {race:r,view,garage,seat,road}=window.peek(),canvas=document.getElementById('world'),copy=document.createElement('canvas').getContext('2d',{willReadFrequently:true}),c=r.player
+     seat(c,garage.findIndex(q=>q.name==='red jet plane'));r.time=50;r.bubbles=[]
+     for(const q of r.cars){const {angle}=road(s);Object.assign(q,{s:q===c?s:s-900,x:0,v:60,heading:angle,course:angle,view:angle})}
+     const shot=state=>{
+      Object.assign(c,{ultimateStart:40,ultimateEnd:0,climb:0,lift:0,heave:0},state);view.draw(r,null)
+      copy.canvas.width=canvas.width;copy.canvas.height=canvas.height;copy.drawImage(canvas,0,0)
+      return copy.getImageData(0,0,canvas.width,canvas.height).data
+     }
+     const trail=(state,none={})=>{
+      const on=shot(state),off=shot({...state,climb:0,...none});let red=0,rows=new Set()
+      for(let k=0;k<on.length;k+=4){
+       const more=(on[k]-on[k+1])-(off[k]-off[k+1])
+       if(more>12){red+=more;rows.add(Math.floor(k/4/canvas.width))}
+      }
+      return {red,tall:rows.size/canvas.height}
+     }
+     const high=left=>({climb:1,lift:3.3,ultimateEnd:50+left})
+     return {bright:trail(high(9)),faint:trail(high(7.5)),again:trail(high(6)),early:trail({climb:.4,lift:1.2,ultimateEnd:64.7}),warning:trail(high(1.5)),warned:trail(high(1.125)),ground:trail({ultimateEnd:0,climb:1}),finished:(()=>{r.done=true;const t=trail(high(9));r.done=false;return t})()}
+    },s)
+    const what=`${track}${plain?' plain':''} ${s} ${JSON.stringify(f)}`
+    assert.ok(f.bright.red>60000&&f.bright.tall>.35,what)
+    assert.ok(f.faint.red>.05*f.bright.red&&f.faint.red<.4*f.bright.red,what)
+    near(f.again.red,f.bright.red,.03*f.bright.red)
+    assert.ok(f.early.red>0&&f.early.red<.85*f.bright.red,what)
+    assert.ok(f.warned.red<.4*f.warning.red,what)
+    assert.equal(f.ground.red,0);assert.equal(f.finished.red,0)
+   }
+   await close()
+  }))
+ },
  async 'boost lights up every car, the rivals as well, on both tracks'(browser){
   await Promise.all(['city','kumo'].map(async track=>{
    const {p,close}=await staged(browser,track)
@@ -472,7 +509,7 @@ const checks={
      return {name:car.name,who,changed,matching}
     }))
    })
-   assert.equal(found.length,20)
+   assert.equal(found.length,22)
    for(const f of found)assert.ok(f.changed>20&&f.matching>f.changed*.12,`${track} ${JSON.stringify(f)}`)
    await close()
   }))
@@ -527,8 +564,8 @@ const checks={
  const run=async([name,check])=>{
   try{await check(browser);console.log('ok   ',name)}catch(error){bad++;console.log('FAIL ',name,'\n',error.stack)}
  }
- // The last seven keep the machine so busy that they would slow the gestures in the others.
- const all=Object.entries(checks),busy=all.splice(-7)
+ // The last eight keep the machine so busy that they would slow the gestures in the others.
+ const all=Object.entries(checks),busy=all.splice(-8)
  await Promise.all(all.map(run))
  for(const check of busy)await run(check)
  await browser.close();process.exitCode=bad?1:0

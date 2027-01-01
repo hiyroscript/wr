@@ -59,7 +59,7 @@ function hardware(canvas,gl,world,models){
  in vec3 ground;
  uniform vec3 eye;
  uniform vec4 cars[7];
- uniform vec3 girth[7],deck[7];
+ uniform vec3 girth[7],deck[7],wings[7];
  // Up to three puddles. TURN holds the sine and cosine of the way each is
  // turned, its size and how wet it is. The rest is its shape, see splash().
  uniform vec3 oilPlace[3],oilDrops[12];
@@ -109,11 +109,12 @@ function hardware(canvas,gl,world,models){
   }
   return color;
  }
- float shadow(vec4 car,vec2 size,vec3 plane){
+ // SHIFT is how far ahead of the middle of the car this box is.
+ float shadow(vec4 car,vec2 size,vec3 plane,float shift){
   vec2 yz=ground.yz-vec2(plane.x,car.y);
   if(abs(dot(yz,vec2(plane.y,plane.z)))>1.)return 1.;
   vec2 d=vec2(ground.x-car.x,dot(yz,vec2(-plane.z,plane.y)));
-  vec2 q=abs(vec2(dot(d,vec2(car.w,-car.z)),dot(d,car.zw)));
+  vec2 q=abs(vec2(dot(d,vec2(car.w,-car.z)),dot(d,car.zw)-shift));
   return smoothstep(-.25,.33,length(max(q-size,0.))-.24);
  }
  flat in vec4 tint;
@@ -123,7 +124,11 @@ function hardware(canvas,gl,world,models){
   if(oils>0)color=oily(color,dFdx(ground),dFdy(ground));
   if(tint.a>.5&&(clouds||tex.x<.5&&tex.y<.75)){
    float lit=1.;
-   for(int i=0;i<7;i++)lit=min(lit,mix(1.,shadow(cars[i],girth[i].xy,deck[i]),girth[i].z));
+   for(int i=0;i<7;i++){
+    float dark=shadow(cars[i],girth[i].xy,deck[i],0.);
+    if(wings[i].x>0.)dark=min(dark,shadow(cars[i],wings[i].xy,deck[i],wings[i].z));
+    lit=min(lit,mix(1.,dark,girth[i].z));
+   }
    color*=mix(vec3(.23,.21,.31),vec3(1.),lit);
   }
   result=vec4(mix(color,vec3(.70,.845,1.),clamp((1./gl_FragCoord.w-40.)*.00128,0.,1.)),1.);
@@ -155,7 +160,7 @@ function hardware(canvas,gl,world,models){
   gl.vertexAttribPointer(i,[3,2,1][i],gl.FLOAT,false,24,[0,12,20][i])
  }
  const eye=gl.getUniformLocation(program,'eye'),direction=gl.getUniformLocation(program,'direction'),level=gl.getUniformLocation(program,'level'),lens=gl.getUniformLocation(program,'lens')
- const shade=[0,1,2,3,4,5,6].map(i=>['cars','girth','deck'].map(name=>gl.getUniformLocation(program,name+'['+i+']')))
+ const shade=[0,1,2,3,4,5,6].map(i=>['cars','girth','deck','wings'].map(name=>gl.getUniformLocation(program,name+'['+i+']')))
  const oil=[0,1,2].map(i=>['Place','Turn','Lie','Wave','Phase','Pitch'].map(name=>gl.getUniformLocation(program,'oil'+name+'['+i+']')))
  const clouds=gl.getUniformLocation(program,'clouds'),oils=gl.getUniformLocation(program,'oils'),drops=[0,4,8].map(i=>gl.getUniformLocation(program,'oilDrops['+i+']'))
  function pour(puddles){
@@ -180,10 +185,13 @@ function hardware(canvas,gl,world,models){
   gl.useProgram(program)
   pour(puddles)
   gl.uniform1i(clouds,cam.kumo?1:0)
-  shade.forEach(([place,girth,plane],i)=>{
+  shade.forEach(([place,girth,plane,wings],i)=>{
    const car=cars[i]
-   const half=car&&models[car.model].half
-   shadow(place,plane,car);gl.uniform3f(girth,half?half[0]-.25:0,half?half[1]-.24:0,half?opacity(car):0)
+   // The shadow of a plane has a box for its body and one for its wings. It gets fainter as the
+   // plane climbs.
+   const {half,shade=[half]}=car?models[car.model]:{},[body,wing]=shade
+   shadow(place,plane,car);gl.uniform3f(girth,body?body[0]-.25:0,body?body[1]-.24:0,body?opacity(car)*(1-.14*(car.lift||0)):0)
+   gl.uniform3f(wings,wing?wing[0]-.25:0,wing?wing[1]-.24:0,wing?wing[2]:0)
   })
   const {w,h,f,horizon,yaw,x,y,z}=cam
   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h)}

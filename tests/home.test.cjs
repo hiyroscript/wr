@@ -145,7 +145,7 @@ test('choosing City Grand Prix leaves Home and draws a car',()=>{
  assert.notEqual(get('reel').style.transform,still)
  assert.equal(get('drawn').textContent,'')
  run(2.9)
- assert.match(get('drawn').textContent,/^Your car is the /)
+ assert.match(get('drawn').textContent,/^Your vehicle is the /)
  key('KeyP')
  assert.equal(get('outcome').textContent,'PAUSED')
 })
@@ -283,7 +283,7 @@ test('Change difficulty goes from the result back to the selector, and from ther
  assert.deepEqual(minds(),[1000,1000,1000])
  assert.equal(theme.content,'#226dda')
  assert.ok(get('result').hidden)
- run(3);assert.match(get('drawn').textContent,/^Your car is the /)
+ run(3);assert.match(get('drawn').textContent,/^Your vehicle is the /)
  run(6);assert.ok(now().time>1&&now().rivals.every(c=>c.v>5)&&sound.playing)
 })
 

@@ -11,7 +11,7 @@ const halo=garage.indexOf('black hoop-wing car')
 const physics=html.slice(html.indexOf('modules.race='),html.indexOf('modules.motor='))
 const settle=()=>new Promise(resolve=>setImmediate(resolve))
 const advance=html.slice(html.indexOf('function advance(now,tap)'),html.indexOf('function frame(){',html.indexOf('function advance(now,tap)')))
-async function setup(truck,coupe,electric=false,box=false,graphite,hotRod,turtle=false,clock,raider=false){
+async function setup(truck,coupe,electric=false,box=false,graphite,hotRod,turtle=false,clock,raider=false,plane){
  const started=[],decoded=[],panners=[]
  const outputs=[],filters=[]
  const ctx={
@@ -48,6 +48,7 @@ async function setup(truck,coupe,electric=false,box=false,graphite,hotRod,turtle
  }
  if(raider)race.player.ultimate='autopilot'
  if(clock)clock(race).ultimate='sword'
+ if(plane)plane(race).ultimate='flight'
  if(turtle)race.player.ultimate='shield'
  if(hotRod)hotRod(race).ultimate='missile'
  if(graphite)graphite(race).ultimate='oil'
@@ -718,6 +719,24 @@ test('clock car flies continuously, boosts and brakes, with separate plant, pull
  assert.equal(started.length,10)
  toggleEffects()
  assert.ok(started.every(s=>s===song||s.stopped))
+})
+
+test('the plane flies on the sound of the clock car, with more wind and jet high up, and no sword',async()=>{
+ const planeAudio=select=>setup(null,null,false,false,null,null,false,null,false,select)
+ const {race,started,update,tap}=await planeAudio(r=>r.player),p=race.player
+ assert.equal(started.length,4)
+ race.time=60;p.v=60;update()
+ const [core,,air,jet]=started,song=started.length,low=[air.level.value,jet.level.value]
+ Object.assign(p,{climb:1,lift:3.8,heave:0});update()
+ assert.ok(air.level.value>low[0]&&jet.level.value>low[1])
+ // It screams while it climbs.
+ const level=jet.level.value
+ p.heave=1;update();assert.ok(jet.level.value>level)
+ tap();update();update()
+ assert.ok(p.ultimateEnd&&!race.sword);assert.equal(started.length,song)
+ assert.ok(!core.stopped);p.respawnAt=99;update();assert.ok(core.stopped&&jet.stopped)
+ // Nobody else hears the engine of a rival.
+ assert.equal((await planeAudio(r=>r.rivals[0])).started.length,0)
 })
 
 test('a leader hears the bonus only once the sword sticks, with no replay after pause',async()=>{

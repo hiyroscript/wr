@@ -3,7 +3,7 @@ const {test}=require('node:test')
 const assert=require('node:assert/strict')
 const {html,garage,fleet,signal,game,named}=require('./race.cjs')
 const coupe=named('red coupe'),halo=named('black hoop-wing car'),truck=named('flower monster truck'),turtle=named('turtle car'),raider=named('armoured muscle car'),cloud=named('cloud car'),gray=named('graphite sports car'),box=named('cardboard box car'),hotrod=named('blue hot rod'),clock=named('flying clock car')
-const {road,gap,step,seat,brief,activateUltimate,tapAgain,onFire,shielded,shieldRadius,shieldHeight,circleOwner,inBloom,inDrain,ringRadius,onAutopilot,onOil,aim,pierced,landing,pull,plunge,vanishing,reward,steered,lie,spread,wetness,cooldownLeft,blinkTime,topSpeed,boosted,burn,refill,swell,settle,laps,lapLength,finish,teleportDistance,sidestep,clearOf}=game
+const {peak,aloft,road,gap,step,seat,brief,activateUltimate,tapAgain,onFire,shielded,shieldRadius,shieldHeight,circleOwner,inBloom,inDrain,ringRadius,onAutopilot,onOil,aim,pierced,landing,pull,plunge,vanishing,reward,steered,lie,spread,wetness,cooldownLeft,blinkTime,topSpeed,boosted,burn,refill,swell,settle,laps,lapLength,finish,teleportDistance,sidestep,clearOf}=game
 // Every driver has a car by the time the countdown starts. The seed keeps the rivals'
 // decisions the same on every run. tests/intelligence.test.cjs is about those.
 function newRace(seed=1){
@@ -2707,9 +2707,11 @@ test('the patch a car stands on is the ground between its own tyres',()=>{
  }
 })
 
-test('the clock car flies without wheels, level with the cars around it',()=>{
- const flying=named('flying clock car'),car=garage[flying],rolling=garage.filter(c=>c!==car)
+test('the clock car and the plane fly without wheels, level with the cars around them',()=>{
+ const flyers=['flying clock car','red jet plane'].map(named),rolling=garage.filter((_,i)=>!flyers.includes(i))
  assert.ok(rolling.every(c=>c.wheels.length>=4&&!c.hover))
+ for(const flying of flyers){
+ const car=garage[flying]
  assert.equal(car.wheels.length,0)
  const bounds=(c,axis)=>{
   const all=[c.shell,c.nose,c.tail,c.hood,c.belly,...c.wheels.map(w=>w.mesh)].flatMap(({data})=>Array.from({length:data.length/7},(_,i)=>data[i*7+axis]))
@@ -2718,10 +2720,11 @@ test('the clock car flies without wheels, level with the cars around it',()=>{
  // There is air under all of it, even when it dips, while every tyre is down.
  const dip=+/c\.float=.*?\?(\.\d+)\*sin/.exec(html)[1]
  assert.ok(bounds(car,1)[0]-dip>.12&&bounds(car,1)[0]<.25)
- // Its body is no higher off the road than the bodies of the others.
+ // Its body is no higher off the road than the bodies of the others. The plane is flat and may lie
+ // a little lower.
  const middle=c=>{const {data}=c.shell;let sum=0;for(let i=1;i<data.length;i+=7)sum+=data[i];return sum/(data.length/7)}
  assert.ok(bounds(car,1)[1]<Math.max(...rolling.map(c=>bounds(c,1)[1])))
- assert.ok(middle(car)>Math.min(...rolling.map(middle))&&middle(car)<Math.max(...rolling.map(middle)))
+ assert.ok(middle(car)>Math.min(...rolling.map(middle))-.15&&middle(car)<Math.max(...rolling.map(middle)))
  // The road under its hull counts as the patch it stands on.
  const {tread,wide:side}=car.hitbox,xs=tread.map(p=>p[0]),zs=tread.map(p=>p[1])
  assert.ok(Math.max(...xs)>.6&&Math.max(...xs)<side&&Math.max(...zs)<nose(flying)&&-Math.min(...zs)<tail(flying))
@@ -2734,6 +2737,7 @@ test('the clock car flies without wheels, level with the cars around it',()=>{
   const {s,x,v}=r.player;return [s,x,v]
  }
  assert.deepEqual(lap(flying),lap(named('red coupe')))
+ }
 })
 
 test('oil spares the gray car and ghosts, and burns away with a wreck',()=>{
@@ -2842,7 +2846,7 @@ test('the sword is straight, the same on both sides, and fits every roof',()=>{
  // Half of it is above the road.
  const ys=points.map(p=>p[1])
  assert.ok(Math.abs(Math.max(...ys)+Math.min(...ys))<.1&&Math.max(...ys)>2)
- for(const car of garage)assert.ok(car.crown[0]>1.2&&car.crown[0]<=car.height+.03,car.name)
+ for(const car of garage)assert.ok(car.crown[0]>1.05&&car.crown[0]<=car.height+.03,car.name)
 })
 
 test('the yellow circle rides ahead of the next racer, and one more tap plants the sword in it',()=>{
@@ -3188,7 +3192,8 @@ test('no mix of steering, braking and boost breaks the car or turns it round',t=
    drive(r,.03+random()*.7,Math.floor(random()*3)-1,120,random()<.3,random()<.4)
    for(const c of r.cars){
     assert.ok(Object.values(c).every(v=>typeof v!=='number'||Number.isFinite(v)))
-    assert.ok(c.v>=0&&c.v<=boosted*1.1&&Math.abs(c.x)<=wall-.9&&Math.abs(c.roll)<.25)
+    assert.ok(c.v>=0&&c.v<=boosted*1.1&&Math.abs(c.x)<=wall-.9&&Math.abs(c.roll)<(c.lift?.5:.25))
+    assert.ok(c.lift>=0&&c.lift<=peak)
     assert.ok(c.fuel>=0&&c.fuel<=1)
     assert.ok(Math.cos(c.heading-road(c.s).angle)>-.1)
    }
@@ -3322,7 +3327,7 @@ test('four-car races with every ultimate record three laps and finish with steer
     if(c.respawnAt&&!out[j])wrecks++
     if(pierced(r,c))stabbed++
     // Cars still racing never end up inside each other, however an ultimate ends.
-    const solid=c=>!c.ghost&&!c.respawnAt&&!c.blinkEnd&&c.finishTime===null
+    const solid=c=>!c.ghost&&!aloft(c)&&!c.respawnAt&&!c.blinkEnd&&c.finishTime===null
     if(solid(c))for(const q of r.cars.slice(j+1))if(solid(q))assert.ok(shared(c,q)<1e-3)
    })
   }
@@ -3332,7 +3337,7 @@ test('four-car races with every ultimate record three laps and finish with steer
   assert.equal(r.clock,r.player.finishTime-r.splits[0])
   assert.ok(r.cars.every(c=>!c.ghost&&!c.blinkEnd)&&!r.sword&&!r.missiles.length)
  })
- assert.deepEqual(seen,new Set([coupe,halo,cloud,raider,gray,truck,turtle,box,hotrod,clock]))
+ assert.deepEqual(seen,new Set([coupe,halo,cloud,raider,gray,truck,turtle,box,hotrod,clock,named('red jet plane')]))
  assert.ok(wrecks>0&&caught>0&&stabbed>0)
 })
 

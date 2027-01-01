@@ -66,7 +66,7 @@ function spin(dt){
  reel.style.transform='translateY('+-((spinTime>1?place:at)%n)*100/(n+1)+'%)'
  if(done&&!draw.done){
   draw.done=true
-  el('drawn').textContent='Your car is the '+garage[race.player.model].name
+  el('drawn').textContent='Your vehicle is the '+garage[race.player.model].name
  }
  box.classList.toggle('won',done)
  // Whatever time is left over belongs to the countdown.
@@ -104,7 +104,8 @@ function updateMusic(){
   })
  }
  playRaider?.(race,driving&&effectsOn)
- if(context&&!draw&&!playClock&&race.cars.some(c=>c.ultimate==='sword')){
+ // The plane sounds like the clock car: both fly, and neither has any wheels.
+ if(context&&!draw&&!playClock&&race.cars.some(c=>c.ultimate==='sword'||c===race.player&&c.ultimate==='flight')){
   playClock=()=>{}
   modules.music.createClockAudio(context).then(ready=>{playClock=ready;updateMusic()}).catch(error=>{
    console.warn('Clock car audio unavailable',error)
@@ -294,27 +295,29 @@ function showHUD(){
  if(!ultimate.hidden){
   const left=active?p.ultimateEnd-race.time:cooldownLeft(race)
   ultimate.disabled=!!p.respawnAt||!!p.spin||(active?!tapAgain(race,p):left>0)
-  const fire=p.ultimate==='fire',ghost=p.ultimate==='ghost',oil=p.ultimate==='oil',bloom=p.ultimate==='bloom',shield=p.ultimate==='shield',drain=p.ultimate==='drain',sword=p.ultimate==='sword',missile=p.ultimate==='missile',turned=pierced(race,p)
+  const fire=p.ultimate==='fire',ghost=p.ultimate==='ghost',oil=p.ultimate==='oil',bloom=p.ultimate==='bloom',shield=p.ultimate==='shield',drain=p.ultimate==='drain',sword=p.ultimate==='sword',missile=p.ultimate==='missile',flight=p.ultimate==='flight',turned=pierced(race,p)
   ultimate.classList.toggle('active',active)
   ultimate.classList.toggle('long',active&&(ghost||bloom||shield||drain||sword||missile))
   ultimate.classList.toggle('shield',active&&shield)
   ultimate.classList.toggle('drain',active&&drain)
   ultimate.classList.toggle('missile',active&&missile)
+  ultimate.classList.toggle('flight',active&&flight)
   const gained=active&&(drain||sword)?Math.round(p.ultimateEnd-p.ultimateStart-ultimateDuration):0
   setText(el('stolen'),gained?(gained>0?'+':'−')+Math.abs(gained)+'s':'')
-  const label=(turned?'A sword in your roof reverses your ultimate. ':'')+(fire?(active?'Fire active':'Ignite the car and gain 10% speed for 15 seconds. Unshielded rivals explode on contact, missiles burst and oil burns off.')
-   :ghost?(active?'Ghost active':'Turn into a ghost and gain 10% speed for 15 seconds. Flowers, the drain, oil and missiles cannot touch you. Cars you overlap at the end explode. Inside a green shield or the burning coupe you explode instead.')
+  const label=(turned?'A sword in your roof reverses your ultimate. ':'')+(fire?(active?'Fire active':'Ignite the vehicle and gain 10% speed for 15 seconds. Unshielded rivals explode on contact, missiles burst and oil burns off.')
+   :ghost?(active?'Ghost active':'Turn into a ghost and gain 10% speed for 15 seconds. Flowers, the drain, oil and missiles cannot touch you. Vehicles you overlap at the end explode. Inside a green shield or the burning coupe you explode instead.')
    :shield?(active?'Shield active':'Raise a green shield and gain 10% speed for 15 seconds. Rivals bounce off it. Fire, flowers, drain, oil, missiles and swords cannot harm you. It blinks for its last three seconds. A ghost that turns solid or a black car that teleports inside your shield explodes.')
-   :p.ultimate==='autopilot'?(active?'Autopilot active':'Hand the car to a perfect autopilot for 15 seconds. It gains 10% speed, or 15% while it boosts, and avoids every car, barrier, puddle and sword. It dodges missiles too, but they come back and can catch up with it. Flowers cannot block your view. It cannot see a ghost, or a black car that is about to teleport into it.')
+   :p.ultimate==='autopilot'?(active?'Autopilot active':'Hand the vehicle to a perfect autopilot for 15 seconds. It gains 10% speed, or 15% while it boosts, and avoids every vehicle, barrier, puddle and sword. It dodges missiles too, but they come back and can catch up with it. Flowers cannot block your view. It cannot see a ghost, or a black car that is about to teleport into it.')
    :bloom?(active?'Bloom active':'Gain 10% speed for 15 seconds. Pink flowers block the view of rivals inside the circle around you. They do nothing to a green shield, a ghost or an autopilot.')
-   :drain?(active?'Drain active. '+(gained<0?-gained+' seconds lost.':gained+' seconds added.'):'Gain 10% speed for 15 seconds. Rivals in your brown circle see everything but their own car in grayscale. Every second, steal 5 seconds from each rival with more than 5 seconds of active time or stored charge to extend your ultimate.')
+   :drain?(active?'Drain active. '+(gained<0?-gained+' seconds lost.':gained+' seconds added.'):'Gain 10% speed for 15 seconds. Rivals in your brown circle see everything but their own vehicle in grayscale. Every second, steal 5 seconds from each rival with more than 5 seconds of active time or stored charge to extend your ultimate.')
    :oil?(active?'Leaking oil':'Gain 10% speed for 15 seconds and leak a puddle of oil behind you, then another every 5 seconds. Rivals that drive on one steer the wrong way round and have no boost for 5 seconds.')
-   :missile?(active?p.armed?ultimate.disabled?'Missile ready. Waiting for a target.':'Call in the missile':'Missile launched':'Gain 10% speed for 15 seconds. Tap again to call in a missile. It flies in over your roof, locks on to the next car ahead and blows it up, or the first car behind if nobody is ahead. If it loses that car, or after 15 seconds, it explodes without hurting anyone. A green shield or the burning coupe stops it. An autopilot tries to dodge it, but it keeps coming back.')
+   :missile?(active?p.armed?ultimate.disabled?'Missile ready. Waiting for a target.':'Call in the missile':'Missile launched':'Gain 10% speed for 15 seconds. Tap again to call in a missile. It flies in over your roof, locks on to the next vehicle ahead and blows it up, or the first vehicle behind if nobody is ahead. If it loses that vehicle, or after 15 seconds, it explodes without hurting anyone. A green shield or the burning coupe stops it. An autopilot tries to dodge it, but it keeps coming back.')
    :sword?(p.canPlant?'Plant the sword in the yellow circle':active?'Sword active':'Gain 10% speed for 15 seconds. A yellow circle marks the road ahead of the next racer. Tap again to plant a sword there. It pierces the roof of the first rival that drives through it and turns that ultimate against its driver. With nobody in front, it pierces your own roof and your ultimate lasts '+reward+' seconds longer.')
-   :p.canTeleport?'Teleport forward. A car that you land in explodes.':active?'Ultimate active':'Ultimate ability. Gain 10% speed for 15 seconds')
+   :flight?(active?'Flying. Follow the red trail':'Take off and gain 10% speed for 15 seconds. You fly above everybody else, and the barriers still keep you over the road. Nothing down there can touch you except for a missile, but you cannot take a bubble either. A red trail shows you the way. A vehicle that you land on explodes. On a green shield or the burning coupe you explode instead.')
+   :p.canTeleport?'Teleport forward. A vehicle that you land in explodes.':active?'Ultimate active':'Ultimate ability. Gain 10% speed for 15 seconds')
   ultimate.setAttribute('aria-label',label)
   ultimate.title=label+(ultimate.disabled?'':' (E)')
-  setText(el('ultLabel'),p.canTeleport?'WARP':active&&sword?'SWORD':active&&fire?'FIRE':active&&ghost?'GHOST':active&&shield?'SHIELD':active&&bloom?'BLOOM':active&&drain?'DRAIN':active&&oil?'OIL':active&&missile?p.armed?'LAUNCH':'MISSILE':auto?'AUTO':'ULT')
+  setText(el('ultLabel'),p.canTeleport?'WARP':active&&sword?'SWORD':active&&fire?'FIRE':active&&ghost?'GHOST':active&&shield?'SHIELD':active&&bloom?'BLOOM':active&&drain?'DRAIN':active&&oil?'OIL':active&&missile?p.armed?'LAUNCH':'MISSILE':active&&flight?'FLY':auto?'AUTO':'ULT')
   setText(el('cooldown'),left?String(Math.ceil(left-1e-9)):'')
   el('charge').style.strokeDashoffset=(active?1-left/(ultimateDuration+gained):left/cooldown).toFixed(4)
  }
@@ -326,7 +329,7 @@ function showHUD(){
  for(const kind of ['chaser','sign','light','cone','cart'])item.classList.toggle(kind,p.item===kind)
  item.classList.toggle('steady',cop&&!item.disabled&&calm.matches)
  item.classList.toggle('blue',cop&&flash(race.time)==='blue')
- const about=!p.item?'Item. Empty. Take a mystery bubble to get one.':name+'. '+(p.respawnAt?'You can use it once you are back on the road.':p.spin?'You can use it once your car has stopped spinning.':shove?'Push it off straight ahead, the way that your car points. The first rival that it hits spins round once and has no control of the car until then.':halt?race.light?'There is a Red Light on the road already. Wait until it is gone.':item.disabled?'There is nobody left to stop.':'A traffic light appears in front of everybody else. Six seconds later it turns red for three seconds, and whoever still moves then explodes.':block?'Drop it on the road behind you. It is a barrier for 15 seconds, and nobody can drive through it.':!cop?'Put it up on the road behind you. Everybody else drives 20% slower inside the red circle around it.':race.place===1?'You cannot summon it in first place.':item.disabled?'There is nobody left ahead of you to hunt.':'Summon a police car without a driver that hunts whoever is in first place.')
+ const about=!p.item?'Item. Empty. Take a mystery bubble to get one.':name+'. '+(p.respawnAt?'You can use it once you are back on the road.':p.spin?'You can use it once your vehicle has stopped spinning.':shove?'Push it off straight ahead, the way that your vehicle points. The first rival that it hits spins round once and has no control of the vehicle until then.':halt?race.light?'There is a Red Light on the road already. Wait until it is gone.':item.disabled?'There is nobody left to stop.':'A traffic light appears in front of everybody else. Six seconds later it turns red for three seconds, and whoever still moves then explodes.':block?'Drop it on the road behind you. It is a barrier for 15 seconds, and nobody can drive through it.':!cop?'Put it up on the road behind you. Everybody else drives 20% slower inside the red circle around it.':race.place===1?'You cannot summon it in first place.':item.disabled?'There is nobody left ahead of you to hunt.':'Summon a police car without a driver that hunts whoever is in first place.')
  item.setAttribute('aria-label',about)
  item.title=about+(item.disabled?'':' (Q)')
  setText(el('prize'),!item.hidden&&p.item&&race.time-p.itemAt<1.5?name:'')
@@ -353,7 +356,7 @@ function showHUD(){
  if(!result.hidden){
   setText(el('outcome'),paused?'PAUSED':race.won?'YOU WIN!':['','2ND','3RD','4TH'][race.place-1]+' PLACE')
   el('change').hidden=!race.done
-  setText(el('message'),paused?'Drag to rotate car · Tap to resume':timeFormat(race.clock)+'  ·  Tap to race again')
+  setText(el('message'),paused?'Drag to rotate vehicle · Tap to resume':timeFormat(race.clock)+'  ·  Tap to race again')
  }
  pause.hidden=race.done
 }

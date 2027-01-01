@@ -228,13 +228,16 @@ function raster(){
  return {begin,draw,finish,copy}
 }
 
-function shadow(g,P,[wide,long]){
- g.save()
- for(let i=0;i<19;i++){
+// The shadow lies on the road, DOWN metres below the car, and a plane brings the boxes that its
+// own is made of, see createPlane().
+function shadow(g,P,boxes,down,strength){
+ g.save();g.globalAlpha*=strength
+ for(const [wide,long,shift=0] of boxes)for(let i=0;i<19;i++){
   const w=wide+.16-.022*i,a=long+.19-.036*i
+  if(w<=.23||a<=.32)break
   g.beginPath()
   for(const [x,z] of [[-w,-a+.32],[-w+.23,-a],[w-.23,-a],[w,-a+.32],[w,a-.32],[w-.27,a],[-w+.27,a],[-w,a-.32]]){
-   const [u,v]=P(x,.006,z)
+   const [u,v]=P(x,.006-down,z+shift)
    g.lineTo(u,v)
   }
   g.closePath()
@@ -247,7 +250,7 @@ function createCars(){
  // MASK gets the outline of the car as well, see stamp(). A car may bring PAINTS of its
  // own, which is how lights go on and off.
  return function drawCar(g,c,cam,parts,mask){
-  const {shell,nose,tail,hood,belly,wheels,height,half,extent,open}=parts,{pose,paints=parts.paints}=c
+  const {shell,nose,tail,hood,belly,wheels,height,half,extent,open,shade}=parts,{pose,paints=parts.paints}=c
   const {center:[dx,dy,dz],eye,basis:B,grade}=modules.frame.vehicle(cam,c)
   if(dz<.45||abs(dx)>cam.w*.5*dz/cam.f+3.5||g.globalAlpha<=0)return null
   function P(a,b,z){
@@ -265,7 +268,7 @@ function createCars(){
   right=min(cam.w+24,ceil(right)+2);bottom=min(cam.h+24,ceil(bottom)+2)
   if(right<=left||bottom<=top)return null
   const surface=dz>cam.distance+3?cam.surface:null
-  if(!extent&&(!surface||dz<32))shadow(g,P,half)
+  if(!extent&&(!surface||dz<32))shadow(g,P,shade||[half],c.float||0,1-.14*(c.lift||0))
   // Supersample small details without tying race performance to the
   // device's pixel density. Full inspection is rendered at higher quality.
   const limit=cam.inspect?440000:dz>10?84000:cam.w<cam.h?174000:195000
@@ -280,16 +283,16 @@ function createCars(){
    skyX:-sin(c.heading),skyZ:cos(c.heading)
   }
   // Discard the fully hidden bumper and floor before transforming their
-  // vertices. The depth buffer resolves partial visibility at oblique angles.
+  // vertices. The depth buffer resolves partial visibility at oblique angles. An OPEN car has
+  // nothing in front of its far wheels, and a plane hides none of its wings either.
   const along=frame.eyez,side=abs(frame.eyex)
   const rear=along< -2.45-side*.41,front=along>2.45+side*.41
-  if(!front&&tail)renderer.draw(tail,frame)
-  if(!rear&&nose)renderer.draw(nose,frame)
+  if((!front||open)&&tail)renderer.draw(tail,frame)
+  if((!rear||open)&&nose)renderer.draw(nose,frame)
   renderer.draw(shell,frame)
   if(hood)if(!rear||frame.eyey> -along*.8)renderer.draw(hood,frame)
   // The underside of the monster truck shows from every side.
-  if(belly)if(!front&&!rear||frame.eyey<1.4||height>2)renderer.draw(belly,frame)
-  // An OPEN car has nothing in front of its far wheels.
+  if(belly)if(open||!front&&!rear||frame.eyey<1.4||height>2)renderer.draw(belly,frame)
   for(const wheel of wheels){
    if(!open&&(rear&&wheel.front||front&&!wheel.front)&&side<.65)continue
    wheel.steer=wheel.front?c.steer:0

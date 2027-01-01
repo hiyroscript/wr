@@ -25,10 +25,10 @@ const L=l=>l.map(([s,y,c])=>[s,620-y,c]),A=l=>l.map(([x,y,c])=>[(235.5-x)/1.095,
 const rad=PI/180,smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)}
 
 // Look at a surface F(U,V) the way a drawing does, and find the spot that it
-// shows at [A,B]. A table gives the first guess and a few steps settle it.
+// shows at [A,B]. VIEW is one of these or a pair of its own. A table gives the first guess and a few steps settle it.
 const views={side:[p=>[p[2],p[1]],[1,0,0]],front:[p=>[p[0],p[1]],[0,0,-1]],rear:[p=>[p[0],p[1]],[0,0,1]],plan:[p=>[p[0],p[2]],[0,1,0]]}
 function look(f,[u0,u1,nu],[v0,v1,nv],view,{sides=both,turn=0}={}){
- const [pick,out]=views[view],eu=(u1-u0)/1500,ev=(v1-v0)/1500
+ const [pick,out]=views[view]||view,eu=(u1-u0)/1500,ev=(v1-v0)/1500
  const slopes=(u,v)=>{const a=clamp(u,u0+eu,u1-eu),b=clamp(v,v0+ev,v1-ev);return [scale(diff(f(a+eu,b),f(a-eu,b)),.5/eu),scale(diff(f(a,b+ev),f(a,b-ev)),.5/ev)]}
  const facing=(a,b)=>{const n=cross(a,b);return n[0]*out[0]+n[1]*out[1]+n[2]*out[2]}
  const all=seq(nu+1,i=>seq(nv+1,j=>{const u=lerp(u0,u1,i/nu),v=lerp(v0,v1,j/nv);return [...pick(f(u,v)),u,v,facing(...slopes(u,v))]})).flat()

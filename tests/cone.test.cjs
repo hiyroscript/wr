@@ -5,7 +5,7 @@ const {test}=require('node:test')
 const assert=require('node:assert/strict')
 const {garage,fleet,named,game}=require('./race.cjs')
 const {newRace,step,seat,road,gap,mind,judge,ponder,line,intelligence,floating,bubbleRows,lapLength,topSpeed,finish,loopStart,summon,canSummon,signRadius,standing,rising,sinking,standsUp,erected,firm,droppedAt,contact}=game
-const {cone,sign,signal}=garage,wagon=fleet[0],gray=named('graphite sports car'),coupe=named('red coupe'),turtle=named('turtle car'),cloud=named('cloud car'),violet=garage.findIndex(c=>c.ultimate==='autopilot'),hz=120,tick=1/hz
+const {cone,sign,signal}=garage,wagon=fleet[0],gray=named('graphite sports car'),coupe=named('red coupe'),turtle=named('turtle car'),cloud=named('cloud car'),wings=named('red jet plane'),violet=garage.findIndex(c=>c.ultimate==='autopilot'),hz=120,tick=1/hz
 // Every rule holds on both tracks.
 const both=(name,check)=>{for(const circuit of ['city','kumo'])test(`${name}, ${circuit}`,()=>check(circuit))}
 
@@ -141,13 +141,13 @@ both('with its nose against it a car stays there until the driver turns away, to
  for(const model of garage.keys()){
   const stuck=go(circuit,{model,seconds:4});assert.ok(stuck.c.v<1&&stuck.s<-1&&stuck.c.propped,`${garage[model].name} ${stuck.c.v} ${stuck.s}`)
   for(const turn of [-1,1]){
-   // Turn until it is off the cone, then straighten up.
+   // Turn until it is off the cone, then straighten up. The wings of the plane brush past it.
    const r=scene(circuit,[{},{model,s:100-4,v:0}]),c=r.cars[1];put(r,r.player,100);let free=0
    run(r,5,()=>{
     const {angle}=road(c.s);c.input={turn:c.propped?turn:Math.max(-1,Math.min(1,4*(angle-c.course)))}
     if(!free&&gap(c,r.cones[0])>1)free=r.time
    })
-   assert.ok(free&&free<23.6&&Math.sign(c.x)===turn&&c.s>110,`${garage[model].name} ${turn} ${free} ${c.s} ${c.x}`)
+   assert.ok(free&&free<23.6&&Math.sign(c.x)===turn&&c.s>(model===wings?106:110),`${garage[model].name} ${turn} ${free} ${c.s} ${c.x}`)
   }
  }
  // It points the short way round, but not into the rail.

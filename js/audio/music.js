@@ -748,7 +748,8 @@ async function createTurtleAudio(ctx){
   rub.tune(.113*p.slide,.79+.22*speed)
  }
 }
-// Flying clock car. Offsets and lengths are in 48 kHz frames.
+// Flying clock car, and the red plane, which floats on the same air. Offsets and lengths are in
+// 48 kHz frames.
 const {clockBank}=modules.samples
 const clockClips={
  core:[5760,178080],whirl:[195360,161760],air:[368640,208320],jet:[588480,212160],
@@ -807,7 +808,7 @@ async function createClockAudio(ctx){
   const p=r.player,now=r.time,v=p.v
   const powered=p.ultimateEnd>0&&p.ultimateEnd>now
   updateSword(r,enabled,powered)
-  if(!enabled||p.ultimate!=='sword'||p.respawnAt||p.finishTime!==null){
+  if(!enabled||p.ultimate!=='sword'&&p.ultimate!=='flight'||p.respawnAt||p.finishTime!==null){
    for(const voice of flight)voice.stop()
    engine=null
    return
@@ -834,11 +835,13 @@ async function createClockAudio(ctx){
   const road=Math.min(1,v/topSpeed),speed=road+.20*charge-.12*braking
   const wave=.008*Math.sin(3.6*now)+.006*Math.sin(1.71*now)
   const surge=power?4*charge*(1-charge):0,cruise=ease((v-48)/12),run=ease(v/12)
+  // High up there is more wind, and the jet screams as the plane climbs.
+  const up=p.climb||0,lifting=Math.max(0,p.heave||0)
   const [core,whirl,air,jet]=engine
   core.tune(.138-.043*cruise+.012*charge,.66+.72*speed+wave)
   whirl.tune(.048+.063*run-.052*cruise+.033*surge,.96+.98*speed-wave)
-  air.tune(.021+.067*run-.028*cruise+.025*charge+.069*surge+.04*braking,.43+.74*speed+wave)
-  jet.tune(.008+.052*road+.043*surge+.083*p.slide+.052*braking,.64+.59*speed+.24*braking)
+  air.tune(.021+.067*run-.028*cruise+.025*charge+.069*surge+.04*braking+.03*up,.43+.74*speed+wave)
+  jet.tune(.008+.052*road+.043*surge+.083*p.slide+.052*braking+.02*up+.06*lifting,.64+.59*speed+.24*braking+.1*up+.16*lifting)
  }
 }
 // Purple RC car. Sample offsets and lengths are in 48 kHz frames.

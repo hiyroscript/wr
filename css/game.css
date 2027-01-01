@@ -88,6 +88,7 @@ button:active{transform:scale(.95)}
 #ultimate.drain{background:radial-gradient(#a5672d,#49250f);--cyan:#ffd99a;box-shadow:inset 0 0 0 2px #ffffff55,0 0 14px #d99a4ca6}
 #ultimate.missile{background:radial-gradient(#1f7bff,#0b2a7c);--cyan:#ffdc2e;box-shadow:inset 0 0 0 2px #ffffff55,0 0 14px #2f8dffa6}
 #ultimate.missile b{font-size:calc(var(--pedal)*.1)}
+#ultimate.flight{background:radial-gradient(#ee2b27,#5c0710);--cyan:#ffd9cf;box-shadow:inset 0 0 0 2px #ffffff55,0 0 14px #ff3a2ca6}
 #ultimate #stolen{position:absolute;bottom:108%;pointer-events:none;color:var(--cyan);font:700 calc(var(--pedal)*.24)/1 Condensed,sans-serif;filter:var(--hudShadow);transform:skew(-9deg)}
 /* The item waits left of the ultimate. The ring is dim while there is nothing to use. It is
    red for a stop sign, yellow for a Red Light, orange for a traffic cone, silver for a shopping

@@ -15,6 +15,7 @@ const {createGraphite}=modules.graphite
 const {createCardboard}=modules.cardboard
 const {createHotrod}=modules.hotrod
 const {createClockwork}=modules.clockwork
+const {createPlane}=modules.plane
 const {createPolice}=modules.police
 const {createCart}=modules.cart
 const {createSword,crown}=modules.blade
@@ -29,7 +30,7 @@ const {draw:drawBubble,drawMark,prepare:prepareBubbles}=modules.bubble
 // of their fire if it is not orange. The others have a GLOW instead, the colour of
 // the light under them. STREAKS are the colours of its speed lines:
 // the dominant colour of the car, then a glint. A car with a HOVER outline flies.
-const garage=[createCoupe(),createHalo(),createBloom(),createTurtle(),createCloud(),createRaider(),createGraphite(),createCardboard(),createHotrod(),createClockwork()],drawCar=createCars()
+const garage=[createCoupe(),createHalo(),createBloom(),createTurtle(),createCloud(),createRaider(),createGraphite(),createCardboard(),createHotrod(),createClockwork(),createPlane()],drawCar=createCars()
 // Cars that both painters know but no racer gets: the draw, the rivals and the cards
 // on Home all pick from the garage alone.
 const fleet=[createPolice(),createCart()]
@@ -74,7 +75,9 @@ function camera(w,h,r,inspect,zoom){
  // upright screen is already high enough.
  const rise=(1-arc)*(1-show)*clamp(1.7*a-1,0,1)*Math.max(0,garage[p.model].height-1.7)*.2
  const drop=.40+rise+panorama*.065-arc*(a<1?.071:.093)
- const elevation=(distance-2.15)*(drop*h/f)
+ // It climbs with the plane, a little less high, and ducks under the start gate.
+ const gate=Math.min(seg,lapLength-seg),low=(distance-2.15)*(drop*h/f)
+ const elevation=Math.min(low+.85*(p.lift||0),Math.max(low,5.3+4*ease(clamp((gate-20)/110,0,1))))
  // Look where the car is going rather than along the road, so the view turns
  // with every corner. See drive() for how the view trails the car. An upright
  // screen is narrow, so it turns less to keep the road ahead in sight.
@@ -104,7 +107,7 @@ function camera(w,h,r,inspect,zoom){
 }
 // A tag is a screen overlay. Check the line to the roof against the
 // intervening deck and tunnel so the label cannot reveal a hidden rival.
-function visibleRoof(cam,p,c,delta,roof=garage[c.model].height-.21){
+function visibleRoof(cam,p,c,delta,roof=garage[c.model].height-.21+(c.lift||0)){
  if(delta<20||cam.loop||road(c.s).loop)return true
  const t=road(c.s),dx=t.x+t.cos*c.x-cam.x,dz=t.z-t.sin*c.x-cam.z
  for(let i=0;i<delta-2;i+=2){
@@ -457,7 +460,7 @@ function stars(g,cam,c,[x,y,z],age,life,{n=22,speed=3,up=2,fall=5,size=.13,seed=
   const f=a/(life-late),angle=i*2.4+seed+swirl*a,out=swirl?1.25+.2*sin(i*5):speed*a*(.55+.45*sin(i*3.7+seed)),rise=y+a*up*(1+.6*sin(i*4.3))-fall*a*a
   if(rise<.02||f>=1)continue
   const u=x+out*sin(angle),w=z+out*cos(angle)*(swirl?1.6:1)
-  const [px,py,k,depth]=cam.project(t.x+t.cos*c.x+hs*w+hc*u,t.h+rise+w*grade,t.z-t.sin*c.x+hc*w-hs*u,t)
+  const [px,py,k,depth]=cam.project(t.x+t.cos*c.x+hs*w+hc*u,t.h+(c.lift||0)+rise+w*grade,t.z-t.sin*c.x+hc*w-hs*u,t)
   if(depth<1)continue
   const s=Math.min(k,cam.f*.4)*size*(.6+.5*sin(i*7.1)**2)*(1-f)**.6
   g.fillStyle=['#fff8c8','#ffd80f','#ff9f05'][i%3]
@@ -570,8 +573,8 @@ function tailpipes(g,cam,c,time){
  const {pipes,jet}=models[c.model]
  const t=road(c.s),hs=sin(c.heading),hc=cos(c.heading),grade=t.grade*cos(c.heading-t.angle)
  g.save();g.globalAlpha*=(c.blink??1)*passing(cam,c)
- jets(g,pipes.flatMap(([across,height,behind,wide],i)=>[-1,1].map(side=>({phase:i*2.1+side,wide,at:(d,k)=>{
-  const z=behind-d,x=side*across,lift=height-x*c.roll+z*c.pitch+z*grade+.1*k*k
+ jets(g,pipes.flatMap(([across,height,behind,wide],i)=>(across?[-1,1]:[1]).map(side=>({phase:i*2.1+side,wide,at:(d,k)=>{
+  const z=behind-d,x=side*across,lift=height+(c.float||0)-x*c.roll+z*c.pitch+z*grade+.1*k*k
   return cam.project(t.x+t.cos*c.x+hs*z+hc*x,t.h+lift,t.z-t.sin*c.x+hc*z-hs*x,t)
  }}))),time,c.flame,1,jet)
  g.restore()
@@ -630,7 +633,7 @@ function lightRoad(g,cam,c,on,alpha){
 const ahead=7,aloft=own=>own?2.25:1.95,grown=own=>own?2.3:1.5
 const gleams={green:[[0,'#d9ffb8'],[.25,'#5dff2bb0'],[.6,'#22d61040'],[1,'#0a800000']],yellow:[[0,'#fff3bd'],[.25,'#ffcf1cb0'],[.6,'#ff9d0040'],[1,'#a0500000']],red:[[0,'#ffb3a8'],[.25,'#ff2a24c0'],[.6,'#ff080848'],[1,'#a0000000']]}
 function hang(r,c,i,alpha){
- const s=c.s+ahead,t=road(s),float=aloft(c===r.player)+(reduced.matches?0:.05*sin(2.2*r.time+1.9*i))
+ const s=c.s+ahead,t=road(s),float=aloft(c===r.player)+(c.lift||0)+(reduced.matches?0:.05*sin(2.2*r.time+1.9*i))
  return {model:lantern,paints:signal.lights[c.light],pose:pose([0,0,0],grown(c===r.player)),base:-1,cut:-1,s,x:c.x,heading:t.angle+Math.PI,roll:0,pitch:0,float,travel:0,steer:0,rumble:0,alpha}
 }
 // The lamp that is on glows, and brighter for a moment when it has just come on.
@@ -717,11 +720,53 @@ function shade(g,cam,m){
  g.restore()
 }
 
+// A red trail on the road shows the player the way while the plane is up in the air. It starts right
+// under the plane and runs ahead along the middle, round every bend, over the hills and through the
+// loop. It fades in as the plane climbs and out as it comes down. In between it fades out and in
+// again every three seconds, but never quite away, and four times as fast for the last three, before it
+// lands. A wave of light runs forward through its arrows. They are SPACING metres apart.
+const trailFrom=-3,trailTo=175,spacing=9
+function guide(g,cam,r){
+ const p=r.player,left=Math.max(0,p.ultimateEnd-r.time),still=reduced.matches
+ const breath=still?.9:.56+.44*cos(2*Math.PI*left*(left>3?1/3:4/3)),strength=ease(p.climb)*breath
+ // Leave out whatever is behind a hill or the wall of the tunnel.
+ const runs=[[]],step=spacing/3
+ let seen=true
+ for(let s=Math.ceil((p.s+trailFrom)/step)*step,i=0;s<p.s+trailTo;s+=step,i++){
+  if(i%3===0)seen=visibleRoof(cam,p,{s,x:0},s-p.s,.25)
+  if(seen&&cam.locate(s,0,.03)[3]>1)runs.at(-1).push(s)
+  else if(runs.at(-1).length)runs.push([])
+ }
+ const line=(run,x)=>{for(const s of run){const [u,v]=cam.locate(s,x,.03);g.lineTo(u,v)}}
+ g.save()
+ // A few sheets, each shorter than the last, so that it fades away in the distance.
+ for(const [tint,wide,alpha] of [['#ff1414',1.5,.08],['#7d0009',.86,.16],['#ff1f16',.72,.36],['#ffc2b4',.14,.34]]){
+  g.fillStyle=tint;g.globalAlpha=alpha*strength
+  for(const reach of [.28,.5,.74,1])for(const run of runs){
+   const part=run.filter(s=>s-p.s<trailTo*reach)
+   if(part.length<2)continue
+   g.beginPath();line(part,-wide);line(part.reverse(),wide);g.closePath();g.fill()
+  }
+ }
+ const arrow=(s,grow)=>{
+  g.beginPath()
+  for(const [x,z] of [[0,1.9+1.5*grow],[1.45+grow,.1+grow],[1.45+grow,-1.3-grow],[0,.5-grow],[-1.45-grow,-1.3-grow],[-1.45-grow,.1+grow]]){const [u,v]=cam.locate(s+z,x,.04);g.lineTo(u,v)}
+  g.closePath();g.fill()
+ }
+ for(const s of runs.flat().reverse())if(Math.round(s/step)%3===0&&cam.locate(s-1.5,0,.04)[3]>1){
+  const d=s-p.s,wave=still?.8:.3+.7*(.5+.5*cos(2*Math.PI*(d/54-.8*r.time)))**2
+  g.globalAlpha=strength*clamp((trailTo-d)/90,0,1)*wave
+  g.fillStyle='#4a0006';arrow(s,.13)
+  g.fillStyle='#ff2a1f';arrow(s,0)
+ }
+ g.restore()
+}
+
 // The burst inherits forward motion briefly, then the car outruns it.
 // Race time drives the whole effect, including the smoke and falling sparks.
 const blastDuration=.7
 function explosion(g,cam,c,age){
- const [x,y,k,depth]=cam.locate(c.s+c.blastSpeed*age/(1+age*2),c.x,(c.y??1)+age*3.5)
+ const [x,y,k,depth]=cam.locate(c.s+c.blastSpeed*age/(1+age*2),c.x,(c.y??1+(c.blastLift||0))+age*3.5)
  if(depth<=1.2)return
  const scale=Math.min(k,cam.f*.185),fade=clamp((depth-1.2)/2,0,1)*(1-age/blastDuration)
  const burst=Math.min(1,age/.3),radius=.55+1.13*(1-(1-burst)**3)
@@ -825,8 +870,9 @@ function makeRenderer(canvas){
   // Ordinary boost widens the view just as far. Using both adds nothing more,
   // and one can take over from the other without a dip.
   const p=r.player
-  // A flying car rides gently up and down on the air, never touching the road.
-  r.cars.forEach((c,i)=>{c.float=garage[c.model].hover&&!reduced.matches?.022*sin(2.3*r.time+1.7*i):0;c.blink=blink(r,c)})
+  // A flying car rides gently up and down on the air, never touching the road. The ultimate of
+  // the plane takes it up high.
+  r.cars.forEach((c,i)=>{c.float=garage[c.model].hover&&!reduced.matches?.022*sin(2.3*r.time+1.7*i):0;c.float+=c.lift||0;c.blink=blink(r,c)})
   // The fire flares up and dies down gently, whoever is burning.
   const heat=modules.race.fireHeat
   // A shield fades in. For its last three seconds it blinks, twice as fast in the
@@ -964,6 +1010,7 @@ function makeRenderer(canvas){
    if(models[car.model].glow)layers.push({at:Infinity,effect:()=>underglow(g,cam,car)})
    else if(car!==p)layers.push({at:delta+(front?.01:-.01),effect:()=>tailpipes(g,cam,car,r.time)})
   }
+  if(p.lift&&!p.respawnAt&&!r.done&&!cam.inspect)layers.push({at:Infinity,effect:()=>guide(g,cam,r)})
   if(!cam.inspect){
    for(const {car,delta} of rivals)if(shielded(r,car)&&visibleRoof(cam,p,car,delta)){
     layers.push({at:delta,effect:()=>shield(g,cam,car,r.time,guard(car))})
@@ -998,7 +1045,7 @@ function makeRenderer(canvas){
   const puddles=r.puddles.filter(({holder})=>!holder?.recorded).slice(-3).map(p=>({...p,...lie(p,p.holder===r.player?player:p.holder),base:road(p.holder?.s??p.s),size:spread(r,p),wet:wetness(r,p)}))
   for(const layer of layers)if(layer.effect&&!layer.vivid){const {effect}=layer;layer.effect=()=>both(effect)}
   if(world.draw(g,cam,[player,...rivals.map(q=>q.car),...cop?[cop.car]:[],...carts],layers,puddles,mask)){
-   for(const q of rivals)q.tag=cam.locate(q.car.s,q.car.x,garage[q.car.model].height+.04)
+   for(const q of rivals)q.tag=cam.locate(q.car.s,q.car.x,garage[q.car.model].height+.04+(q.car.lift||0))
   }else{
    for(const p of puddles)puddle(g,cam,p)
    for(const {at,car,q,effect,dull} of layers.sort((a,b)=>b.at-a.at)){
@@ -1024,7 +1071,7 @@ function makeRenderer(canvas){
     g.fillStyle=tint;g.beginPath()
     for(let i=0;i<18;i++){
      const side=i%2?1:-1,k=(p.travel*.12+i*.0556)%1,back=.1+3.3*k,out=side*(.95+.5*k)+.22*sin(i*2.4)*k
-     const at=cam.project(t.x+t.cos*p.x-hs*1.35+hc*out-cs*back,t.h+.12+up+(.5+.35*sin(i*4.1))*k,t.z-t.sin*p.x-hc*1.35-hs*out-cc*back,t)
+     const at=cam.project(t.x+t.cos*p.x-hs*1.35+hc*out-cs*back,t.h+(p.lift||0)+.12+up+(.5+.35*sin(i*4.1))*k,t.z-t.sin*p.x-hc*1.35-hs*out-cc*back,t)
      if(at[3]<1)continue
      const r=at[2]*size*smoke*.4*sin(Math.PI*k**.6)
      g.moveTo(at[0]+r,at[1]);g.arc(at[0],at[1],r,0,Math.PI*2)
@@ -1061,7 +1108,7 @@ function makeRenderer(canvas){
   if(p.flare&&!cam.inspect)dazzle(g,cam,p,p.flare)
   const scrape=p.blocked&&p.v>6?.55:0
   if((p.rumble>0&&p.v>1)||p.bump>0){
-   const side=p.x>0?1:-1,origin=cam.locate(p.s-2,p.x+side,0.2)
+   const side=p.x>0?1:-1,origin=cam.locate(p.s-2,p.x+side,.2+(p.lift||0))
    g.globalAlpha=Math.max(p.rumble*.8,p.bump,scrape)
    for(let i=0;i<18;i++){
     const t=(p.s*.063+i*.272)%1,x=origin[0]+side*h*(.29*t),y=origin[1]+h*(.29*t+.04*sin(i*2.34))
@@ -1108,7 +1155,7 @@ function makeRenderer(canvas){
   g.restore()
   const tags=r.rivals.map(()=>null),flowers=cam.inspect?0:ease(p.petals)
   // No name covers the player's own light.
-  const own=r.light&&p.light?[0,1].map(k=>cam.locate(p.s+ahead,p.x,aloft(true)+k*grown(true)*signal.height)):null
+  const own=r.light&&p.light?[0,1].map(k=>cam.locate(p.s+ahead,p.x,aloft(true)+(p.lift||0)+k*grown(true)*signal.height)):null
   // Mark each affected rival just below its name.
   for(const {car,i,delta,tag} of rivals){
    if(!tag||tag[3]>92||tag[3]<4.8||tag[0]<12*dpr||tag[0]>w-12*dpr||tag[1]>h*.84||!visibleRoof(cam,p,car,delta))continue
@@ -1116,7 +1163,7 @@ function makeRenderer(canvas){
    let lift=shielded(r,car)?(shieldHeight+shieldRadius-height)*tag[2]:armed?(crown[0]+2.1-height)*tag[2]:0
    // The name goes on top of the light in front of the car if the two are in line.
    if(r.light&&car.light){
-    const top=cam.locate(car.s+ahead,car.x,aloft(false)+grown(false)*signal.height+.1)
+    const top=cam.locate(car.s+ahead,car.x,aloft(false)+(car.lift||0)+grown(false)*signal.height+.1)
     if(Math.abs(top[0]-tag[0])<.4*top[2]+34*dpr)lift=Math.max(lift,tag[1]-top[1])
    }
    const y=tag[1]-lift
@@ -1151,12 +1198,13 @@ function makeRenderer(canvas){
   if(world.portrait){
    // The shadow is the car's own rounded footprint, seen by the same camera. A traffic cone
    // brings its own.
-   const [wide,long]=models[model].half,round=v=>Math.sign(v)*Math.abs(v)**.55
+   const {half,shade=[half]}=models[model],round=v=>Math.sign(v)*Math.abs(v)**.55
    g.beginPath()
-   for(let i=0;i<72;i++){
-    const across=wide*round(cos(i*Math.PI/36)),along=long*round(sin(i*Math.PI/36))
+   for(const [wide,long,shift=0] of shade)for(let i=0;i<72;i++){
+    const across=wide*round(cos(i*Math.PI/36)),along=long*round(sin(i*Math.PI/36))+shift
     const dx=t.x+t.cos*across+t.sin*along-cam.x,dz=t.z-t.sin*across+t.cos*along-cam.z,k=f/(dz*cos(yaw)+dx*sin(yaw))
-    g.lineTo(w*.5+(dx*cos(yaw)-dz*sin(yaw))*k,cam.horizon+1.9*k)
+    // Each shape has an outline of its own.
+    g[i?'lineTo':'moveTo'](w*.5+(dx*cos(yaw)-dz*sin(yaw))*k,cam.horizon+1.9*k)
    }
    g.fillStyle='#0b061699';if(shadow)g.fill()
    world.portrait(g,cam,car)
