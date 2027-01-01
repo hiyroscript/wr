@@ -913,5 +913,87 @@ async function createRaiderAudio(ctx){
   regen.tune(.038*brake*run,.79+.41*speed)
  }
 }
-return {create,mix,createRaiderAudio,createClockAudio,createTurtleAudio,createHotRodAudio,createGraphiteAudio,createBoxAudio,createBloomAudio,createCoupeAudio,createElectricAudio}
+// Cloud Car. Offsets and lengths are in 48 kHz frames.
+const cloudClips={
+ idle:[5760,214560],hush:[231840,184800],purr:[428160,245760],
+ top:[685440,211200],air:[908160,174159],rub:[1093839,96480],
+ hit:[1201839,41856],enter:[1255215,182400],leave:[1449135,147360]
+}
+async function createCloudAudio(ctx){
+ const {clamp,topSpeed,fading,returning}=modules.race
+ const buffer=await decode(ctx,modules.samples.cloudBank)
+ const driving=new Set(),cues=new Set()
+ const play=samplePlayer(ctx,buffer,cloudClips,driving)
+ const cue=samplePlayer(ctx,buffer,cloudClips,cues)
+ const ease=x=>.5-.5*Math.cos(Math.PI*clamp(x,0,1))
+ let engine,player,previous,ghost,leaving,solidAt,bump,lastHit,boost,brake,speed,shift
+ return function update(r,enabled){
+  const p=r.player,now=r.time,v=p.v
+  const active=enabled&&p.ultimate==='ghost'&&!p.respawnAt&&p.finishTime===null
+  if(!active||player!==p||previous===null){
+   if(player!==p)solidAt=-Infinity
+   for(const voice of driving)voice.stop()
+   for(const voice of cues)voice.stop()
+   engine=null
+   player=p
+   if(!active){
+    previous=null
+    return
+   }
+   ghost=p.ghost
+   leaving=ghost&&p.ultimateEnd-now<=1.47
+   previous=now
+   speed=v
+   boost=p.boost?1:0
+   brake=r.playerBraking?1:0
+   bump=p.bump
+   shift=lastHit=-Infinity
+  }
+  if(p.ghost&&!ghost){
+   cue('enter',.5)
+   leaving=false
+  }
+  // The reverse swell starts before solidity. The motor waits for solidity.
+  if(!leaving&&(p.ghost&&p.ultimateEnd-now<=1.47||ghost&&!p.ghost)){
+   cue('leave',.5)
+   leaving=true
+  }
+  if(ghost&&!p.ghost)solidAt=now
+  ghost=p.ghost
+  const volume=ghost?1-ease((now-p.ultimateStart)/fading):ease((now-solidAt)/returning)
+  const dt=Math.max(0,now-previous)
+  previous=now
+  boost+=((p.boost?1:0)-boost)*(1-Math.exp(-dt/.184))
+  brake+=((r.playerBraking?1:0)-brake)*(1-Math.exp(-dt/.092))
+  if(!ghost&&p.bump>bump&&now-lastHit>.16){
+   play('hit',volume*.26*p.bump**.7,1.04)
+   lastHit=now
+  }
+  bump=p.bump
+  if(speed<24&&v>=24||speed<45&&v>=45)shift=now
+  speed=v
+  if(ghost&&!volume){
+   for(const voice of driving)voice.stop()
+   engine=null
+   return
+  }
+  if(!engine)engine=['idle','hush','purr','top','air','rub'].map(name=>play(name,0,1,true))
+  const [idle,hush,purr,top,air,rub]=engine
+  const road=Math.min(v/topSpeed,1),run=ease(v/9),cruise=ease((v-46)/14)
+  const wave=.006*Math.sin(now*2.5)+.004*Math.sin(now*1.71)
+  const gear=v<7?.39+.32*v/7:v<24?.71+.60*(v-7)/17:v<45?.87+.5*(v-24)/21:
+   v<60?.90+.235*(v-45)/15:1.135+.085*clamp((v-60)/9,0,1)
+  const rpm=gear+.185*boost-.125*brake+wave
+  const surge=p.boost?4*boost*(1-boost):0
+  const load=(1-.48*cruise)*(1-.41*brake)+.082*boost+.13*surge
+  const gain=volume*(.69+.31*ease((now-shift-.04)/.16))
+  idle.tune(gain*(.134-.088*run),.94+.48*run+.46*road+.086*boost)
+  hush.tune(gain*(.067-.04*run),1.05+.71*road+wave)
+  purr.tune(gain*load*(.044+.125*run),rpm)
+  top.tune(gain*load*run*(.074+.041*boost),rpm*.998)
+  air.tune(gain*(.083*road+.068*p.rumble),.48+.64*road)
+  rub.tune(gain*.122*p.slide,.85+.19*road)
+ }
+}
+return {create,mix,createCloudAudio,createRaiderAudio,createClockAudio,createTurtleAudio,createHotRodAudio,createGraphiteAudio,createBoxAudio,createBloomAudio,createCoupeAudio,createElectricAudio}
 })();

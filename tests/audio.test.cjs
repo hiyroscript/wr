@@ -11,7 +11,7 @@ const halo=garage.indexOf('black hoop-wing car')
 const physics=html.slice(html.indexOf('modules.race='),html.indexOf('modules.motor='))
 const settle=()=>new Promise(resolve=>setImmediate(resolve))
 const advance=html.slice(html.indexOf('function advance(now,tap)'),html.indexOf('function frame(){',html.indexOf('function advance(now,tap)')))
-async function setup(truck,coupe,electric=false,box=false,graphite,hotRod,turtle=false,clock,raider=false){
+async function setup(truck,coupe,electric=false,box=false,graphite,hotRod,turtle=false,clock,raider=false,cloud=false){
  const started=[],decoded=[],panners=[]
  const outputs=[],filters=[]
  const ctx={
@@ -46,6 +46,7 @@ async function setup(truck,coupe,electric=false,box=false,graphite,hotRod,turtle
   race.rivals.length=0
   race.cars.length=1
  }
+ if(cloud)race.player.ultimate='ghost'
  if(raider)race.player.ultimate='autopilot'
  if(clock)clock(race).ultimate='sword'
  if(turtle)race.player.ultimate='shield'
@@ -832,4 +833,50 @@ test('RC control cues follow real autopilot transitions once and never replay on
  p.ultimateEnd=95;race.time=80;update()
  toggleEffects()
  assert.equal(started.filter(s=>s.offset===engage.offset).length,1)
+})
+
+const cloudAudio=()=>setup(null,null,false,false,null,null,false,null,false,true)
+
+test('Cloud Car fades all driving out, plays each ghost cue once and returns only when solid',async()=>{
+ const {race,started,update,tap}=await cloudAudio()
+ const p=race.player
+ p.v=35;p.slide=.8;race.time=59;update()
+ race.time=60;update()
+ const motor=started[0],level=motor.level.value,song=started.at(-1)
+ tap();update()
+ const enter=started.at(-1)
+ assert.ok(p.ghost&&!enter.loop&&enter!==song)
+ race.time=60.25;update()
+ assert.ok(Math.abs(motor.level.value-level/2)<1e-6)
+ race.time=60.5;update()
+ assert.ok(started.slice(0,6).every(s=>s.stopped))
+ const count=started.length
+ p.bump=.9;p.boost=true;race.time=67;update({braking:true})
+ assert.equal(started.length,count)
+ race.time=74;update();update()
+ const exit=started.at(-1)
+ assert.equal(started.length,count+1)
+ assert.ok(!exit.loop&&exit.offset!==enter.offset)
+ race.time=75;p.ghost=false;p.ultimateEnd=0;update()
+ const idle=started[count+1]
+ assert.equal(idle.level.value,0)
+ race.time=75.45;update()
+ const halfway=idle.level.value
+ race.time=75.9;update()
+ assert.ok(halfway>0&&Math.abs(idle.level.value-2*halfway)<1e-6)
+ assert.equal(started.length,count+7)
+ assert.ok(!song.stopped)
+})
+
+test('Cloud Car boost changes pitch and resuming in ghost mode never restarts driving or entry',async()=>{
+ const {race,started,update,tap,toggleEffects}=await cloudAudio()
+ const p=race.player,motor=started[2]
+ race.time=59;p.v=32;update()
+ const rate=motor.playbackRate.value
+ p.boost=true;race.time=60;update()
+ assert.ok(motor.playbackRate.value>rate)
+ tap();race.time=63;update()
+ toggleEffects();toggleEffects()
+ update({paused:true});update()
+ assert.ok(started.filter(s=>s.buffer===motor.buffer).every(s=>s.stopped))
 })
