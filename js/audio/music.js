@@ -1,0 +1,445 @@
+'use strict'
+modules.music=(()=>{
+// Waterfront Shift. Keep the stereo loop in the offline build.
+const {track}=modules.samples
+function decode(ctx,track){
+ const bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(track):Uint8Array.from(atob(track),c=>c.charCodeAt(0))
+ return ctx.decodeAudioData(bytes.buffer)
+}
+async function create(ctx){
+ const buffer=await decode(ctx,track)
+ // Both ends have 120 ms of wraparound audio to keep MP3 padding off the beat.
+ const start=.12,duration=48*4*60/132
+ let source,volume,started,offset=0
+ let lowered=false
+ return function play(active,reset,duck=false){
+  if(!source&&!active){
+   if(reset)offset=0
+   return
+  }
+  const t=ctx.currentTime,level=duck?.021:.21
+  if(source&&active){
+   if(duck!==lowered)volume.gain.setTargetAtTime(level,t,duck?.095:.118)
+   lowered=duck
+   return
+  }
+  lowered=duck
+  if(!active){
+   offset=reset?0:(offset+t-started)%duration
+   volume.gain.setTargetAtTime(0,t,.012)
+   source.stop(t+.075)
+   source=null
+   return
+  }
+  source=ctx.createBufferSource()
+  source.buffer=buffer
+  source.loop=true
+  source.loopStart=start
+  source.loopEnd=start+duration
+  volume=ctx.createGain()
+  volume.gain.value=0
+  volume.gain.setTargetAtTime(level,t,.012)
+  source.connect(volume)
+  volume.connect(mix(ctx).input)
+  const output=volume
+  source.onended=()=>output.disconnect()
+  started=t
+  source.start(t,start+offset)
+ }
+}
+// One offline MP3. Start and length are in 48 kHz frames. Each loop is
+// surrounded by 120 ms of itself so the encoder can't smear a neighbour into it.
+const {bank}=modules.samples
+const clips={
+ low:[5760,86150],mid:[103430,260746],high:[375696,47387],
+ rub:[633323,62800],
+ hit:[707643,41856],luau:[761019,349220]
+}
+function samplePlayer(ctx,buffer,clips,effects){
+ return function play(name,level,rate=1,loop=false,pan,delay=0){
+  const [first,length]=clips[name],start=first/48000,duration=length/48000
+  const source=ctx.createBufferSource(),output=ctx.createGain(),t=ctx.currentTime
+  source.buffer=buffer
+  source.playbackRate.value=rate
+  source.connect(output)
+  const stereo=pan===undefined?null:ctx.createStereoPanner?.()
+  if(stereo){
+   stereo.pan.value=pan
+   output.connect(stereo)
+   stereo.connect(mix(ctx).input)
+  }else output.connect(mix(ctx).input)
+  output.gain.value=0
+  output.gain.setTargetAtTime(level,t,name==='luau'?.052:.008)
+  source.onended=()=>{output.disconnect();stereo?.disconnect();effects.delete(voice)}
+  const voice={
+   tune(gain,speed,side){
+    if(stereo)stereo.pan.setTargetAtTime(side,ctx.currentTime,.035)
+    output.gain.setTargetAtTime(gain,ctx.currentTime,.04)
+    source.playbackRate.setTargetAtTime(speed,ctx.currentTime,.055)
+   },
+   stop(){
+    output.gain.setTargetAtTime(0,ctx.currentTime,.003)
+    source.stop(ctx.currentTime+.018)
+    effects.delete(voice)
+   }
+  }
+  if(loop){
+   source.loop=true
+   source.loopStart=start
+   source.loopEnd=start+duration
+   source.start(t,start)
+  }else source.start(t+delay,start,duration)
+  if(name!=='luau')effects.add(voice)
+  return voice
+ }
+}
+async function createBloomAudio(ctx){
+ const effects=new Set(),thresholds=[23,42,59]
+ const play=samplePlayer(ctx,await decode(ctx,bank),clips,effects)
+ let song,engine,bump=0,gear=0,shifted=-1,lastHit=-1,previous,pitch=0
+ // Monster Luau follows the actual obstruction, never the lingering petals.
+ // Even when the sword reverses Bloom the truck driver hears only race music.
+ function update(r,driving,musicOn,effectsOn,braking){
+  const p=r.player,truck=p.ultimate==='bloom'
+  const affected=driving&&musicOn&&r.time>=0&&!truck&&modules.race.inBloom(r,p)
+  if(affected&&!song)song=play('luau',.345,1,true)
+  if(!affected&&song){song.stop();song=null}
+  const now=r.time,v=p.v,bloom=p.ultimateEnd>now&&p.ultimateEnd>0
+  if(!driving||!truck||!effectsOn||p.respawnAt||p.finishTime!==null){
+   for(const sound of effects)sound.stop()
+   engine=previous=null
+   pitch=0
+   bump=p.bump
+   gear=0
+   shifted=lastHit=-1
+   return affected
+  }
+
+  if(!engine)engine=['low','mid','high','rub'].map(name=>play(name,0,1,true))
+  if(p.bump>bump&&now-lastHit>.16){
+   play('hit',.44*Math.sqrt(p.bump),.91)
+   lastHit=now
+  }
+  bump=p.bump
+
+  // Shift by road speed, with hysteresis to keep a corner from hunting
+  // between gears. Only the audio shifts. Race acceleration stays unchanged.
+  const before=gear
+  while(v>thresholds[gear])gear++
+  while(gear&&v<thresholds[gear-1]-5)gear--
+  if(gear!==before)shifted=now
+  // Both speed bonuses wind up the same engine. Smooth against race time,
+  // including the instant 10% speed change when Bloom starts or ends.
+  const dt=previous==null?0:Math.max(0,now-previous)
+  previous=now
+  const power=p.boost||bloom
+  pitch+=((power?1:0)-pitch)*(1-Math.exp(-dt/(power?.27:.32)))
+  const load=now<0?0:braking?.23:1
+  const shift=shifted>=0?Math.min(1,.68+2*(now-shifted)):1
+  const motor=Math.min(1,v/9)*(.45+.55*load)*shift
+  // Ease the short full-throttle sample out at cruising speed. A little
+  // movement in the longer exhaust and idle layers keeps the tone alive.
+  const cruise=Math.min(1,Math.max(0,(v-48)/12))
+  const variation=.58*Math.sin(1.61*now)+.42*Math.sin(3.73*now+.7)
+  const rpm=.38+.074*load+.0165*Math.min(v,60)-.18*gear+.175*pitch
+  const [low,mid,high,rub]=engine
+  low.tune(.045+.18*Math.exp(-v/17)+.026*cruise,.93+.49*load+Math.min(v,60)*.009-gear*.06+.22*pitch)
+  const surge=power?4*pitch*(1-pitch):0
+  const exhaust=1-.10*cruise+.06*cruise*variation+.18*pitch+.28*surge
+  mid.tune(.127*motor*exhaust,1.16*rpm*(1+.012*cruise*variation))
+  high.tune(.146*motor*(1-cruise),rpm)
+  rub.tune(.159*p.slide*Math.min(1,v/16),.72+.003*v)
+  return affected
+ }
+ return update
+}
+// The coupe has its own offline sample bank, decoded only in races with it.
+// Each pair is the first frame and length at 48 kHz, after wraparound padding.
+const {coupeBank}=modules.samples
+const coupeClips={
+ idle:[5760,201756],rasp:[219036,91330],snarl:[321886,47739],
+ bark:[381145,7344],lift:[400009,38976],rub:[450505,95080],hit:[557105,41856],
+ ignite:[610481,133440],burn:[755441,208800],warning:[975761,187680]
+}
+async function createCoupeAudio(ctx){
+ const {clamp,onFire,fireHeat,fireWarning}=modules.race
+ const effects=new Set()
+ const play=samplePlayer(ctx,await decode(ctx,coupeBank),coupeClips,effects)
+ const shifts=[17,32,46,56]
+ // Pitch at the bottom of each gear and rise per metre/second.
+ const base=[.45,.685,.797,.878,.92],slope=[.029,.022,.019,.017,.016]
+ let engine,warning,flames,previous,gear=0,shifted=-1,pitch=0
+ let braking=false,bump=0,lastHit=-1,lit=false
+
+ function updateFire(r){
+  const p=r.player,age=r.time-p.ultimateStart
+  // A resume, respawn or late audio unlock mustn't replay the ignition.
+  const active=onFire(r)
+  if(active&&!lit&&age<.3)play('ignite',.37)
+  lit=active
+  if(p.blaze){
+   if(!flames)flames=play('burn',0,1,true)
+   const level=.13*clamp((age-.25)/.85,0,1)+.06*clamp((age-1.1)/1.4,0,1)
+   flames.tune(fireHeat(p)*(active?level:.19)/.85,1)
+  }else if(flames){
+   flames.stop()
+   flames=null
+  }
+ }
+
+ function updateWarning(r){
+  const glow=fireWarning(r)
+  if(!glow){
+   if(warning)warning.stop()
+   warning=null
+   return
+  }
+  if(!warning)warning=play('warning',0,.85,true,2*glow.side)
+  warning.tune(.438*glow.strength,.85+.27*glow.strength,2*glow.side)
+ }
+
+ return function update(r,driving,effectsOn,brake){
+  const p=r.player,owner=p.ultimate==='fire',now=r.time,v=p.v
+  if(!driving||!effectsOn||p.respawnAt||p.finishTime!==null){
+   for(const sound of effects)sound.stop()
+   engine=warning=flames=previous=null
+   lit=onFire(r)
+   return
+  }
+  if(!owner){
+   if(now>=0)updateWarning(r)
+   return
+  }
+  updateFire(r)
+  if(!engine){
+   engine=['idle','rasp','snarl','rub'].map(name=>play(name,0,1,true))
+   gear=shifts.filter(speed=>v>speed).length
+   previous=now
+   shifted=lastHit=-1
+   pitch=p.boost||lit?1:0
+   braking=brake
+   bump=p.bump
+  }
+
+  const dt=Math.max(0,now-previous),power=p.boost||lit
+  previous=now
+  pitch+=((power?1:0)-pitch)*(1-Math.exp(-dt/(power?.24:.31)))
+  const before=gear
+  while(v>shifts[gear])gear++
+  while(gear&&v<shifts[gear-1]-4)gear--
+  if(gear!==before){
+   shifted=now
+   if(gear>before)play('bark',.083,1.06-.023*before)
+  }
+  if(brake&&!braking&&v>13)play('lift',.12)
+  braking=brake
+  if(p.bump>bump&&now-lastHit>.16){
+   play('hit',.32*Math.sqrt(p.bump),1.25)
+   lastHit=now
+  }
+  bump=p.bump
+
+  // Briefly lift between gears, then back off the rasp on long straights.
+  const age=now-shifted,shift=1-.42*clamp(1-age/.149,0,1)
+  const attack=1-.45*clamp((.174-age)/.11,0,1)
+  const load=now<0?0:brake?.22:1,vel=Math.min(60,v),cruise=clamp((v-49)/11,0,1)
+  const spin=base[gear]+(vel-(shifts[gear-1]||0))*slope[gear]
+  const variation=.006*Math.sin(now*2.19)+.004*Math.sin(now*4.35)
+  const rpm=spin+.164*pitch+variation-.052*(1-load)
+  const motor=shift*attack*(.43+.57*load)*clamp(v/6,0,1),surge=4*pitch*(1-pitch)
+  const [idle,rasp,snarl,tires]=engine
+  idle.tune(.044+.138*Math.exp(-v/14),.975*(.99+.34*load+vel*.011+.16*pitch))
+  rasp.tune(motor*(.176-.086*cruise+.009*pitch+.047*surge),rpm)
+  snarl.tune(.91*motor*(.079-.068*cruise+.047*surge+.002*pitch),rpm)
+  tires.tune(.143*p.slide,.86+.0038*v)
+ }
+}
+// Black hoop-wing car. Clip offsets and lengths are in 48 kHz frames.
+const {electricBank}=modules.samples
+const electricClips={
+ field:[5760,263731],rotor:[281011,189293],inverter:[481824,175324],
+ coil:[668668,261514],roadbed:[941702,174159],rub:[1127381,95080],
+ hit:[1233981,41856],jump:[1287357,20160],reverse:[1319037,20160]
+}
+async function createElectricAudio(ctx){
+ const {clamp,topSpeed}=modules.race
+ const buffer=await decode(ctx,electricBank)
+ const driving=new Set(),flashes=new Set()
+ const play=samplePlayer(ctx,buffer,electricClips,driving)
+ const flash=samplePlayer(ctx,buffer,electricClips,flashes)
+ const ease=x=>.5-.5*Math.cos(Math.PI*clamp(x,0,1))
+ let motor,previous,charge,braking,bump,lastHit,jumped=-Infinity
+
+ // Trigger once alongside the white flash. A landing can end the race or
+ // wreck the car immediately, so the jump has its own short lifetime.
+ function jump(way){
+  jumped=ctx.currentTime
+  flash(way<0?'reverse':'jump',.455)
+ }
+ function update(r,enabled,brake){
+  const p=r.player,now=r.time,v=p.v
+  if(!enabled||p.ultimate!=='teleport'){
+   for(const voice of flashes)voice.stop()
+   jumped=-Infinity
+  }
+  if(!enabled||p.ultimate!=='teleport'||r.done||p.respawnAt||p.finishTime!==null){
+   for(const voice of driving)voice.stop()
+   motor=null
+   return
+  }
+  const power=p.boost||p.ultimateEnd>0&&p.ultimateEnd>now
+  if(!motor){
+   motor=['field','rotor','inverter','roadbed','rub','coil','field'].map(name=>play(name,0,1,true))
+   previous=now
+   charge=power?1:0
+   braking=brake?1:0
+   bump=p.bump
+   lastHit=-Infinity
+  }
+  if(p.bump>bump&&now-lastHit>.16){
+   play('hit',.228*p.bump**.7,1.33)
+   lastHit=now
+  }
+  bump=p.bump
+  // Single-speed drive. Both speed bonuses wind up the same motor.
+  const dt=Math.max(0,now-previous)
+  previous=now
+  charge+=((power?1:0)-charge)*(1-Math.exp(-dt/.155))
+  braking+=((brake?1:0)-braking)*(1-Math.exp(-dt/.075))
+  const surge=power?4*charge*(1-charge):0
+  const road=Math.min(1,v/topSpeed),speed=road+.164*charge
+  const cruise=ease((road-.73)/.27),variation=.004*Math.sin(now*1.9)+.003*Math.sin(now*3.4)
+  // Make room for the jump, then bring the motor back at the same speed.
+  const level=.25+.75*ease((ctx.currentTime-jumped-.078)/.134)
+  const load=level*(1-.62*braking)
+  const [field,rotor,inverter,tires,slide,coil,glow]=motor
+  field.tune(level*(.143-.065*road+.012*charge),.66+.63*speed+variation)
+  rotor.tune(load*ease(v/9)*(.073-.038*cruise+.011*charge+.029*surge),.24+1.09*speed+variation)
+  inverter.tune(.023*ease((v-1)/14)*(1-.68*cruise)*load+level*(.008*charge+.026*surge+.029*braking),.36+.91*speed+variation)
+  tires.tune(level*(.066*road**1.4+.06*p.rumble),.58+.55*speed)
+  slide.tune(level*.124*p.slide,.91+.19*road)
+  coil.tune(load*ease(v/11)*(.104-.063*cruise+.021*charge+.065*surge)+level*.028*braking,.63+1.21*speed+variation)
+  glow.tune(load*ease((v-1)/14)*(.039-.025*cruise+.021*charge+.037*surge),1.32+2.42*speed+variation)
+ }
+ return {update,jump}
+}
+// All music and effects share one stereo mix, including warnings and Bloom.
+// The same pallor that drains the screen controls both fades.
+const buses=new WeakMap()
+function mix(ctx){
+ if(buses.has(ctx))return buses.get(ctx)
+ const input=ctx.createGain(),dry=ctx.createGain(),wet=ctx.createGain()
+ function send(from,to,level){
+  const gain=ctx.createGain()
+  gain.gain.value=level
+  from.connect(gain)
+  gain.connect(to)
+ }
+ function lowpass(from,hz){
+  const filter=ctx.createBiquadFilter()
+  filter.type='lowpass'
+  filter.frequency.value=hz
+  filter.Q.value=-3
+  from.connect(filter)
+  return filter
+ }
+ input.connect(dry)
+ dry.connect(ctx.destination)
+ wet.gain.value=0
+ wet.connect(ctx.destination)
+ const low=lowpass(input,510),deep=lowpass(low,350)
+ send(low,wet,.65)
+ send(deep,wet,.35)
+ for(const [seconds,level] of [[.073,.26],[.158,.13]]){
+  const echo=ctx.createDelay()
+  echo.delayTime.value=seconds
+  deep.connect(echo)
+  send(echo,wet,level)
+ }
+ let previous=0
+ function drain(amount){
+  if(previous===amount)return
+  previous=amount
+  const depth=.5-.5*Math.cos(Math.PI*amount)
+  dry.gain.setTargetAtTime(1-depth,ctx.currentTime,.009)
+  wet.gain.setTargetAtTime(.89*depth,ctx.currentTime,.009)
+ }
+ const bus={input,drain}
+ buses.set(ctx,bus)
+ return bus
+}
+
+const {boxBank}=modules.samples
+const boxClips={
+ flutter:[5760, 189600],
+ body:[206880, 189600],
+ scrap:[408000, 262100],
+ road:[681620, 171759],
+ rub:[864899, 96480],
+ flex:[972899, 54240],
+ impact:[1038659, 46560],
+ spill:[1096739, 52800],
+ zip:[1161059, 32160],
+ rip:[1204739, 56160],
+ snap:[1272419, 29280]
+}
+async function createBoxAudio(ctx){
+ const {clamp,topSpeed}=modules.race
+ const voices=new Set()
+ const play=samplePlayer(ctx,await decode(ctx,boxBank),boxClips,voices)
+ const ease=x=>.5-.5*Math.cos(Math.PI*clamp(x,0,1))
+ let loops,previous,charge,bump,lastHit,lastFlex,boost,active,braking,moving,fast
+ return function update(r,enabled,brake){
+  const p=r.player,now=r.time,v=p.v
+  if(!enabled||p.ultimate!=='drain'||p.respawnAt||p.finishTime!==null){
+   for(const voice of voices)voice.stop()
+   loops=null
+   return
+  }
+  const draining=p.ultimateEnd>0&&p.ultimateEnd>now
+  const power=p.boost||draining
+  if(!loops){
+   loops=['flutter','body','scrap','road','rub'].map(name=>play(name,0,1,true))
+   previous=now
+   charge=power?1:0
+   bump=p.bump
+   lastHit=lastFlex=-Infinity
+   boost=p.boost;active=draining;braking=brake;moving=v>0;fast=v>=35
+   if(now<0)play('flex',.096,.87,false,-.13)
+  }
+  if(p.bump>bump&&now-lastHit>.16){
+   play('impact',.336*p.bump**.7,1.08)
+   play('spill',.168*p.bump**.7,.88,false,.2)
+   lastHit=now
+  }
+  if(draining&&!active){
+   play('flex',.128,1.27,false,-.1)
+   play('rip',.184,.89)
+   play('snap',.233,.85,false,undefined,.37)
+  }else if(p.boost&&!boost){
+   play('flex',.112,1.28,false,.12)
+   play('zip',.104,1.32)
+  }else if(now-lastFlex>.45){
+   if(!moving&&v>0)play('flex',.136,1.13,false,.1)
+   else if(brake&&!braking&&v>5)play('flex',.112,.95,false,.15)
+   else if(boost&&!p.boost)play('flex',.072,.93,false,-.08)
+   else if(!fast&&v>=35)play('flex',.056,.91,false,-.12)
+  }
+  if((!moving&&v>0)||(brake&&!braking)||boost!==p.boost||(!fast&&v>=35))lastFlex=now
+  bump=p.bump;boost=p.boost;active=draining;braking=brake;moving=v>0;fast=v>=35
+  // Flaps speed up under load but settle into the road noise at cruise.
+  charge+=((power?1:0)-charge)*(1-Math.exp(-Math.max(0,now-previous)/.16))
+  previous=now
+  const speed=Math.min(1,v/topSpeed),run=ease(v/8),cruise=ease((speed-.65)/.35)
+  const rate=.31+.82*speed+.22*charge+.018*Math.sin(now*5)+.009*Math.sin(now*12)
+  const load=run*(brake?.45:1)
+  const [flutter,body,scrap,road,rub]=loops
+  flutter.tune(load*(.152-.072*cruise+.04*charge),rate)
+  body.tune(load*(.104-.04*cruise+.024*charge),rate*.705)
+  scrap.tune(.024+.016*run+.04*p.rumble+.024*charge+.048*p.slide,.52+.41*speed+.17*charge)
+  road.tune(.097*speed+.062*p.rumble,.48+.7*speed)
+  rub.tune(.11*p.slide,.84+.15*speed)
+ }
+}
+return {create,mix,createBoxAudio,createBloomAudio,createCoupeAudio,createElectricAudio}
+})();
