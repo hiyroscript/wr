@@ -43,7 +43,7 @@ function load(){
  modules.race={...modules.race,newRace:options=>{const r=newRace(options);races.push(r);return r}}
  modules.renderer={garage,makeRenderer:()=>view}
  const silent=()=>new Promise(()=>{})
- modules.music={mix:()=>({drain(){}}),createBoxAudio:silent,create:async()=>on=>sound.playing=on,createBloomAudio:silent,createCoupeAudio:silent,createElectricAudio:async()=>({update(){},jump(){}})}
+ modules.music={mix:()=>({drain(){}}),createGraphiteAudio:silent,createBoxAudio:silent,create:async()=>on=>sound.playing=on,createBloomAudio:silent,createCoupeAudio:silent,createElectricAudio:async()=>({update(){},jump(){}})}
  keyboard.AudioContext=class{state='running';constructor(){sound.contexts++}}
  Function('modules','document','window','performance','matchMedia','requestAnimationFrame','Path2D','innerWidth','innerHeight',script)(
   modules,document,keyboard,{now:()=>now},()=>({matches:false}),f=>frame=f,class{lineTo(){}closePath(){}},1280,720)

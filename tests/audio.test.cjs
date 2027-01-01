@@ -11,7 +11,7 @@ const halo=garage.indexOf('black hoop-wing car')
 const physics=html.slice(html.indexOf('modules.race='),html.indexOf('modules.motor='))
 const settle=()=>new Promise(resolve=>setImmediate(resolve))
 const advance=html.slice(html.indexOf('function advance(now,tap)'),html.indexOf('function frame(){',html.indexOf('function advance(now,tap)')))
-async function setup(truck,coupe,electric=false,box=false){
+async function setup(truck,coupe,electric=false,box=false,graphite){
  const started=[],decoded=[],panners=[]
  const outputs=[],filters=[]
  const ctx={
@@ -46,6 +46,7 @@ async function setup(truck,coupe,electric=false,box=false){
   race.rivals.length=0
   race.cars.length=1
  }
+ if(graphite)graphite(race).ultimate='oil'
  if(box)race.player.ultimate='drain'
  if(truck)truck(race).ultimate='bloom'
  if(coupe)coupe(race).ultimate='fire'
@@ -494,4 +495,55 @@ test('Drain crossfades the shared music and effects outputs with player pallor w
  assert.equal(wet.value,0)
  assert.equal(started.length,count)
  assert.ok(started.every(s=>!s.stopped))
+})
+
+test('graphite shifts and boosts but all three oil releases stay silent',async()=>{
+ const {race,started,update,toggleEffects}=await setup(null,null,false,false,r=>r.player)
+ const p=race.player
+ assert.equal(started.length,5)
+ const low=started[1]
+ race.time=1;p.v=18;update()
+ const track=started.at(-1)
+ race.time=2;p.v=21;update()
+ assert.ok(!started.at(-1).loop)
+ race.time=5;p.v=60;update()
+ const speed=low.playbackRate.value
+ p.boost=true;race.time=6;update()
+ assert.ok(low.playbackRate.value>speed)
+ p.boost=false;race.time=7;update()
+ const count=started.length
+ p.ultimateEnd=75
+ for(const time of [60,65,70]){
+  race.time=p.leakedAt=time
+  race.puddles.push({born:time,holder:null})
+  update()
+  assert.equal(started.length,count)
+ }
+ assert.ok(low.playbackRate.value>speed)
+ toggleEffects()
+ assert.ok(started.every(s=>s===track||s.stopped))
+})
+
+test('only the local pickup splashes, with tyre slip until dry and no replay on resume',async()=>{
+ const {race,started,update,toggleEffects}=await setup(null,null,false,false,r=>r.rivals[0])
+ const p=race.player
+ race.time=61;race.rivals[1].slick=66;update()
+ assert.equal(started.length,1)
+ p.slick=race.time;update()
+ assert.equal(started.length,1)
+ p.slick=66;update();update()
+ const [song,splash,slide]=started
+ assert.equal(started.length,3)
+ assert.ok(!splash.loop&&slide.loop&&slide.level.value>0)
+ toggleEffects()
+ assert.ok(splash.stopped&&slide.stopped&&!song.stopped)
+ toggleEffects()
+ assert.equal(started.length,4)
+ const resumed=started.at(-1)
+ assert.ok(resumed.loop)
+ race.time=63;p.slick=68;update();update()
+ assert.equal(started.length,5)
+ assert.equal(started.at(-1).offset,splash.offset)
+ race.time=68;update()
+ assert.ok(resumed.stopped)
 })
