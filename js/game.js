@@ -54,7 +54,7 @@ function seat(car,i){
 }
 function grid(){
  // A new grid starts a fresh song, even when restarting mid-draw.
- playMusic?.(false,true)
+ resetMusic()
  const n=garage.length,pick=Math.floor(Math.random()*n)
  flashedAt=-Infinity
  race=newRace({circuit:selected,level,wagon,sign,signal,cone,cart,horn});draw={t:0,stop:(spinTime>1?5:1)*n+pick,leads:shuffle(garage.slice(1).map((_,i)=>i+1)),at:-1}
@@ -97,6 +97,11 @@ const timeFormat=secs=>{
  return pad(Math.floor(hundredths/6000))+':'+pad(Math.floor(hundredths/100)%60)+'.'+pad(hundredths%100)
 }
 let context,playMusic,playBloom,playCoupe,electric,playBox,playGraphite,playHotRod,playTurtle,playClock,playRaider,playCloud,playHorn,musicOn=true,effectsOn=true
+const songs=new Map()
+function resetMusic(){
+ playMusic?.(false,true)
+ playMusic=null
+}
 function updateMusic(){
  if(!race)return
  const active=!paused&&!document.hidden&&!race.done
@@ -180,9 +185,8 @@ function updateMusic(){
   })
  }
  const duck=playBloom?.(race,driving,musicOn,effectsOn,brake)
- // City Grand Prix plays continuously from the car draw through GO.
- const city=race.circuit==='city'
- playMusic?.(musicOn&&active&&(city||!draw&&race.time>=0),race.done||!city&&!!draw,duck)
+ // Start during the draw. Only the car effects wait for the grid.
+ playMusic?.(musicOn&&active,race.done,duck)
 }
 function effectsState(on){
  effectsOn=on
@@ -217,12 +221,22 @@ function unlockAudio(){
   musicState(false);effectsState(false)
  })
  updateMusic()
- if(musicOn&&!playMusic){
-  playMusic=()=>{}
-  modules.music.create(context).then(ready=>{playMusic=ready;updateMusic()}).catch(error=>{
+ if(!musicOn||!race||playMusic)return
+ const circuit=race.circuit
+ if(!songs.has(circuit)){
+  songs.set(circuit,null)
+  modules.music.create(context,circuit).then(ready=>{
+   songs.set(circuit,ready)
+   // An earlier selection may finish decoding after a track change.
+   if(race.circuit===circuit){playMusic=ready;updateMusic()}
+  }).catch(error=>{
+   songs.delete(circuit)
    console.warn('Music unavailable',error)
-   musicState(false);music.disabled=true
+   if(race.circuit===circuit)musicState(false)
   })
+ }else if(songs.get(circuit)){
+  playMusic=songs.get(circuit)
+  updateMusic()
  }
 }
 function toggleMusic(){

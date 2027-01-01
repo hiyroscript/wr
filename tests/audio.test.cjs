@@ -9,10 +9,11 @@ const garage=Array.from(html.matchAll(/return \{name:'([^']+)',/g),m=>m[1])
 const halo=garage.indexOf('black hoop-wing car')
 
 const physics=html.slice(html.indexOf('modules.race='),html.indexOf('modules.motor='))
+// Only the full soundtrack loops for longer than 50 seconds.
+const soundtrack=started=>started.find(s=>s.loopEnd>50)
 const settle=()=>new Promise(resolve=>setImmediate(resolve))
 const advance=html.slice(html.indexOf('function advance(now,tap)'),html.indexOf('function frame(){',html.indexOf('function advance(now,tap)')))
-// Kumo keeps the countdown free of music, so the engine checks can count
-// each car's own sounds before GO.
+// Engine tests start on the countdown. Music tests can also start on the draw.
 const setup=(...cars)=>setupRace('kumo',false,...cars)
 async function setupRace(circuit,initialDraw,truck,coupe,electric=false,box=false,graphite,hotRod,turtle=false,clock,raider=false,cloud=false){
  const started=[],decoded=[],panners=[]
@@ -65,7 +66,7 @@ async function setupRace(circuit,initialDraw,truck,coupe,electric=false,box=fals
   const render=()=>{},clamp=modules.race.clamp
   let last=0,flashedAt
   ${advance}
-  return {tap(){advance(0,modules.race.activateUltimate)},unlockAudio,toggleMusic,toggleEffects,update({paused:p=false,draw:d=false,hidden=false,braking=false}={}){
+  return {resetMusic,tap(){advance(0,modules.race.activateUltimate)},unlockAudio,toggleMusic,toggleEffects,update({paused:p=false,draw:d=false,hidden=false,braking=false}={}){
    paused=p;draw=d;brake=braking;document.hidden=hidden;updateMusic()
   }}
  `)(modules,window,music,race,{setAttribute(){}})
@@ -79,7 +80,7 @@ test('electric drive follows speed and boost without shifts or a separate blast'
  assert.ok(halo>=0)
  const p=race.player,[field,rotor]=started,idle=field.playbackRate.value
  assert.equal(decoded.length,2)
- assert.equal(started.length,7)
+ assert.equal(started.length,8)
  race.time=0;update()
  const song=started.at(-1)
  race.time=5;p.v=60;update()
@@ -135,10 +136,11 @@ test('a muted jump and a respawn never trigger a delayed teleport',async()=>{
  assert.ok(started.every(s=>s.stopped))
 })
 
-test('City Grand Prix music starts at the draw and continues through the countdown and GO',async()=>{
- const {race,started,ctx,update,toggleMusic}=await setupRace('city',true)
+for(const circuit of ['city','kumo'])test(circuit+' starts music at the draw and continues through the countdown and GO',async()=>{
+ const {race,started,ctx,update,toggleMusic}=await setupRace(circuit,true)
  assert.equal(started.length,1)
  const song=started[0]
+ assert.equal(song.loopEnd-song.loopStart,(circuit==='kumo'?32:48)*4*60/132)
  assert.equal(song.offset,song.loopStart)
  ctx.currentTime=1
  update({draw:true})
@@ -167,12 +169,12 @@ test('City Grand Prix preserves the music position when interrupted during the d
  assert.equal(started[1].offset,started[0].loopStart+.5)
 })
 
-test('Kumo music loops for every car and starts only when racing',async()=>{
+test('Kumo music loops for every car without restarting at GO',async()=>{
  const {race,started,update}=await setup()
  assert.ok(garage.length>=10)
  update()
- race.time=0;update({draw:true});update({hidden:true});update({paused:true})
- assert.equal(started.length,0)
+ race.time=0;update()
+ assert.equal(started.length,1)
  for(const [model] of garage.entries()){
   race.player.model=model
   update()
@@ -185,7 +187,7 @@ test('Kumo music loops for every car and starts only when racing',async()=>{
 })
 
 test('pause, hiding and mute preserve the loop position, a fresh race restarts it',async()=>{
- const {race,started,ctx,update,toggleMusic}=await setup()
+ const {race,started,ctx,update,toggleMusic,resetMusic,unlockAudio}=await setup()
  race.time=1
  update()
  const {loopStart,loopEnd}=started[0]
@@ -205,7 +207,7 @@ test('pause, hiding and mute preserve the loop position, a fresh race restarts i
  race.done=false;update({draw:true});update()
  assert.equal(started.at(-1).offset,loopStart)
  ctx.currentTime+=3
- update({draw:true});update()
+ resetMusic();update({draw:true});unlockAudio();update()
  assert.equal(started.at(-1).offset,loopStart)
 })
 
@@ -235,7 +237,7 @@ test('muting during music decode stays muted and unmuting reuses the track',asyn
 test('the truck revs, slides and hits the rail without playing music for its own Bloom',async()=>{
  const {race,started,update,toggleEffects,toggleMusic}=await setup(r=>r.player)
  const p=race.player
- assert.equal(started.length,4)
+ assert.equal(started.length,5)
  const [idle,mid,high,tires]=started
  const idleSpeed=idle.playbackRate.value
  assert.ok(started.every(sound=>sound.loop))
@@ -288,7 +290,7 @@ test('Monster Luau ducks the same song only while the local rival is affected',a
  assert.equal(started.filter(s=>!s.stopped).length,2)
  for(const state of [{paused:true},{hidden:true},{draw:true}]){
   update(state)
-  assert.ok(started.every(s=>s.stopped))
+  assert.equal(started.filter(s=>!s.stopped).length,state.draw?1:0)
   update()
   assert.equal(started.filter(s=>!s.stopped).length,2)
  }
@@ -378,7 +380,7 @@ test('a traffic cone makes no sound of its own, from the moment it appears until
 test('coupe shifts, burbles on braking and uses pitch alone for boost',async()=>{
  const {race,started,update,toggleEffects}=await setup(null,r=>r.player)
  const p=race.player
- assert.equal(started.length,4)
+ assert.equal(started.length,5)
  const [idle,rasp,snarl,tires]=started
  const idleSpeed=idle.playbackRate.value
  race.time=1;p.v=14;update()
@@ -410,7 +412,7 @@ test('coupe ignition plays once, flames follow the blaze, and the main track sta
  const {race,started,panners,update,toggleMusic}=await setup(null,r=>r.player)
  const p=race.player
  p.v=60;race.time=59;update()
- const track=started.at(-1),count=started.length
+ const track=soundtrack(started),count=started.length
  race.time=p.ultimateStart=60;p.ultimateEnd=75;update()
  const ignition=started.at(-1)
  assert.equal(started.length,count+1)
@@ -491,9 +493,9 @@ test('a red warning can play over the truck and stops on mute, hiding, wreck or 
 test('cardboard flaps settle at speed, boost and Drain each trigger once, and mute stops all scraps',async()=>{
  const {race,started,update,toggleEffects,ctx}=await setup(null,null,false,true)
  const p=race.player,flutter=started[0]
- assert.equal(started.filter(s=>s.loop).length,5)
+ assert.equal(started.filter(s=>s.loop).length,6)
  race.time=2;p.v=20;update()
- const track=started.at(-1),gain=flutter.level.value,rate=flutter.playbackRate.value
+ const track=soundtrack(started),gain=flutter.level.value,rate=flutter.playbackRate.value
  race.time=5;p.v=60;update()
  const fast=flutter.playbackRate.value
  assert.ok(fast>rate&&flutter.level.value<gain)
@@ -540,10 +542,10 @@ test('Drain crossfades the shared music and effects outputs with player pallor w
 test('graphite shifts and boosts but all three oil releases stay silent',async()=>{
  const {race,started,update,toggleEffects}=await setup(null,null,false,false,r=>r.player)
  const p=race.player
- assert.equal(started.length,5)
+ assert.equal(started.length,6)
  const low=started[1]
  race.time=1;p.v=18;update()
- const track=started.at(-1)
+ const track=soundtrack(started)
  race.time=2;p.v=21;update()
  assert.ok(!started.at(-1).loop)
  race.time=5;p.v=60;update()
@@ -593,9 +595,9 @@ const hotRod=select=>setup(null,null,false,false,null,select)
 test('hot rod shifts, winds up for boost, and launches only on a successful second tap',async()=>{
  const {race,started,update,tap,toggleEffects}=await hotRod(r=>r.player)
  const p=race.player
- assert.equal(started.filter(s=>s.loop).length,5)
+ assert.equal(started.filter(s=>s.loop).length,6)
  race.time=5;p.v=56;update()
- const growl=started[1],fast=growl.playbackRate.value,song=started.at(-1)
+ const growl=started[1],fast=growl.playbackRate.value,song=soundtrack(started)
  p.boost=true;race.time=6;update()
  assert.ok(growl.playbackRate.value>fast)
  p.boost=false;race.time=59;update()
@@ -672,7 +674,7 @@ test('turtle winds up under boost, warns faster near expiry and pops once',async
  const {race,started,update,tap,toggleEffects}=await turtleAudio()
  const p=race.player,roll=started[0]
  race.time=1;update()
- const song=started.at(-1)
+ const song=soundtrack(started)
  p.v=60;race.time=4;update()
  const rate=roll.playbackRate.value
  p.boost=true;race.time=5;update()
@@ -728,9 +730,9 @@ const clockAudio=(select,turtle=false)=>setup(null,null,false,false,null,null,tu
 test('clock car flies continuously, boosts and brakes, with separate plant, pull and strike sounds',async()=>{
  const {race,started,update,tap,toggleEffects}=await clockAudio(r=>r.player)
  const p=race.player,[core,,,jet]=started,idle=core.playbackRate.value
- assert.equal(started.length,4)
+ assert.equal(started.length,5)
  race.time=5;p.v=60;update()
- const fast=core.playbackRate.value,song=started.at(-1)
+ const fast=core.playbackRate.value,song=soundtrack(started)
  assert.ok(fast>idle)
  race.time=6;p.boost=true;update()
  assert.ok(core.playbackRate.value>fast)
@@ -812,10 +814,10 @@ test('RC drive eases at cruise and follows boost, applied braking, sliding and h
  const {race,started,decoded,update,toggleEffects}=await raiderAudio()
  const p=race.player,[pinion,,,,rub,regen]=started
  assert.equal(decoded.length,2)
- assert.equal(started.filter(s=>s.loop).length,6)
+ assert.equal(started.filter(s=>s.loop).length,7)
  assert.equal(pinion.level.value,0)
  race.time=1;p.v=30;update()
- const song=started.at(-1),mid=pinion.level.value
+ const song=soundtrack(started),mid=pinion.level.value
  race.time=4;p.v=60;update()
  const fast=pinion.playbackRate.value
  assert.ok(pinion.level.value<mid)
@@ -932,4 +934,27 @@ test('horn plays once for each nearby wave and respects effects mute',async()=>{
  assert.ok(own.stopped)
  wave(race.player);update();toggleEffects()
  assert.equal(started.length,count+2)
+})
+
+test('late decoding cannot replace the chosen track and each song loads once',async()=>{
+ const pending={},events=[],loads=[]
+ const modules={music:{mix:()=>({drain(){}}),create(ctx,circuit){
+  loads.push(circuit)
+  return new Promise(resolve=>pending[circuit]=()=>resolve(on=>{if(on)events.push(circuit)}))
+ }}}
+ const race={circuit:'city',player:{},cars:[],time:-3}
+ const window={AudioContext:class{state='running'}}
+ const ui=Function('modules','window','race',`
+  const document={hidden:false},paused=false,draw=true,brake=false
+  ${controls}
+  return {unlockAudio,resetMusic}
+ `)(modules,window,race)
+ ui.unlockAudio()
+ ui.resetMusic();race.circuit='kumo';ui.unlockAudio()
+ pending.kumo();await settle()
+ pending.city();await settle()
+ assert.deepEqual(events,['kumo'])
+ ui.resetMusic();race.circuit='city';ui.unlockAudio()
+ assert.deepEqual(events,['kumo','city'])
+ assert.deepEqual(loads,['city','kumo'])
 })
