@@ -562,7 +562,7 @@ async function createHotRodAudio(ctx){
    if(shot&&(shot.hit||shot.burst)){
     const distance=Math.abs(gap(shot,p))
     if(shot.target===p&&shot.hit)rocket('boom',.493)
-    else if(distance<240)rocket('far',.23-.17*distance/240,.86)
+    else if(distance<240&&!(shot.target===p&&shot.burst===p.shieldHitAt))rocket('far',.23-.17*distance/240,.86)
    }
    shot=active
   }
@@ -647,5 +647,106 @@ async function createHotRodAudio(ctx){
   rub.tune(.132*p.slide,.89+.19*speed)
  }
 }
-return {create,mix,createHotRodAudio,createGraphiteAudio,createBoxAudio,createBloomAudio,createCoupeAudio,createElectricAudio}
+// Turtle car and shield. Sample offsets and lengths are in 48 kHz frames.
+const {turtleBank}=modules.samples
+const turtleClips={
+ roll:[5760,89280],churn:[106560,85440],air:[203520,174159],rub:[389199,96480],
+ tok:[497199,13440],tik:[522159,14400],swell:[548079,58560],pop:[618159,23040],
+ hit:[652719,41856],shield:[706095,44160],down:[761775,58560],
+ pulse:[831855,6240],fast:[849615,6240]
+}
+async function createTurtleAudio(ctx){
+ const {clamp,topSpeed,shielded}=modules.race
+ const effects=new Set()
+ const play=samplePlayer(ctx,await decode(ctx,turtleBank),turtleClips,effects)
+ const ease=x=>.5-.5*Math.cos(Math.PI*clamp(x,0,1))
+ const variants=[1,1.035/.83,.691/.83]
+ let engine,started,gear,boost,braking,bump,charge,previous,shifted,lastHit
+ let active,contact,variant=-1
+ function clack(rate){
+  play('tik',.094,rate)
+  play('tok',.055,rate*.9,false,undefined,.067)
+ }
+ function updateShield(p,now,up){
+  if(up&&!active&&now-p.ultimateStart<.25){
+   play('swell',.363,.9)
+   play('swell',.118,.61,false,undefined,.037)
+  }
+  if(up){
+   // Follow the shield's three blinks per second, then six in the final second.
+   // Only play the latest beat if a frame takes longer than a blink.
+   const left=p.ultimateEnd-now,fast=left<=1
+   const beat=fast?6:3
+   if(left<=3&&Math.ceil(left*beat)<Math.ceil((p.ultimateEnd-previous)*beat)){
+    play(fast?'fast':'pulse',fast?.119:.148)
+   }
+   if(left<=.81&&p.ultimateEnd-previous>.81)play('down',.103,1.34)
+  }else if(active)play('pop',.298,.76)
+  active=up
+  if(contact!==p.shieldHitAt){
+   contact=p.shieldHitAt
+   // All impacts share the same three pitches. Exclude the last one.
+   variant=variant<0?Math.floor(Math.random()*3):(variant+1+Math.floor(Math.random()*2))%3
+   play('shield',.5,variants[variant])
+   lastHit=now
+  }
+ }
+ return function update(r,enabled,brake){
+  const p=r.player,now=r.time,v=p.v,up=shielded(r)
+  if(!enabled||p.ultimate!=='shield'||p.respawnAt||p.finishTime!==null){
+   for(const voice of effects)voice.stop()
+   engine=null
+   active=up
+   contact=p.shieldHitAt
+   return
+  }
+  const power=p.boost||up
+  if(!engine){
+   engine=['roll','churn','air','rub'].map(name=>play(name,0,1,true))
+   if(now<0&&started!==p)clack(.75)
+   started=p
+   previous=now
+   shifted=lastHit=-Infinity
+   gear=v>46?2:v>26?1:0
+   boost=p.boost
+   braking=brake
+   bump=p.bump
+   charge=power?1:0
+  }
+  updateShield(p,now,up)
+  if(p.bump>bump&&now-lastHit>.16){
+   play('hit',.21*p.bump**.7,1.19)
+   play('tok',.125*p.bump**.7,.54,false,undefined,.026)
+   lastHit=now
+  }
+  bump=p.bump
+  if(previous<0&&now>=0)clack(.84)
+  else if(boost!==p.boost)clack(p.boost?.92:.79)
+  else if(brake&&!braking&&v>5)clack(.72)
+  boost=p.boost
+  braking=brake
+  charge+=((power?1:0)-charge)*(1-Math.exp(-Math.max(0,now-previous)/.175))
+  previous=now
+  const before=gear
+  if(v>46)gear=2
+  else if(v<22)gear=0
+  else if(v>26&&v<42)gear=1
+  if(gear>before){
+   shifted=now
+   play('tok',.084,gear===1?.754:.834)
+  }
+  const note=gear===0?Math.min(.61+v*.32/6,.93+(v-6)*.51/20):
+   gear===1?1.08+(v-26)*.51/20:1.29+(v-46)*.24/14
+  const rate=note+.23*charge-(brake?.15:0)+.009*Math.sin(now*4.1)+.005*Math.sin(now*8.5)
+  const speed=Math.min(1,v/topSpeed),run=ease(v/11),cruise=ease((v-49)/11)
+  const lift=1-.35*clamp(1-(now-shifted)/.14,0,1)
+  const load=lift*((1-.45*cruise)*(brake?.51:1)+.12*charge)
+  const [roll,churn,air,rub]=engine
+  roll.tune((.118+.055*run)*load,rate)
+  churn.tune((.076+.042*run)*load*(1-.24*cruise),rate*.942)
+  air.tune(.09*speed+.06*p.rumble,.5+.655*speed)
+  rub.tune(.113*p.slide,.79+.22*speed)
+ }
+}
+return {create,mix,createTurtleAudio,createHotRodAudio,createGraphiteAudio,createBoxAudio,createBloomAudio,createCoupeAudio,createElectricAudio}
 })();

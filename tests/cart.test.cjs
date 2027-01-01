@@ -179,6 +179,7 @@ both('a spinning car stays between the rails and on the road, wherever it is hit
 
 both('a raised shield stops it, and ghosts, blinking cars and wrecks let it through',circuit=>{
  const shield=hit(circuit,{model:turtle,...active});assert.ok(!shield.c.spinHit&&!shield.r.carts.length&&shield.c.v>55)
+ assert.equal(shield.c.shieldHitAt,shield.b.goneAt)
  const armed=hit(circuit,{model:turtle,ahead:20,...active,seconds:.9});assert.ok(armed.b.goneAt||armed.r.time<21)
  for(const more of [{model:cloud,ghost:true,...active},{blinkEnd:60,blinkStart:0}]){
   const a=hit(circuit,{...more,seconds:1.2});assert.ok(!a.c.spinHit,JSON.stringify(more))
