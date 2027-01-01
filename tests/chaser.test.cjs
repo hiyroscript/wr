@@ -3,7 +3,7 @@
 // tests/balance.cjs.
 const {test}=require('node:test')
 const assert=require('node:assert/strict')
-const {garage,fleet,named,game}=require('./race.cjs')
+const {garage,fleet,named,game,drawing}=require('./race.cjs')
 const {newRace,step,seat,road,gap,rank,mind,judge,ponder,intelligence,floating,bubbleRows,bubbleLanes,refilling,lapLength,topSpeed,finish,loopStart,cooldown,ultimateDuration,teleportDistance,activateUltimate,aim,onOil,onFire,shielded,summon,canSummon,presence,flash,beacon,chaserWarning,chaserSpeed}=game
 const wagon=fleet[0],coupe=named('red coupe'),halo=named('black hoop-wing car'),truck=named('flower monster truck'),turtle=named('turtle car'),cloud=named('cloud car'),gray=named('graphite sports car'),violet=garage.findIndex(c=>c.ultimate==='autopilot'),box=garage.findIndex(c=>c.ultimate==='drain'),clock=garage.findIndex(c=>c.ultimate==='sword'),hotrod=garage.findIndex(c=>c.ultimate==='missile'),oily=garage.findIndex(c=>c.ultimate==='oil')
 const hz=120,tick=1/hz,behind=8,arriving=.5,departing=.9
@@ -19,7 +19,7 @@ function place(c,s,x=c.x,v=c.v){
 // A race with the given cars on the road and everybody else far behind, all without a
 // driver and none of them with an ultimate to come. Nobody can take a bubble by accident.
 function scene(circuit,spots,{time=20,bubbles=false,seed=1}={}){
- const r=newRace({circuit,seed,wagon})
+ const r=newRace({circuit,seed,wagon,sign:garage.sign})
  r.time=time
  if(!bubbles)r.bubbles=[]
  r.cars.forEach((c,i)=>{
@@ -56,23 +56,25 @@ function seedFor(level,key,sound,circuit,pick=()=>true){
 }
 // Four CPU drivers, and nobody who stands about at the start.
 function field(circuit,level,seed){
- const r=newRace({circuit,level,seed,wagon}),p=r.player
+ const r=newRace({circuit,level,seed,wagon,sign:garage.sign}),p=r.player
  r.cars.forEach((c,i)=>seat(c,(seed*3+i*(1+seed%3))%garage.length))
  p.mind=mind(intelligence[level].units,seed+7919*3,circuit)
  r.player={...p,s:-1e4,mind:null};r.rivals=r.cars.slice()
  return r
 }
 
-both('second, third and fourth place get the item and first place does not, player and CPU alike',circuit=>{
+both('second, third and fourth place can get it and first place cannot, player and CPU alike',circuit=>{
+ // The luck of the draw is on its side here. Whoever cannot get it has a stop sign.
+ const seed=drawing('chaser')
  for(const row of bubbleRows)for(const place of [1,2,3,4])for(const i of [0,2]){
   const spots=[0,1,2,3].map(j=>({s:j===i?row-6:0}))
   let ahead=place-1
   spots.forEach((q,j)=>{if(j!==i)q.s=ahead-->0?row+200+40*j:row-300-40*j})
-  const r=scene(circuit,spots,{bubbles:true}),c=r.cars[i]
+  const r=scene(circuit,spots,{bubbles:true,seed}),c=r.cars[i]
   run(r,.3)
   assert.equal(rank(r,c),place)
   assert.equal(r.bubbles.filter(b=>!floating(r,b)).length,1,'the bubble pops either way')
-  assert.deepEqual(r.cars.map(q=>q.item),r.cars.map(q=>q===c&&place>1?'chaser':null),`${row} ${place} ${i}`)
+  assert.deepEqual(r.cars.map(q=>q.item),r.cars.map(q=>q!==c?null:place>1?'chaser':'sign'),`${row} ${place} ${i}`)
  }
  // Whoever has finished gets nothing either.
  const r=scene(circuit,[{s:finish+894},{s:finish+1500}],{bubbles:true})
@@ -80,29 +82,30 @@ both('second, third and fourth place get the item and first place does not, play
  run(r,.3);assert.ok(r.cars.every(c=>!c.item))
  // Once the winner is home, the next one counts as first, and so on.
  for(const home of [1,2])for(const ahead of [false,true]){
-  const row=2*lapLength+bubbleRows[0],spots=[0,1,2,3].map(i=>i<home?{s:finish+300-40*i}:i===home?{s:row-6}:{s:ahead&&i===home+1?row+200:row-300-40*i}),r=scene(circuit,spots,{bubbles:true}),c=r.cars[home]
+  const row=2*lapLength+bubbleRows[0],spots=[0,1,2,3].map(i=>i<home?{s:finish+300-40*i}:i===home?{s:row-6}:{s:ahead&&i===home+1?row+200:row-300-40*i}),r=scene(circuit,spots,{bubbles:true,seed}),c=r.cars[home]
   for(const q of r.cars.slice(0,home))Object.assign(q,{finishTime:19,recorded:true})
   // Nobody sees the player finish, so another car sits in for it.
   r.player={...r.player,s:-1e4,finishTime:null,recorded:false}
   run(r,.3)
-  assert.equal(r.bubbles.filter(b=>!floating(r,b)).length,1);assert.equal(c.item,ahead?'chaser':null,`${home} ${ahead}`)
+  assert.equal(r.bubbles.filter(b=>!floating(r,b)).length,1);assert.equal(c.item,ahead?'chaser':'sign',`${home} ${ahead}`)
  }
 })
 
 both('nobody gets a second one while one is held or on the road, and it is there again afterwards',circuit=>{
- const row=bubbleRows[0],r=scene(circuit,[{},{s:2000},{s:row-6,x:-4.3},{s:row-6,x:4.3}],{bubbles:true}),[p,,a,b]=r.cars
- // Car C drives through a free bubble. Does it get the item?
+ const row=bubbleRows[0],r=scene(circuit,[{},{s:2000},{s:row-6,x:-4.3},{s:row-6,x:4.3}],{bubbles:true,seed:drawing('chaser',12)}),[p,,a,b]=r.cars
+ // Car C drives through a free bubble. Does it get the Racer Chaser? It has no use for a sign.
  const grab=c=>{
+  if(c.item==='sign')c.item=null
   for(const q of r.bubbles)q.backAt=q.takenAt=-refilling
   place(c,row-6,0,55);run(r,.25)
-  assert.ok(r.bubbles.some(q=>q.by===c&&!floating(r,q)));place(c,-700,0,55)
-  return !!c.item
+  assert.ok(r.bubbles.some(q=>q.by===c&&!floating(r,q))&&c.item);place(c,-700,0,55)
+  return c.item==='chaser'
  }
  // Two at the same moment: one of them has it.
  run(r,.3);assert.equal(r.bubbles.filter(q=>!floating(r,q)).length,2)
- assert.equal(r.cars.filter(c=>c.item).length,1)
- const [first,second]=a.item?[a,b]:[b,a]
- assert.ok(!grab(second)&&!grab(p)&&first.item)
+ assert.equal(r.cars.filter(c=>c.item==='chaser').length,1)
+ const [first,second]=a.item==='chaser'?[a,b]:[b,a]
+ assert.ok(!grab(second)&&!grab(p)&&first.item==='chaser')
  // It is on the road, and then on its way out.
  assert.ok(summon(r,first)&&!first.item)
  assert.ok(!grab(second)&&!grab(first))
@@ -115,7 +118,7 @@ both('nobody gets a second one while one is held or on the road, and it is there
  place(r.cars[1],finish-100);run(r,.1)
  assert.ok(second.finishTime!==null&&!second.item)
  for(const q of r.bubbles)q.backAt=q.takenAt=-refilling
- place(p,2*lapLength+row-6);run(r,.25);assert.ok(p.item)
+ p.item=null;place(p,2*lapLength+row-6);run(r,.25);assert.equal(p.item,'chaser')
 })
 
 both('a wreck does not cost the item, and only a racer on the road behind the leader can summon',circuit=>{
@@ -378,7 +381,7 @@ both('the end of a race takes the item and the Racer Chaser away, and a new one 
  q.item='chaser';summon(r,q);z.item='chaser'
  run(r,.3);assert.ok(r.done&&!r.chaser&&r.cars.every(c=>!c.item))
  const fresh=newRace({circuit,wagon});assert.ok(!fresh.chaser&&fresh.cars.every(c=>!c.item))
- // Without the police wagon the bubbles are empty.
+ // Without the police wagon there is none in the bubbles, see earn().
  const bare=newRace({circuit});assert.equal(bare.wagon,null)
  assert.equal(p.finishTime!==null,true)
 })

@@ -114,7 +114,7 @@ test('the police wagon is in the game, but no racer can get it',()=>{
  }
 })
 
-test('the stop sign is in the game, as tall as in its large drawing, but on no track yet',()=>{
+test('the stop sign is as tall as in its large drawing, and no car',()=>{
  const {sign}=garage,{data,indices}=sign.shell
  // Both car painters know it, and it fits them: 40 paints, and corners that a 16 bit index can reach.
  assert.match(html,/sign=createStopSign\(\),models=\[\.\.\.garage,sword,missile,\.\.\.fleet,sign\]/)
@@ -135,7 +135,6 @@ test('the stop sign is in the game, as tall as in its large drawing, but on no t
  assert.ok(ratio>2.1&&ratio<2.3,`${ratio}`)
  // It is no car, so nobody can draw it.
  assert.ok(![...garage,...fleet].includes(sign)&&named(sign.name)<0)
- assert.ok(!html.includes('indexOf(sign)'))
 })
 
 test('every hitbox follows the outline of its own car',()=>{
