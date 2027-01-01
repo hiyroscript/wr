@@ -279,6 +279,52 @@ const checks={
    await close()
   })))
  },
+ async 'a Red Light hangs a traffic light in front of everybody but its user, and flowers cover it, on both tracks'(browser){
+  await Promise.all(['city','kumo'].flatMap(track=>[false,true].map(async plain=>{
+   const {p,close}=await staged(browser,track,{width:640,height:400},plain)
+   for(const s of [300,1700]){
+    const f=await p.evaluate(s=>{
+     const {race:r,view,seat,road}=window.peek(),canvas=document.getElementById('world'),copy=document.createElement('canvas').getContext('2d',{willReadFrequently:true}),p=r.player
+     const place=(c,s,x=0)=>{const {angle}=road(s);Object.assign(c,{s,x,v:0,heading:angle,course:angle,view:angle,flame:0,ultimateEnd:0,petals:0,pallor:0,light:null})}
+     seat(p,6);place(p,s);r.rivals.forEach((c,k)=>place(c,k?s-600-40*k:s+12,k?0:-3));r.time=50;r.bubbles=[];r.signs=[]
+     const shot=()=>{
+      view.draw(r,null);copy.canvas.width=canvas.width;copy.canvas.height=canvas.height;copy.drawImage(canvas,0,0)
+      return copy.getImageData(0,0,canvas.width,canvas.height).data
+     }
+     // How many pixels the lights change that are SINCE seconds old, how much in all, and how
+     // many of them are red, yellow or green. WHO has one in front of the car.
+     const look=(since,tone,who,petals=0)=>{
+      p.petals=petals;r.light=null;r.cars.forEach(c=>c.light=null);const off=shot()
+      r.light={by:r.rivals[2],born:50-since};for(const c of who)c.light=tone
+      const on=shot(),out={n:0,much:0,red:0,yellow:0,green:0}
+      for(let k=0;k<on.length;k+=4){
+       const [a,b,c]=[on[k],on[k+1],on[k+2]],d=Math.abs(a-off[k])+Math.abs(b-off[k+1])+Math.abs(c-off[k+2])
+       if(d<12)continue
+       out.n++;out.much+=d
+       if(a>200&&b<150&&c<150)out.red++
+       if(a>200&&b>170&&c<120)out.yellow++
+       if(b>180&&a<160&&c<140)out.green++
+      }
+      return out
+     }
+     const [q]=r.rivals
+     return {new:look(0,'green',[p]),half:look(.25,'green',[p]),green:look(2,'green',[p]),yellow:look(5,'yellow',[p]),red:look(8,'red',[p]),going:look(9.4,'over',[p]),gone:look(9.8,'over',[p]),
+      mine:look(8,'red',[]),rival:look(8,'red',[q]),covered:look(8,'red',[p],1)}
+    },s)
+    const what=`${track} ${plain} ${s} ${JSON.stringify(f)}`
+    assert.ok(f.new.n===0&&f.gone.n===0&&f.mine.n===0,what)
+    for(const tone of ['red','yellow','green'])assert.ok(f[tone].n>900&&f[tone][tone]>60&&['red','yellow','green'].every(t=>t===tone||f[tone][t]<.3*f[tone][tone]),tone+' '+what)
+    assert.ok(f.half.much>.2*f.green.much&&f.half.much<.8*f.green.much&&f.going.much>.1*f.red.much&&f.going.much<.8*f.red.much,what)
+    assert.ok(f.rival.n>150&&f.rival.red>8&&f.rival.n<f.red.n,what)
+    assert.ok(f.covered.much<.12*f.red.much,what)
+    if(s===300){
+     await p.evaluate(()=>{const {race:r,view}=window.peek();r.player.petals=0;r.light={by:r.rivals[2],born:42};for(const c of r.cars)if(c!==r.rivals[2])c.light='red';view.draw(r,null)})
+     await picture(p,`red light ${track}${plain?' plain':''}`)
+    }
+   }
+   await close()
+  })))
+ },
  async 'boost lights up every car, the rivals as well, on both tracks'(browser){
   await Promise.all(['city','kumo'].map(async track=>{
    const {p,close}=await staged(browser,track)
@@ -357,8 +403,8 @@ const checks={
  const run=async([name,check])=>{
   try{await check(browser);console.log('ok   ',name)}catch(error){bad++;console.log('FAIL ',name,'\n',error.stack)}
  }
- // The last four keep the machine so busy that they would slow the gestures in the others.
- const all=Object.entries(checks),busy=all.splice(-4)
+ // The last five keep the machine so busy that they would slow the gestures in the others.
+ const all=Object.entries(checks),busy=all.splice(-5)
  await Promise.all(all.map(run))
  for(const check of busy)await run(check)
  await browser.close();process.exitCode=bad?1:0
