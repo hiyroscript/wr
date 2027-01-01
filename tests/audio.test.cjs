@@ -11,7 +11,7 @@ const halo=garage.indexOf('black hoop-wing car')
 const physics=html.slice(html.indexOf('modules.race='),html.indexOf('modules.motor='))
 const settle=()=>new Promise(resolve=>setImmediate(resolve))
 const advance=html.slice(html.indexOf('function advance(now,tap)'),html.indexOf('function frame(){',html.indexOf('function advance(now,tap)')))
-async function setup(truck,coupe,electric=false,box=false,graphite){
+async function setup(truck,coupe,electric=false,box=false,graphite,hotRod){
  const started=[],decoded=[],panners=[]
  const outputs=[],filters=[]
  const ctx={
@@ -46,6 +46,7 @@ async function setup(truck,coupe,electric=false,box=false,graphite){
   race.rivals.length=0
   race.cars.length=1
  }
+ if(hotRod)hotRod(race).ultimate='missile'
  if(graphite)graphite(race).ultimate='oil'
  if(box)race.player.ultimate='drain'
  if(truck)truck(race).ultimate='bloom'
@@ -546,4 +547,82 @@ test('only the local pickup splashes, with tyre slip until dry and no replay on 
  assert.equal(started.at(-1).offset,splash.offset)
  race.time=68;update()
  assert.ok(resumed.stopped)
+})
+
+const hotRod=select=>setup(null,null,false,false,null,select)
+
+test('hot rod shifts, winds up for boost, and launches only on a successful second tap',async()=>{
+ const {race,started,update,tap,toggleEffects}=await hotRod(r=>r.player)
+ const p=race.player
+ assert.equal(started.filter(s=>s.loop).length,5)
+ race.time=5;p.v=56;update()
+ const growl=started[1],fast=growl.playbackRate.value,song=started.at(-1)
+ p.boost=true;race.time=6;update()
+ assert.ok(growl.playbackRate.value>fast)
+ p.boost=false;race.time=59;update()
+ const count=started.length
+ race.time=60;tap();update()
+ assert.ok(p.armed)
+ for(const q of race.rivals)q.ghost=true
+ tap();update()
+ assert.equal(started.length,count)
+ race.rivals[0].ghost=false
+ tap();update();update()
+ const launch=started.at(-1)
+ assert.equal(started.length,count+1)
+ assert.ok(!launch.loop)
+ race.missiles[0].hit=true;race.missiles=[]
+ update();update()
+ assert.ok(launch.stopped)
+ assert.equal(started.length,count+2)
+ toggleEffects()
+ assert.ok(started.every(s=>s===song||s.stopped))
+})
+
+test('incoming rocket follows the local warning, dives again after a miss and hits once through respawn',async()=>{
+ const {race,started,update,panners,toggleEffects}=await hotRod(r=>r.rivals[0])
+ const p=race.player,owner=race.rivals[0]
+ race.time=61;p.s=3601;p.x=0
+ const m={owner,target:race.rivals[1],since:60,misses:0,x:-2,s:-100}
+ race.missiles=[m];update()
+ assert.equal(started.length,1)
+ m.target=p;update()
+ const warning=started.at(-1)
+ assert.ok(warning.loop&&panners[0].value<0)
+ m.s=-10;m.x=2;update()
+ const dive=started.at(-1)
+ assert.ok(!dive.loop&&dive.level.value>0&&panners[0].value>0)
+ m.misses++;m.since=race.time;update()
+ assert.ok(dive.stopped)
+ race.time+=.7;update()
+ const again=started.at(-1)
+ assert.notEqual(again,dive)
+ assert.equal(again.offset,dive.offset)
+ m.hit=true;race.missiles=[];p.respawnAt=race.time+1
+ update();update()
+ assert.ok(warning.stopped&&again.stopped)
+ const boom=started.at(-1)
+ assert.ok(!boom.stopped&&!boom.loop&&boom.level.value>.4)
+ toggleEffects()
+ assert.ok(boom.stopped)
+})
+
+test('a paused missile resumes without another launch, a burst ends the warning and mute stays silent',async()=>{
+ const {race,started,update,toggleEffects}=await hotRod(r=>r.player)
+ const p=race.player,q=race.rivals[0]
+ race.time=61;update()
+ const m={owner:p,target:q,called:true,since:61,misses:0,s:p.s-8,x:0}
+ race.missiles=[m];update()
+ const launch=started.at(-1)
+ update({paused:true});update()
+ assert.ok(launch.stopped)
+ assert.equal(started.filter(s=>s.offset===launch.offset).length,1)
+ m.burst=61.2;race.time=61.2;update()
+ const burst=started.at(-1)
+ assert.ok(!burst.loop&&burst.level.value<.4)
+ toggleEffects()
+ const count=started.length
+ race.missiles=[];update()
+ assert.ok(burst.stopped)
+ assert.equal(started.length,count)
 })

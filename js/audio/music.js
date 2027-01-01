@@ -531,5 +531,121 @@ async function createGraphiteAudio(ctx){
   rub.tune(.12*p.slide,.86+.21*speed)
  }
 }
-return {create,mix,createGraphiteAudio,createBoxAudio,createBloomAudio,createCoupeAudio,createElectricAudio}
+// Blue hot rod. Sample offsets and lengths are in 48 kHz frames.
+const {hotRodBank}=modules.samples
+const hotRodClips={
+ idle:[5760,144480],growl:[161760,112799],bark:[286079,14211],
+ air:[311810,174159],rub:[497489,96480],starter:[605489,35040],
+ gear:[652049,29040],boom:[692609,73680],hit:[777809,41856],
+ launch:[831185,120960],far:[963665,73680],jet:[1048865,83760],dive:[1144145,73440]
+}
+async function createHotRodAudio(ctx){
+ const {clamp,topSpeed,gap}=modules.race
+ const driving=new Set(),rockets=new Set()
+ const buffer=await decode(ctx,hotRodBank)
+ const play=samplePlayer(ctx,buffer,hotRodClips,driving)
+ const rocket=samplePlayer(ctx,buffer,hotRodClips,rockets)
+ const ease=x=>.5-.5*Math.cos(Math.PI*clamp(x,0,1))
+ const shifts=[23,40,55]
+ let engine,previous,gear,shifted,charge,boost,braking,bump,lastHit,started
+ let shot,launch,warning,dive,passes,announced
+
+ // Only a successful second tap creates a missile. Keep its reference through
+ // the hit frame, when fly() removes it from the race and the target wrecks.
+ function updateRocket(r,p){
+  const active=r.missiles.find(m=>!m.burst&&(m.owner===p||m.target===p))
+  if(shot!==active){
+   launch?.stop()
+   warning?.stop()
+   dive?.stop()
+   launch=warning=dive=null
+   if(shot&&(shot.hit||shot.burst)){
+    const distance=Math.abs(gap(shot,p))
+    if(shot.target===p&&shot.hit)rocket('boom',.493)
+    else if(distance<240)rocket('far',.23-.17*distance/240,.86)
+   }
+   shot=active
+  }
+  if(!shot)return
+  if(shot.owner===p){
+   if(announced!==shot&&shot.called&&r.time-shot.since<.25)launch=rocket('launch',1/1.8)
+   announced=shot
+   return
+  }
+  // Match the rear glow, including its lateral position and 70 m approach.
+  const distance=Math.abs(gap(shot,p)),near=ease(1-distance/70)
+  const side=clamp((shot.x-p.x)*.15,-.5,.5),age=r.time-shot.since
+  if(!warning)warning=rocket('jet',0,1,true,side)
+  if(passes!==shot.misses){
+   dive?.stop()
+   dive=null
+   passes=shot.misses
+  }
+  const returning=shot.misses>0&&age<.6
+  if(!returning&&!dive&&distance<78)dive=rocket('dive',0,1,false,side)
+  const gain=(.126+.186*near)*ease(age*6)
+  const approach=dive?ease((78-distance)/22):0
+  warning.tune(gain*(1-.85*approach),.98+.28*near,side)
+  dive?.tune(gain*approach,1+.22*near,side)
+ }
+
+ return function update(r,enabled,brake){
+  const p=r.player,now=r.time,v=p.v
+  if(!enabled){
+   for(const voice of rockets)voice.stop()
+   shot=launch=warning=dive=null
+   announced=r.missiles.find(m=>m.owner===p&&!m.burst)
+  }else updateRocket(r,p)
+  if(!enabled||p.ultimate!=='missile'||p.respawnAt||p.finishTime!==null){
+   for(const voice of driving)voice.stop()
+   engine=null
+   return
+  }
+  const power=p.boost||p.ultimateEnd>0&&p.ultimateEnd>now
+  if(!engine){
+   engine=['idle','growl','bark','air','rub'].map(name=>play(name,0,1,true))
+   if(now<0&&started!==p)play('starter',.143,.91)
+   started=p
+   previous=now
+   gear=shifts.filter(limit=>v>limit).length
+   shifted=lastHit=-Infinity
+   charge=power?1:0
+   boost=p.boost
+   braking=brake
+   bump=p.bump
+  }
+  charge+=((power?1:0)-charge)*(1-Math.exp(-Math.max(0,now-previous)/.18))
+  previous=now
+  const before=gear
+  while(v>shifts[gear])gear++
+  while(gear&&v<shifts[gear-1]-4)gear--
+  if(gear>before){
+   shifted=now
+   play('gear',.119,1.78+.008*shifts[before])
+  }
+  if(boost&&!p.boost)play('gear',.11,1.35)
+  else if(brake&&!braking&&v>13)play('gear',.112,1.16)
+  if(p.bump>bump&&now-lastHit>.16){
+   play('hit',.31*Math.sqrt(p.bump),.88)
+   lastHit=now
+  }
+  bump=p.bump
+  boost=p.boost
+  braking=brake
+  const speed=Math.min(1,v/topSpeed),run=ease(v/11),cruise=ease((v-51)/9)
+  const note=gear===0?Math.min(48+53*v/6,101+(v-6)*99/17):
+   gear===1?123+(v-23)*82/17:
+   gear===2?127+(v-40)*5:147+(v-55)*1.8
+  const rpm=note+20*charge-(brake?18:0)+1.4*Math.sin(now*2.4)+.93*Math.sin(now*6.2)
+  const lift=1-.41*clamp(1-(now-shifted)/.16,0,1)
+  const load=lift*((1-.49*cruise)*(brake?.47:1)+.105*charge)
+  const [idle,growl,bark,air,rub]=engine
+  idle.tune(.14-.086*run-.02*cruise,.87+.006*rpm)
+  growl.tune((.108+.056*run)*load,rpm/134)
+  bark.tune((.042+.081*ease((rpm-90)/100))*run*load,rpm/178)
+  air.tune(.079*speed+.068*p.rumble,.48+.72*speed)
+  rub.tune(.132*p.slide,.89+.19*speed)
+ }
+}
+return {create,mix,createHotRodAudio,createGraphiteAudio,createBoxAudio,createBloomAudio,createCoupeAudio,createElectricAudio}
 })();
