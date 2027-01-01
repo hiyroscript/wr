@@ -12,7 +12,8 @@ const halo=garage.indexOf('black hoop-wing car')
 
 const physics=html.slice(html.indexOf('modules.race='),html.indexOf('modules.motor='))
 const settle=()=>new Promise(resolve=>setImmediate(resolve))
-async function setup(truck,coupe){
+const advance=html.slice(html.indexOf('function advance(now,tap)'),html.indexOf('function frame(){',html.indexOf('function advance(now,tap)')))
+async function setup(truck,coupe,electric=false){
  const started=[],decoded=[],panners=[]
  const ctx={
   state:'running',currentTime:0,
@@ -32,14 +33,22 @@ async function setup(truck,coupe){
  const music={setAttribute(name,value){this[name]=value}}
  const race=modules.race.newRace()
  race.time=-1
- race.player.model=halo
+ if(electric){
+  race.player.model=halo
+  race.player.ultimate='teleport'
+  race.rivals.length=0
+  race.cars.length=1
+ }
  if(truck)truck(race).ultimate='bloom'
  if(coupe)coupe(race).ultimate='fire'
  const ui=Function('modules','window','music','race','effects',`
   const document={hidden:false}
   let paused=false,draw=false,brake=false
   ${controls}
-  return {unlockAudio,toggleMusic,toggleEffects,update({paused:p=false,draw:d=false,hidden=false,braking=false}={}){
+  const render=()=>{},clamp=modules.race.clamp
+  let last=0,flashedAt
+  ${advance}
+  return {tap(){advance(0,modules.race.activateUltimate)},unlockAudio,toggleMusic,toggleEffects,update({paused:p=false,draw:d=false,hidden=false,braking=false}={}){
    paused=p;draw=d;brake=braking;document.hidden=hidden;updateMusic()
   }}
  `)(modules,window,music,race,{setAttribute(){}})
@@ -48,21 +57,65 @@ async function setup(truck,coupe){
  return {race,started,decoded,ctx,music,panners,...ui}
 }
 
-test('the black car drives, boosts and teleports with only the music playing',async()=>{
- const {race,started,decoded,update,toggleMusic}=await setup()
+test('electric drive follows speed and boost without shifts or a separate blast',async()=>{
+ const {race,started,decoded,update,toggleMusic,toggleEffects}=await setup(null,null,true)
  assert.ok(halo>=0)
+ const p=race.player,[field,rotor]=started,idle=field.playbackRate.value
+ assert.equal(decoded.length,2)
+ assert.equal(started.length,7)
  race.time=0;update()
- race.player.v=40;update()
- race.player.boost=true;update()
- race.player.ultimateEnd=16;update()
- race.player.warpedAt=1;update()
- assert.equal(decoded.length,1)
- assert.equal(started.length,1)
- assert.equal(started[0].buffer,decoded[0])
+ const song=started.at(-1)
+ race.time=5;p.v=60;update()
+ const speed=rotor.playbackRate.value
+ assert.ok(field.playbackRate.value>idle)
+ p.boost=true;race.time=5.5;update()
+ assert.ok(rotor.playbackRate.value>speed)
+ assert.equal(started.length,8)
  toggleMusic()
- race.player.warpedAt=2;update()
- assert.ok(started[0].stopped)
- assert.equal(started.length,1)
+ assert.ok(song.stopped&&!rotor.stopped)
+ p.slide=1;p.bump=.8;update({braking:true})
+ assert.ok(started[4].level.value>0&&!started.at(-1).loop)
+ toggleEffects()
+ assert.ok(started.every(s=>s.stopped))
+})
+
+test('only the jump fires a cue, and the sword selects the reverse sound',async()=>{
+ async function check(reverse){
+  const {race,started,update,tap,toggleEffects}=await setup(null,null,true)
+  const p=race.player,from=p.s
+  race.time=60;update()
+  const count=started.length
+  if(reverse)race.sword={holder:p,stuck:true}
+  tap()
+  if(!reverse){
+   assert.ok(p.canTeleport)
+   assert.equal(started.length,count)
+   race.time=62;tap()
+  }
+  assert.equal(p.s-from,reverse?-30:30)
+  const flash=started.at(-1)
+  assert.ok(!flash.loop)
+  tap();update()
+  assert.equal(started.length,count+1)
+  update({paused:true});assert.ok(flash.stopped)
+  update()
+  assert.equal(started.filter(s=>!s.loop).length,1)
+  toggleEffects()
+  assert.ok(started.every(s=>s.loop||s.stopped))
+  return flash.offset
+ }
+ assert.notEqual(await check(false),await check(true))
+})
+
+test('a muted jump and a respawn never trigger a delayed teleport',async()=>{
+ const {race,started,update,tap,toggleEffects}=await setup(null,null,true)
+ race.time=60;update()
+ toggleEffects();tap();tap();toggleEffects()
+ race.player.respawnAt=61;update()
+ race.player.respawnAt=0;race.player.warpedAt=-9;update()
+ assert.ok(started.every(s=>s.loop))
+ race.done=true;update()
+ assert.ok(started.every(s=>s.stopped))
 })
 
 test('music loops for every car and starts only when racing',async()=>{
