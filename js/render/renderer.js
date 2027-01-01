@@ -22,6 +22,7 @@ const {createMissile}=modules.missile
 const {createSignal}=modules.signal
 const {createStopSign}=modules.stopsign
 const {createCone}=modules.cone
+const {createHorn}=modules.horn
 const {measure,enclose}=modules.hitbox
 const {draw:drawBubble,drawMark,prepare:prepareBubbles}=modules.bubble
 // Every car in the draw. A driver's MODEL is an index into this list. PIPES
@@ -43,13 +44,14 @@ for(const car of [...garage,...fleet])car.crown=crown(car)
 // the missile after the cars, then the fleet, which has the shopping cart in it, the sign, the
 // light and the traffic cone. The face
 // of the sign looks back down the road at whoever comes up to it, and so does the side of the cone
-// that its drawing shows. The cone brings its own shadow.
-const missile=createMissile(),sign=createStopSign(),signal=createSignal(),cone=createCone(),models=[...garage,sword,missile,...fleet,sign,signal,cone]
+// that its drawing shows. The cone brings its own shadow. The bulb horn comes last, and no race
+// has one yet.
+const missile=createMissile(),sign=createStopSign(),signal=createSignal(),cone=createCone(),horn=createHorn(),models=[...garage,sword,missile,...fleet,sign,signal,cone,horn]
 // The Racer Chaser drives the police wagon. PATROL is its place among the models, and PLACARD
 // that of the stop sign, LANTERN that of the traffic light, PYLON that of the traffic cone and
 // TROLLEY that of the shopping cart.
 const [wagon,cart]=fleet,patrol=models.indexOf(wagon),trolley=models.indexOf(cart),placard=models.indexOf(sign),lantern=models.indexOf(signal),pylon=models.indexOf(cone)
-missile.extent=[missile.half[0]+.13,missile.height,missile.half[1]+.14].map(d=>[-d,d])
+for(const m of [missile,horn])m.extent=[m.half[0]+.13,m.height,m.half[1]+.14].map(d=>[-d,d])
 // Every car is taller than the lower edge of its plate, so all of it is in the way.
 sign.hitbox=measure(sign)
 sign.extent=[[-sign.half[0]-.05,sign.half[0]+.05],[-.02,sign.height+.05],[-sign.half[1]-.05,sign.half[1]+.05]]

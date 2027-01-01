@@ -103,7 +103,7 @@ test('the police wagon and the shopping cart are in the game, but no racer can g
   assert.ok(garage[car.model]&&fleet.every(other=>car.hitbox!==other.hitbox))
  }
  // Both car painters know them, after everything that a race can already hold.
- assert.match(html,/models=\[\.\.\.garage,sword,missile,\.\.\.fleet,sign,signal,cone\]/)
+ assert.match(html,/models=\[\.\.\.garage,sword,missile,\.\.\.fleet,sign,signal,cone,horn\]/)
  for(const car of fleet){
   assert.ok(!html.includes(`data-car="${car.name}"`))
   // They fit them too: 40 paints, and corners that a 16 bit index can reach.
@@ -151,7 +151,7 @@ test('the traffic light fits both car painters, stands on its foot and shows red
 test('the stop sign is as tall as in its large drawing, and no car',()=>{
  const {sign}=garage,{data,indices}=sign.shell
  // Both car painters know it, and it fits them: 40 paints, and corners that a 16 bit index can reach.
- assert.match(html,/sign=createStopSign\(\),signal=createSignal\(\),cone=createCone\(\),models=\[\.\.\.garage,sword,missile,\.\.\.fleet,sign,signal,cone\]/)
+ assert.match(html,/sign=createStopSign\(\),signal=createSignal\(\),cone=createCone\(\),horn=createHorn\(\),models=\[\.\.\.garage,sword,missile,\.\.\.fleet,sign,signal,cone,horn\]/)
  assert.ok(sign.paints.length<=40&&data.length/7<65536&&data.every(Number.isFinite)&&indices.every(i=>i<data.length/7))
  const low=[9,9,9],high=[-9,-9,-9]
  let plate=9
@@ -186,6 +186,22 @@ test('the traffic cone is in the game as a model, but no racer can get it',()=>{
  }
  // Its shadow lies just over the road, which would cover it, and it is as tall as it says.
  assert.ok(foot>.01&&foot<.03&&Math.abs(top-cone.height)<.02,`${foot} ${top} ${cone.height}`)
+})
+
+test('the bulb horn is in the game as a model, but no race has one',()=>{
+ const {horn}=garage,{data,indices}=horn.shell,low=[9,9,9],high=[-9,-9,-9]
+ assert.ok(!garage.includes(horn)&&!fleet.includes(horn)&&named(horn.name)<0)
+ // It fits both car painters: 40 paints, and corners that a 16 bit index can reach.
+ assert.ok(horn.paints.length<=40&&!horn.wheels.length&&data.length/7<65536)
+ assert.ok(data.every(Number.isFinite)&&indices.every(i=>i<data.length/7))
+ for(let i=0;i<data.length;i+=7){
+  assert.ok(data[i+6]>=0&&data[i+6]<horn.paints.length)
+  for(let k=0;k<3;k++){low[k]=Math.min(low[k],data[i+k]);high[k]=Math.max(high[k],data[i+k])}
+ }
+ // It is round, its axis is its middle, and it is as long and as wide as it says.
+ const near=(a,b)=>assert.ok(Math.abs(a-b)<.01,`${a} is not ${b}`)
+ for(const k of [0,1]){near(low[k],-high[k]);near(high[k],horn.half[0])}
+ near(low[2],-high[2]);near(high[2],horn.half[1]);near(high[1],horn.height)
 })
 
 test('every hitbox follows the outline of its own car',()=>{
