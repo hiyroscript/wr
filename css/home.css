@@ -1,0 +1,103 @@
+/* Home. A void in the game's purple with one card for each game mode. The race
+   waits on the grid behind it. */
+#home{inset:0;z-index:3;display:none;place-items:center;background:#4a2aa0 radial-gradient(ellipse at 49% 42%,#6d47cd,#3f238f)}
+#game.home>#home{display:grid}
+#game.home>:not(#home,#tools){visibility:hidden}
+.home #pause{display:none}
+#modes{--card:min(43vw,62vh,560px);display:grid;grid-template-columns:auto auto;gap:clamp(12px,2.8vmin,26px) clamp(12px,2.6vw,40px)}
+#home .mode{
+ --face:radial-gradient(ellipse at 50% 30%,#fff,#ece4ff);--lip:#b39be8;
+ position:relative;display:flex;flex-direction:column;overflow:hidden;width:var(--card);aspect-ratio:1.3;
+ padding:0 calc(var(--card)*.055) calc(var(--card)*.05);border:0;border-radius:calc(var(--card)*.085);text-align:left;color:var(--ink);font:inherit;
+ background:var(--face);box-shadow:0 calc(var(--card)*.02) 0 var(--lip),0 calc(var(--card)*.07) calc(var(--card)*.1) calc(var(--card)*-.05) #1c1032a6;
+ transition:transform .16s
+}
+.art{position:relative;flex:1;width:100%;min-height:0}
+.art canvas{position:absolute;transition:transform .4s}
+#classic .art:before{
+ content:"";position:absolute;inset:-12% -20% 30%;transform:skew(-11deg);
+ background:repeating-conic-gradient(#1c103224 0 25%,transparent 0 50%) 50% 0/calc(var(--card)*.15) calc(var(--card)*.15);
+ -webkit-mask-image:linear-gradient(#000,transparent);mask-image:linear-gradient(#000,transparent)
+}
+#classic canvas{width:116%;left:-8%;bottom:-7%}
+.caption{display:flex;align-items:center;justify-content:space-between;gap:calc(var(--card)*.03);width:100%}
+.caption>span:first-child{transform:skew(-9deg);transform-origin:0 100%}
+.caption strong{display:block;font-size:calc(var(--card)*.086);line-height:1.05;letter-spacing:-.05em;white-space:nowrap}
+.caption small{display:block;margin-top:.3em;font:700 max(11px,var(--card)*.05)/1.15 Condensed,sans-serif;letter-spacing:.02em;white-space:nowrap;color:#5d4b8a}
+.go{flex:none;display:grid;place-items:center;width:calc(var(--card)*.15);aspect-ratio:1;border-radius:50%;background:var(--ink);color:var(--accent)}
+.go svg{width:58%;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+#home .mode:disabled{--face:radial-gradient(ellipse at 50% 22%,#3a2769,#1c1032 85%);--lip:#120a22;color:#e4daff;cursor:default;transform:none}
+.mode:disabled small{color:#b9a9e6}
+.mode:disabled .go{background:#ffffff1f;color:#d5c8fa}
+.mode:disabled .art{opacity:.62;filter:saturate(.45)}
+#globe{position:absolute;left:50%;top:7%;height:84%;transform:translateX(-50%);fill:#5b3fb4;stroke:#a58cf0;stroke-width:1.6}
+#online canvas{width:62%;bottom:-3%}
+#online canvas:nth-of-type(1){right:-4%}
+#online canvas:nth-of-type(2){left:-4%;transform:scaleX(-1)}
+@media(hover:hover){
+ #classic:hover{transform:translateY(-3px)}
+ #classic:hover canvas{transform:translateY(-1px) scale(1.025)}
+}
+#home #classic:active{transform:scale(.97)}
+/* How well the rivals think, below the race that it belongs to. What the player sees is
+   drawn. The control itself is a native range on top of it that stays invisible: it
+   takes the keyboard and speaks to screen readers. Fingers go by the four circles. */
+#level{--dot:clamp(17px,var(--card)*.066,30px);--end:max(20px,var(--dot));grid-column:2;width:var(--card);border-radius:calc(var(--card)*.05)}
+#level:has(:focus-visible){outline:3px solid var(--accent);outline-offset:3px}
+#level p{display:flex;justify-content:space-between;align-items:baseline;gap:.5em;margin:0;padding:0 calc(var(--card)*.03);font:700 max(13px,var(--card)*.054)/1.1 Condensed,sans-serif;letter-spacing:.02em;white-space:nowrap;color:#e4daff}
+#levelName{color:#fff;font:700 1.02em/1.1 Race,sans-serif;letter-spacing:-.03em}
+#dial{position:relative;padding:max(10px,var(--dot)*.55) var(--end) 0;cursor:pointer;pointer-events:auto}
+#dial input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;pointer-events:none}
+#rail{position:relative;height:var(--dot)}
+#rail:before{content:"";position:absolute;inset:calc(50% - var(--dot)*.12) 0;border-radius:99px;background:#fff}
+.stop{position:absolute;left:calc(var(--n)*100%/3);top:0;width:var(--dot);height:var(--dot);margin-left:calc(var(--dot)/-2);border-radius:50%;background:var(--fill)}
+.stop.black{box-shadow:0 0 0 1.5px #d9ccff}
+.stop.chosen{transform:scale(1.16);box-shadow:0 0 0 2.5px #3a2285,0 0 0 5px #fff}
+.stop.black.chosen{box-shadow:0 0 0 1px #d9ccff,0 0 0 2.5px #3a2285,0 0 0 5px #fff}
+#names{position:relative;height:max(27px,var(--card)*.085);font:700 max(11px,var(--card)*.043)/1 Condensed,sans-serif;letter-spacing:.02em;color:#d9ccff}
+#names span{position:absolute;bottom:max(4px,var(--card)*.012);left:calc(var(--n)*100%/3);transform:translateX(-50%)}
+#names .chosen{color:#fff}
+@media(prefers-reduced-motion:no-preference){.stop{transition:transform .14s}}
+/* The sound buttons keep their corner on a phone held sideways. */
+@media(max-height:520px) and (orientation:landscape){#home{padding-top:calc(var(--top) + 32px)}#modes{--card:min(43vw,58vh,560px)}}
+@media(max-aspect-ratio:1/1){
+ #home .mode{aspect-ratio:.86}
+ .caption strong{font-size:calc(var(--card)*.1)}
+ #classic canvas{width:124%;left:-12%;bottom:2%}
+ #online canvas{width:84%}
+ #online canvas:nth-of-type(1){right:-12%}
+ #online canvas:nth-of-type(2){left:-12%}
+ #globe{height:auto;width:76%;top:10%}
+}
+@media(prefers-reduced-motion:no-preference){#modes{animation:arrive .35s ease-out}}
+@media(prefers-reduced-motion:reduce){#home .mode,.art canvas{transition:none}}
+@keyframes arrive{from{opacity:0}}
+/* Classic Race track picker */
+#tracks{--card:min(43vw,70vh,540px);display:grid;gap:clamp(16px,4vh,42px);justify-items:center}
+#tracks h1{margin:0;display:flex;align-items:center;gap:.4em;transform:skew(-10deg);font-size:clamp(26px,6.5vmin,72px);line-height:1.1;letter-spacing:-.05em;text-shadow:0 .09em #30135f}
+#tracks h1::before,#tracks h1::after{content:"";width:1.45em;height:.64em;background:repeating-conic-gradient(var(--accent) 0 25%,transparent 0 50%) 0 0/.42em .42em;mask-image:linear-gradient(90deg,transparent,#000)}
+#tracks h1::after{transform:scaleX(-1)}
+.choices{display:flex;gap:clamp(14px,2.6vw,40px)}
+#home .track{aspect-ratio:auto;padding:0;outline-offset:7px;--lip:#af99e7}
+.track .preview{display:block;position:relative;aspect-ratio:2;width:100%;overflow:hidden;background:#61aeff}
+.track canvas{display:block;width:100%;height:100%;transition:transform .36s;object-fit:cover}
+.track .caption{padding:calc(var(--card)*.045) calc(var(--card)*.055)}
+.track .caption strong{font-size:calc(var(--card)*.082)}
+.track .go{width:calc(var(--card)*.14)}
+#back,#options button{display:flex;align-items:center;gap:.5em;min-height:44px;padding:.65em 1em;background:#241045c9;border-radius:2em;font:inherit;font-size:clamp(13px,2.2vmin,22px)}
+#back{position:absolute;left:var(--x);top:var(--top)}
+#back svg{width:1.25em;stroke:var(--accent);stroke-width:3;fill:none;stroke-linecap:round;stroke-linejoin:round}
+#options{display:flex;gap:clamp(8px,1.4vmin,16px);margin-top:clamp(12px,2.4vmin,26px)}
+@media(hover:hover){
+ #home .track:hover{transform:translateY(-4px)}
+ .track:hover canvas{transform:scale(1.05)}
+ #back:hover,#options button:hover{background:#15052f}
+}
+#home .track:active{transform:scale(.97)}
+@media(max-aspect-ratio:1/1){
+ #tracks{--card:min(86vw,46vh,540px);padding-top:6vh;gap:2.7vh}
+ .choices{flex-direction:column;gap:3vh}
+ #tracks h1{font-size:min(8vw,5vh)}
+}
+@media(prefers-reduced-motion:no-preference){#tracks{animation:arrive .25s ease-out}}
+@media(prefers-reduced-motion:reduce){.track canvas{transition:none}}

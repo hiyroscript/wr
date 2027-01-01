@@ -1,8 +1,6 @@
 // The real race code and the real cars, taken from the page. The tests share this.
-const {readFileSync}=require('node:fs')
-const {join}=require('node:path')
+const {html}=require('./page.cjs')
 
-const html=readFileSync(join(__dirname,'../index.html'),'utf8')
 const physics=html.slice(html.indexOf('modules.race='),html.indexOf('modules.motor='))
 const draw=html.slice(html.indexOf('function seat('),html.indexOf('function grid('))
 const list=name=>RegExp(`const ${name}=\\[(.*?)\\]`).exec(html)[1].replace(/create(\w+)/g,(create,car)=>`modules.${car.toLowerCase()}.${create}`)

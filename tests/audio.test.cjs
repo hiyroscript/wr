@@ -1,11 +1,9 @@
 // Run with node --test. Record the game's Web Audio calls without a sound device.
 const {test}=require('node:test')
 const assert=require('node:assert/strict')
-const {readFileSync}=require('node:fs')
-const {join}=require('node:path')
+const {html}=require('./page.cjs')
 
-const html=readFileSync(join(__dirname,'../index.html'),'utf8')
-const audio=html.slice(html.indexOf('modules.music='),html.indexOf('modules.game='))
+const audio=html.slice(html.indexOf('modules.samples.'),html.indexOf('modules.game='))
 const controls=html.slice(html.indexOf('let context,playMusic,'),html.indexOf('function setText('))
 const garage=Array.from(html.matchAll(/return \{name:'([^']+)',/g),m=>m[1])
 const halo=garage.indexOf('black hoop-wing car')
@@ -36,7 +34,7 @@ async function setup(truck,coupe,electric=false,box=false){
   createBufferSource:()=>({playbackRate:{setTargetAtTime(value){this.value=value}},connect(volume){this.level=volume.gain},
    start(t,offset){this.offset=offset;started.push(this)},stop(){this.stopped=true}})
  }
- const modules={}
+ const modules={samples:{}}
  Function('modules',physics+audio)(modules)
  const window={AudioContext:class{constructor(){return ctx}}}
  const music={setAttribute(name,value){this[name]=value}}

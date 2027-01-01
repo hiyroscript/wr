@@ -7,7 +7,7 @@ const {join,resolve}=require('node:path')
 const {pathToFileURL}=require('node:url')
 const {chromium}=require('playwright')
 
-const page=pathToFileURL(join(__dirname,'../index.html')).href,folder=process.argv[2]
+const page=pathToFileURL(join(__dirname,'../index.html')).href,script=join(__dirname,'../js/game.js'),folder=process.argv[2]
 const screens={
  desktop:{width:1280,height:720},'large desktop':{width:1920,height:1080},
  portrait:{width:390,height:844,touch:true},'small portrait':{width:320,height:568,touch:true},
@@ -26,16 +26,19 @@ async function open(browser,{width,height,touch=false},options={}){
  await p.evaluate(()=>document.fonts.ready);await p.waitForTimeout(450)
  return {p,wrong,close:()=>{assert.deepEqual(wrong,[]);return context.close()}}
 }
-// A race on TRACK that a check can arrange and draw as it likes. The page is a copy that
-// lets it in. Nothing else about it differs. A PLAIN browser has no WebGL.
+// From now on page P gets a copy of the game's script that lets a check in: window.peek returns
+// SHOWN. Nothing else about it differs.
+const expose=(p,shown)=>p.route(pathToFileURL(script).href,route=>{
+ const text=readFileSync(script,'utf8'),open=text.replace('requestAnimationFrame(frame)\n\nreturn {}',`requestAnimationFrame(frame)\nwindow.peek=()=>(${shown})\nreturn {}`)
+ assert.notEqual(open,text)
+ return route.fulfill({contentType:'text/javascript',body:open})
+})
+// A race on TRACK that a check can arrange and draw as it likes. A PLAIN browser has no WebGL.
 async function staged(browser,track,{width,height,touch=false}={width:640,height:400},plain=false){
  const context=await browser.newContext({viewport:{width,height},hasTouch:touch,isMobile:touch}),p=await context.newPage(),wrong=[]
  p.on('pageerror',e=>wrong.push(e.message))
  if(plain)await p.addInitScript(()=>{const {getContext}=HTMLCanvasElement.prototype;HTMLCanvasElement.prototype.getContext=function(type,...more){return /webgl/.test(type)?null:getContext.call(this,type,...more)}})
- await p.route(page,async route=>{
-  const text=readFileSync(join(__dirname,'../index.html'),'utf8')
-  await route.fulfill({contentType:'text/html',body:text.replace('requestAnimationFrame(frame)\n\nreturn {}','requestAnimationFrame(frame)\nwindow.peek=()=>({race,view,garage,seat,road:modules.race.road})\nreturn {}')})
- })
+ await expose(p,'{race,view,garage,seat,road:modules.race.road}')
  await p.goto(page);await p.waitForFunction(()=>window.peek&&!document.getElementById('modes').hidden)
  await p.click('#classic');await p.waitForTimeout(350);await p.click('#'+track);await p.waitForTimeout(200)
  return {p,close:()=>{assert.deepEqual(wrong,[]);return context.close()}}
@@ -136,12 +139,8 @@ const checks={
   }
  },
  async 'race, result, both ways back from it and race again'(browser){
-  // A copy of the page whose race the test can reach. Nothing else about it differs.
   const {p,close}=await open(browser,screens.portrait,{serviceWorkers:'block'})
-  await p.route(page,async route=>{
-   const response=await route.fetch().catch(()=>null),text=response?await response.text():readFileSync(join(__dirname,'../index.html'),'utf8')
-   await route.fulfill({contentType:'text/html',body:text.replace('requestAnimationFrame(frame)\n\nreturn {}','requestAnimationFrame(frame)\nwindow.peek=()=>race\nreturn {}')})
-  })
+  await expose(p,'race')
   await p.goto(page);await p.waitForFunction(()=>window.peek&&!document.getElementById('modes').hidden)
   await p.waitForTimeout(450)
   const minds=()=>p.evaluate(()=>window.peek().rivals.map(c=>c.mind.units)),tap=(x,y)=>p.touchscreen.tap(x,y),circuit=()=>p.evaluate(()=>window.peek().circuit)
