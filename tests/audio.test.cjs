@@ -880,3 +880,21 @@ test('Cloud Car boost changes pitch and resuming in ghost mode never restarts dr
  update({paused:true});update()
  assert.ok(started.filter(s=>s.buffer===motor.buffer).every(s=>s.stopped))
 })
+
+test('horn plays once for each nearby wave and respects effects mute',async()=>{
+ const {race,started,update,toggleEffects}=await setup()
+ race.horn=true;race.time=1;update();await settle()
+ const wave=by=>race.waves.push({by,born:race.time})
+ const count=started.length
+ wave(race.player);update();update()
+ assert.equal(started.length,count+1)
+ const own=started.at(-1)
+ wave(race.rivals[0]);update()
+ assert.ok(started.at(-1).level.value<own.level.value)
+ wave({s:race.player.s+100,x:0});update()
+ assert.equal(started.length,count+2)
+ toggleEffects()
+ assert.ok(own.stopped)
+ wave(race.player);update();toggleEffects()
+ assert.equal(started.length,count+2)
+})

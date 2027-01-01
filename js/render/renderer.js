@@ -1,6 +1,6 @@
 'use strict'
 modules.renderer=(()=>{
-const {clamp,road,lapLength,smoking,gap,shielded,shieldRadius,shieldHeight,circleOwner,ringRadius,lie,spread,wetness,aim,landing,pull,plunge,swell,settle,raising,floating,bubbleSize,presence,beacon,chaserWarning,signRadius,erected,shining,dwell,solidity,rolls}=modules.race
+const {hornRadius,clamp,road,lapLength,smoking,gap,shielded,shieldRadius,shieldHeight,circleOwner,ringRadius,lie,spread,wetness,aim,landing,pull,plunge,swell,settle,raising,floating,bubbleSize,presence,beacon,chaserWarning,signRadius,erected,shining,dwell,solidity,rolls}=modules.race
 const {makeWorld,tunnelStart,tunnelEnd}=modules.city
 const {raster,opacity,stamp}=modules.raster
 const {poly,makeSky,random}=modules.scenery
@@ -44,8 +44,7 @@ for(const car of [...garage,...fleet])car.crown=crown(car)
 // the missile after the cars, then the fleet, which has the shopping cart in it, the sign, the
 // light and the traffic cone. The face
 // of the sign looks back down the road at whoever comes up to it, and so does the side of the cone
-// that its drawing shows. The cone brings its own shadow. The bulb horn comes last, and no race
-// has one yet.
+// that its drawing shows. The cone brings its own shadow. The bulb horn sits inside the glass of a carried bubble.
 const missile=createMissile(),sign=createStopSign(),signal=createSignal(),cone=createCone(),horn=createHorn(),models=[...garage,sword,missile,...fleet,sign,signal,cone,horn]
 // The Racer Chaser drives the police wagon. PATROL is its place among the models, and PLACARD
 // that of the stop sign, LANTERN that of the traffic light, PYLON that of the traffic cone and
@@ -784,9 +783,49 @@ function dazzle(g,cam,c,k){
  }
  g.restore()
 }
+function shock(g,cam,c,age){
+ g.save()
+ g.lineJoin='round';g.lineCap='round'
+ const scale=cam.f/cam.distance
+ for(let j=0;j<3;j++){
+  const t=age-.095*j
+  if(t<0||t>.57)continue
+  const rad=.45+(hornRadius-.45)*Math.min(1,t/.31),opacity=Math.min(1,(.57-t)/.29)*(1-j*.19)
+  const point=(a,r,h)=>cam.locate(c.s+r*cos(a),c.x+r*sin(a),h)
+  function arc(r,h,start,end){
+   g.beginPath()
+   for(let i=0;i<=144;i++){
+    const a=start+(end-start)*i/144,[x,y,k,z]=point(a,r,h)
+    if(z>.6)g.lineTo(x,y);else g.moveTo(x,y)
+   }
+  }
+  arc(rad,.08,0,Math.PI*2)
+  for(const [w,col,alpha] of [[.61,'#bcbcbc',.25],[.29,'#565656',.85],[.17,'#ababab',1],[.065,'#ebebeb',1]]){
+   g.globalAlpha=alpha*opacity;g.lineWidth=Math.max(1,w*scale/(1+.4*j));g.strokeStyle=col;g.stroke()
+  }
+  if(j)continue
+  for(let i=0;i<48;i++){
+   const a=i*2*Math.PI/48,b=rad*(.62+.18*sin(i*8)),[x,y,k,z]=point(a,b,.15),[u,v,,depth]=point(a,rad-.1,.22)
+   if(Math.min(z,depth)<1)continue
+   g.globalAlpha=.87*opacity;g.lineWidth=Math.max(1,.04*k);g.strokeStyle=i%2?'#dedede':'#969696'
+   g.beginPath();g.moveTo(x,y);g.lineTo(u,v);g.stroke()
+  }
+ }
+ g.restore()
+}
+
 function makeRenderer(canvas){
  const view=canvas.getContext('2d',{alpha:false}),world=raster(makeWorld('city'),models),sky=makeSky()
  let circuit='city'
+ const icon=document.createElement('canvas')
+ icon.width=icon.height=256
+ portrait(icon,models.indexOf(horn),{turn:2.08,distance:3.1,near:0,foot:.5,shadow:false})
+ function drawHorn(g,x,y,size){
+  g.save()
+  g.translate(x,y);g.rotate(.08)
+  g.drawImage(icon,-size*.475,-size*.57,size,size)
+  g.restore()
+ }
  function switchTo(name){
   if(name===circuit)return
   circuit=name
@@ -937,6 +976,18 @@ function makeRenderer(canvas){
     layers.push({at:delta-.01,car:placeSword(r,car),dull:true})
     if(seen&&!cam.inspect)layers.push({at:delta-.02,effect:()=>swordEffects(g,cam,r,car)})
    }
+  }
+  for(const c of r.cars){
+   if(c.item!=='horn'||c.respawnAt)continue
+   if(Math.abs(gap(c,p))>104)continue
+   const age=r.time-c.itemAt,a=reduced.matches?Math.PI/2:age*2.23-.65,ds=2.5*cos(a)
+   const [x,y,k,z]=cam.locate(c.s+ds,c.x+2.3*sin(a),.94+.09*sin(2*a))
+   const rad=k*.68*clamp(age/.22,0,1)
+   if(z>2&&rad>0)layers.push({at:gap(c,p)+ds,effect:()=>drawBubble(g,x,y,rad,drawHorn)})
+  }
+  for(const wave of r.waves){
+   const age=r.time-wave.born,c=wave.by
+   if(age<.76&&Math.abs(gap(c,p))<104&&!c.respawnAt)layers.push({at:Infinity,effect:()=>shock(g,cam,c,age)})
   }
   for(const b of r.bubbles){
    const delta=gap(b,p),alpha=clamp((230-delta)/40,0,1),age=r.time-b.takenAt
@@ -1175,8 +1226,8 @@ function makeRenderer(canvas){
   background(g,cam)
   world.draw(g,cam,[],[],[],null)
  }
- return {draw,resize,portrait,preview}
+ return {draw,resize,portrait,preview,hornIcon:icon}
 }
 
-return {makeRenderer,garage,fleet,wagon,patrol,sign,placard,signal,lantern,cone,pylon,cart,trolley}
+return {makeRenderer,horn,garage,fleet,wagon,patrol,sign,placard,signal,lantern,cone,pylon,cart,trolley}
 })();

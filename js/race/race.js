@@ -157,11 +157,11 @@ function car(s,x){
 // how well they think and SEED makes a race of theirs come out the same again. WAGON is the
 // police wagon, SIGN the stop sign, CONE the traffic cone and CART the shopping cart, for their
 // hitboxes, and SIGNAL the traffic light. Without one there is no such item in the bubbles.
-function newRace({circuit='city',level=0,seed=Math.floor(Math.random()*2**31),wagon=null,sign=null,signal=null,cone=null,cart=null}={}){
+function newRace({circuit='city',level=0,seed=Math.floor(Math.random()*2**31),wagon=null,sign=null,signal=null,cone=null,cart=null,horn=null}={}){
  course=circuits[circuit]
  const player=car(-24,-1.65)
  const rivals=[[-18.5,1.65],[-12.5,-1.65],[-6.5,1.65]].map(([s,x])=>car(s,x))
- return brief({circuit,time:-3,player,rivals,cars:[player,...rivals],puddles:[],sword:null,wagon:wagon&&wagon.hitbox,placard:sign&&sign.hitbox,chaser:null,signs:[],pylon:cone&&cone.hitbox,cones:[],trolley:cart&&cart.hitbox,carts:[],signal:!!signal,light:null,opened:0,missiles:[],bubbles:bubbleRows.flatMap(s=>bubbleLanes.map(x=>({s,x,by:null,takenAt:-refilling,backAt:-refilling,ahead:0}))),splits:[],clock:0,place:4,won:false,done:false,contacts:{},shake:0},level,seed)
+ return brief({circuit,time:-3,player,rivals,cars:[player,...rivals],puddles:[],sword:null,wagon:wagon&&wagon.hitbox,placard:sign&&sign.hitbox,chaser:null,signs:[],pylon:cone&&cone.hitbox,cones:[],horn:!!horn,waves:[],trolley:cart&&cart.hitbox,carts:[],signal:!!signal,light:null,opened:0,missiles:[],bubbles:bubbleRows.flatMap(s=>bubbleLanes.map(x=>({s,x,by:null,takenAt:-refilling,backAt:-refilling,ahead:0}))),splits:[],clock:0,place:4,won:false,done:false,contacts:{},shake:0},level,seed)
 }
 
 // Race time starts at GO and stops while paused.
@@ -554,6 +554,7 @@ function earn(r,c){
  if(r.signal)prizes.push('light')
  if(r.pylon)prizes.push('cone')
  if(r.trolley&&!leads(r,c))prizes.push('cart')
+ if(r.horn)prizes.push('horn')
  if(!prizes.length)return
  c.item=prizes[Math.floor(luck(r.seed,'bubble:'+r.opened++)*prizes.length)];c.itemAt=r.time
 }
@@ -846,12 +847,41 @@ function leader(r){
  const {caught}=r.chaser||{},cars=r.cars.filter(c=>c!==caught||!c.respawnAt)
  return cars.find(c=>leads({cars},c))
 }
+// Take the radius at the instant of the tap. Each wave carries its own pushes
+// so crossing waves add up and driving into an old ring does nothing.
+const hornRadius=10,waveLife=.84
+function honk(r,by){
+ const hits=[]
+ for(const car of r.cars){
+  if(car===by||!solid(car))continue
+  const x=car.x-by.x,s=gap(car,by),d=Math.hypot(x,s)
+  if(d>hornRadius)continue
+  const kick=5.4-.22*d
+  hits.push({car,at:r.time+.28*d/hornRadius,x:d?kick*x/d:kick,s:d?kick*s/d:0,k:0})
+ }
+ r.waves.push({by,born:r.time,hits})
+}
+function scatter(r){
+ for(const wave of r.waves)for(const hit of wave.hits){
+  const {car,at}=hit
+  if(!solid(car)){hit.k=1;continue}
+  if(hit.k===1||r.time<at)continue
+  const k=1-Math.max(0,1-(r.time-at)/.55)**3,delta=k-hit.k
+  hit.k=k
+  const previous=car.s
+  car.s+=hit.s*delta
+  shift(car,hit.x*delta)
+  checkFinish(car,previous)
+ }
+ while(r.waves.length&&r.time-r.waves[0].born>=waveLife)r.waves.shift()
+}
 // Whether a tap on the item would do anything now.
-const canSummon=(r,c=r.player)=>!r.done&&!!c.item&&!c.respawnAt&&!c.spin&&c.finishTime===null&&(['sign','cone','cart'].includes(c.item)||(c.item==='light'?!r.light&&r.cars.some(q=>q!==c&&q.finishTime===null):!r.chaser&&!leads(r,c)))
+const canSummon=(r,c=r.player)=>!r.done&&!!c.item&&!c.respawnAt&&!c.spin&&c.finishTime===null&&(['sign','cone','cart','horn'].includes(c.item)||(c.item==='light'?!r.light&&r.cars.some(q=>q!==c&&q.finishTime===null):!r.chaser&&!leads(r,c)))
 function summon(r,c=r.player){
  if(!canSummon(r,c))return
  const {item}=c
  c.item=null
+ if(item==='horn'){honk(r,c);return item}
  if(item==='sign'){putUp(r,c);return item}
  if(item==='cone'){drop(r,c);return item}
  if(item==='cart'){push(r,c);return item}
@@ -1543,7 +1573,7 @@ function glance(r,c,m){
  m.sights.push({at:r.time,fog:inBloom(r,c),x:c.x,
   cars:r.cars.filter(q=>q!==c).map(q=>{
    const t=road(q.s),off=turned(q.course-t.angle)
-   return {car:q,near:gap(q,c),s:q.s,x:q.x,v:q.v,drift:q.v*sin(off),tilt:q.spin?sin(q.heading-t.angle):turned(q.heading-t.angle),boost:q.boost,active:q.ultimateEnd>0,ghost:q.ghost,shield:shielded(r,q),fire:onFire(r,q),blink:q.blinkEnd>0,out:q.respawnAt>0,done:q.finishTime!==null,slick:q.slick>r.time,drained:inDrain(r,q),pierced:pierced(r,q),light:q.light}
+   return {car:q,horn:q.item==='horn',near:gap(q,c),s:q.s,x:q.x,v:q.v,drift:q.v*sin(off),tilt:q.spin?sin(q.heading-t.angle):turned(q.heading-t.angle),boost:q.boost,active:q.ultimateEnd>0,ghost:q.ghost,shield:shielded(r,q),fire:onFire(r,q),blink:q.blinkEnd>0,out:q.respawnAt>0,done:q.finishTime!==null,slick:q.slick>r.time,drained:inDrain(r,q),pierced:pierced(r,q),light:q.light}
   }),
   // Everybody knows their own Chaser. Nobody can tell who summoned another.
   chaser:cop&&{car:cop,mine:cop.by===c,near:gap(cop,c),s:cop.s,x:cop.x,v:cop.v,drift:cop.v*sin(turned(cop.course-road(cop.s).angle)),solidAt:cop.blinkEnd},
@@ -1569,6 +1599,7 @@ function recall(m,shot){
    Object.assign(q,{at:shot.at,s:g.s,drift:0,ghost:g.ghost,out:g.out,done:g.done,active:g.active,light:g.light})
    continue
   }
+  if(g.horn!==!!q.horn&&far<30)alarm=true
   q.fuel=clamp(q.fuel+(g.slick?-dt/emptying:g.boost?-dt/burn:dt/refill),0,1)
   // A jump down the road gives a teleport away, and a missile or a sword its owner.
   if(q.held&&(g.s-q.s-g.v*dt>teleportDistance*.6||shot.missiles.some(d=>d.by===g.car)||shot.swordBy===g.car))q.held=false
@@ -1632,7 +1663,7 @@ function survey(r,c,m){
  for(const [car,q] of m.seen){
   const age=now-q.at,s=q.s+q.v*age,x=clamp(q.x+q.drift*Math.min(age,.6),-7,7),b=build(car.hitbox),e=q.shield?{wide:shieldRadius,front:shieldRadius,back:shieldRadius}:b
   const ends=q.active?Math.max(q.ends,now+.1):0
-  const o={car,mem:q,look:car.ultimate,s,x,v:q.v,drift:q.drift,tilt:q.tilt||0,ds:gap({s},c),lead:c.s-s,wide:e.wide,front:e.front,back:e.back,
+  const o={car,mem:q,horn:!!q.horn,look:car.ultimate,s,x,v:q.v,drift:q.drift,tilt:q.tilt||0,ds:gap({s},c),lead:c.s-s,wide:e.wide,front:e.front,back:e.back,
    conf:Math.exp(-Math.max(0,now-q.clear-.5)/1.2),boost:!!q.boost,fuel:q.fuel,active:!!q.active,ends,left:ends?ends-now:0,ready:q.active?ends+cooldown:q.ready,held:q.held,guard:q.guard,
    fire:!!q.fire,shield:!!q.shield,ghost:!!q.ghost,blink:!!q.blink,out:!!q.out,done:!!q.done,slick:!!q.slick,pierced:!!q.pierced,light:w.light&&q.light||null,solidAt:q.blink?q.solidAt:q.ghost?ends:0,
    ultimate:car.ultimate,ultimateEnd:ends,ultimateAt:q.ready,hitbox:car.hitbox,model:car.model,heading:road(s).angle+(q.tilt||0),course:road(s).angle+Math.asin(clamp(q.drift/Math.max(q.v,1),-1,1)),
@@ -1752,6 +1783,12 @@ function project(w,plan){
    const ds=n.ds+(n.v-v)*pace,along=ds>0?ds-w.front-q.back:-ds-w.back-q.front,side=Math.abs(n.x-x)-w.wide-q.wide-Math.abs(q.tilt)*1.6
    const alongWas=n.ds>0?n.ds-w.front-q.back:-n.ds-w.back-q.front
    n.ds=ds
+   // The visible horn bubble makes a tight pass risky. Prefer more clearance
+   // without treating the entire road as blocked. Only the target must be solid.
+   if(q.horn&&!phantom&&Math.abs(ds)<hornRadius){
+    const distance=Math.hypot(ds,n.x-x)
+    if(distance<hornRadius)pay((1-distance/hornRadius)*6*pace*q.conf,'horn',q)
+   }
    if(phantom||!there(q,at)){
     // It cannot be touched yet, but it may come back right on top of someone.
     if(q.ghost&&!phantom&&!safe&&q.ends-at<pace&&q.ends>at-pace&&along<.5&&side<.6)pay(.3*wrecked*q.conf,'ghost',q)
@@ -2323,10 +2360,14 @@ function regard(w){
  m.halt={red:light.red,spare:late?-.5-.5*call.pick:.2+.35*call.pick,until:call.sound||late?light.off:light.off-.3-2*(call.pick-.6)}
  note(w,{action:'light',mistake:call.sound?null:late?'brakes too late for the red light':'drives off before the light is gone'})
 }
+function honking(w){
+ const first=w.others.find(q=>!q.done&&!q.out&&!q.ghost&&!q.blink&&Math.hypot(q.ds,q.x-w.c.x)<=hornRadius)
+ return first?{first,good:true,why:'push a nearby rival away',rash:'sounds the horn early'}:{idle:'nobody within horn range'}
+}
 function hail(w){
  const {c,m,now}=w
  if(!c.item||c.finishTime!==null||c.respawnAt)return
- const {first,need,good,idle,why:reason,rash}=c.item==='sign'?blocking(w):c.item==='cone'?fencing(w):c.item==='cart'?shoving(w):c.item==='light'?stopping(w):hunting(w)
+ const {first,need,good,idle,why:reason,rash}=c.item==='horn'?honking(w):c.item==='sign'?blocking(w):c.item==='cone'?fencing(w):c.item==='cart'?shoving(w):c.item==='light'?stopping(w):hunting(w)
  const hold=(why,mistake)=>{if(m.keeping!==why){m.keeping=why;note(w,{action:'hold item',why,mistake})}}
  const call=(why,mistake)=>{m.call=true;m.callAt=now;m.items++;m.keeping=null;note(w,{action:'item',item:c.item,why,target:first?.car||null,need,mistake})}
  if(idle)return hold(idle)
@@ -2731,6 +2772,7 @@ function step(r,turn,dt,brake=false,boost=false){
   c.boostHeld=c===p&&boost
   c.view+=turned(road(c.s).angle-c.view)*(1-Math.exp(-3*dt))
  })
+ if(r.waves.length)scatter(r)
  for(const key in r.contacts)r.contacts[key]=Math.max(0,r.contacts[key]-dt)
  for(const c of cars)c.shell=shielded(r,c)&&solid(c)?Math.min(1,c.shell+dt/raising):0
  harden(r)
@@ -2781,5 +2823,5 @@ function progress(r,previous,dt){
  if(p.recorded){r.won=r.place===1;r.done=true;r.time=p.finishTime;r.sword=r.chaser=r.light=null;for(const c of cars){c.ghost=false;c.blinkEnd=0;c.item=c.light=null}}
 }
 
-return {intelligence,soundBelow,isSound,luck,brief,mind,judge,ponder,rank,odds,line,cornerAhead,road,routeFor:name=>s=>road(s,circuits[name]),clamp,lapLength,loopStart,loopEnd,smoking,gap,finish,newRace,step,activateUltimate,tapAgain,summon,canSummon,presence,flash,beacon,chaserWarning,cartWarning,cartSpeed,spinning,emerging,tumbling,solidity,rolls,chaserSpeed,signRadius,slowdown,standing,rising,sinking,standsUp,rooted,erected,heldUp,droppedAt,firm,contact,dwell,dimming,shining,mustStop,onFire,fireHeat,fireWarning,shielded,shieldRadius,shieldHeight,circleOwner,inCircle,ringRadius,inBloom,inDrain,onAutopilot,steered,lie,spread,wetness,onOil,aim,pierced,floating,bubbleSize,bubbleRows,bubbleLanes,refilling,landing,pull,plunge,vanishing,reward,ultimateDuration,cooldown,cooldownLeft,blinkTime,topSpeed,boosted,burn,refill,swell,settle,raising,wilting,fading,returning,laps,teleportDistance,sidestep,clearOf,missileNose}
+return {hornRadius,intelligence,soundBelow,isSound,luck,brief,mind,judge,ponder,rank,odds,line,cornerAhead,road,routeFor:name=>s=>road(s,circuits[name]),clamp,lapLength,loopStart,loopEnd,smoking,gap,finish,newRace,step,activateUltimate,tapAgain,summon,canSummon,presence,flash,beacon,chaserWarning,cartWarning,cartSpeed,spinning,emerging,tumbling,solidity,rolls,chaserSpeed,signRadius,slowdown,standing,rising,sinking,standsUp,rooted,erected,heldUp,droppedAt,firm,contact,dwell,dimming,shining,mustStop,onFire,fireHeat,fireWarning,shielded,shieldRadius,shieldHeight,circleOwner,inCircle,ringRadius,inBloom,inDrain,onAutopilot,steered,lie,spread,wetness,onOil,aim,pierced,floating,bubbleSize,bubbleRows,bubbleLanes,refilling,landing,pull,plunge,vanishing,reward,ultimateDuration,cooldown,cooldownLeft,blinkTime,topSpeed,boosted,burn,refill,swell,settle,raising,wilting,fading,returning,laps,teleportDistance,sidestep,clearOf,missileNose}
 })();

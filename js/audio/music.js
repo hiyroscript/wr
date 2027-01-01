@@ -995,5 +995,20 @@ async function createCloudAudio(ctx){
   rub.tune(gain*.122*p.slide,.85+.19*road)
  }
 }
-return {create,mix,createCloudAudio,createRaiderAudio,createClockAudio,createTurtleAudio,createHotRodAudio,createGraphiteAudio,createBoxAudio,createBloomAudio,createCoupeAudio,createElectricAudio}
+async function createHornAudio(ctx){
+ const {clamp,gap}=modules.race,effects=new Set(),heard=new WeakSet()
+ const buffer=await decode(ctx,modules.samples.hornBank)
+ const play=samplePlayer(ctx,buffer,{horn:[0,79200]},effects)
+ return (r,enabled)=>{
+  if(!enabled)for(const voice of effects)voice.stop()
+  for(const wave of r.waves){
+   if(heard.has(wave))continue
+   heard.add(wave)
+   if(!enabled||r.time-wave.born>.25)continue
+   const dx=wave.by.x-r.player.x,d=Math.hypot(dx,gap(wave.by,r.player))
+   if(d<48)play('horn',.39*(1-d/48)**2,1,false,clamp(dx/12,-.8,.8))
+  }
+ }
+}
+return {create,mix,createHornAudio,createCloudAudio,createRaiderAudio,createClockAudio,createTurtleAudio,createHotRodAudio,createGraphiteAudio,createBoxAudio,createBloomAudio,createCoupeAudio,createElectricAudio}
 })();
