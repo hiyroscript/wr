@@ -13,7 +13,7 @@
 const {fork}=require('node:child_process')
 const {availableParallelism}=require('node:os')
 const {garage,named,game}=require('./race.cjs')
-const {step,seat,road,line,gap,mind,intelligence,isSound,luck,lapLength,finish,activateUltimate,tapAgain,summon,canSummon,chaserSpeed}=game
+const {step,seat,road,line,gap,mind,intelligence,isSound,luck,lapLength,finish,activateUltimate,tapAgain,summon,canSummon,chaserSpeed,mustStop}=game
 const names=intelligence.map(l=>l.name),models=garage.length
 const circuit=process.argv.includes('kumo')?'kumo':'city',newRace=options=>game.newRace({circuit,...options})
 // Whole races have all three items in the bubbles, as in the game.
@@ -64,8 +64,9 @@ function drive(r,name,each=()=>{}){
   // The finger goes down some time after the tank is full, and up again after a while.
   full=p.fuel>=1&&!p.boost?full??r.time:null
   const on=boost>0&&!p.spent&&(p.boost?p.fuel>1-boost/3:full!==null&&r.time>1&&r.time-full>=tap/4)
-  // They brake a moment after the light turns yellow, and let go when it starts to fade.
-  const halt=boost>0&&(p.light==='yellow'&&r.time-r.light.born>3+.15+2*look||p.light==='red')
+  // They count the seconds. Fast cars have to brake while the light is still green. Then they
+  // let go when it starts to fade.
+  const halt=boost>0&&(p.light==='green'||p.light==='yellow'?mustStop(r,p,.4+2*look):p.light==='red')
   step(r,turn,1/120,halt,on&&!halt)
   each()
  }

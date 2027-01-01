@@ -1,10 +1,10 @@
 // The Red Light: who gets it, who sees a traffic light and when it changes, who explodes and
-// who gets away with it, how hard everybody brakes, and what the CPU drivers and the autopilot
-// make of it.
+// who gets away with it, how long everybody takes to stop, and what the CPU drivers and the
+// autopilot make of it.
 const {test}=require('node:test')
 const assert=require('node:assert/strict')
 const {html,garage,fleet,named,game}=require('./race.cjs')
-const {newRace,step,seat,road,mind,judge,intelligence,bubbleRows,lapLength,topSpeed,finish,loopStart,summon,canSummon,dwell,dimming,firm,shining}=game
+const {newRace,step,seat,road,mind,judge,intelligence,bubbleRows,lapLength,topSpeed,finish,loopStart,summon,canSummon,dwell,dimming,shining}=game
 const wagon=fleet[0],gray=named('graphite sports car'),coupe=named('red coupe'),turtle=named('turtle car'),cloud=named('cloud car'),truck=named('flower monster truck'),violet=garage.findIndex(c=>c.ultimate==='autopilot'),hz=120,tick=1/hz
 // Every rule holds on both tracks.
 const both=(name,check)=>{for(const circuit of ['city','kumo'])test(`${name}, ${circuit}`,()=>check(circuit))}
@@ -36,6 +36,7 @@ function run(r,seconds,each=()=>{},brake=()=>false){
  }
  return r
 }
+const facing=c=>c.light==='green'||c.light==='yellow'
 const age=r=>r.light?r.time-r.light.born:Infinity
 // Somebody far behind uses one.
 const use=(r,i=3)=>{r.cars[i].item='light';assert.equal(summon(r,r.cars[i]),'light');return r}
@@ -84,15 +85,15 @@ both('everybody but its user gets a light: three seconds of green, yellow and re
  assert.ok(summon(r)==='light'&&user.light==='green'&&r.player.light===null)
 })
 
-both('whoever still moves when it is red explodes, and is back once the light is gone',circuit=>{
+both('whoever still moves when it is red explodes, and is back two seconds after the light is gone',circuit=>{
  const r=use(scene(circuit,[{s:300},{s:500},{s:700,v:30}])),born=r.time,went=[]
  // Two of them drive on, and the player stops.
  r.cars[1].item='sign'
- run(r,11,()=>{for(const c of r.cars)if(c.wreckedAt===r.time)went.push([c,r.time-born,c.respawnAt-born])},()=>age(r)>3.1)
+ run(r,12,()=>{for(const c of r.cars)if(c.wreckedAt===r.time)went.push([c,r.time-born,c.respawnAt-born])},()=>age(r)>1)
  assert.deepEqual(went.map(([c])=>r.cars.indexOf(c)).sort(),[1,2])
  for(const [c,at,back] of went){
   assert.ok(Math.abs(at-2*dwell)<2*tick,`${at}`)
-  assert.ok(Math.abs(back-(3*dwell+dimming+1))<1e-6,`${back}`)
+  assert.ok(Math.abs(back-(3*dwell+dimming+2))<1e-6,`${back}`)
   assert.ok(!c.respawnAt&&c.blinkEnd>r.time,'back on the road and blinking')
  }
  // It costs no item, and the user never had a light to stop for.
@@ -102,31 +103,33 @@ both('whoever still moves when it is red explodes, and is back once the light is
 both('it is red for three seconds: whoever drives off before they are over explodes, and afterwards nobody does',circuit=>{
  for(const [until,bang] of [[6.5,true],[8.5,true],[9.02,false]]){
   const r=use(scene(circuit,[{s:300}])),born=r.time;let at=0
-  run(r,13,()=>{if(r.player.wreckedAt===r.time)at=r.time-born},()=>age(r)>3.1&&age(r)<until)
+  run(r,13,()=>{if(r.player.wreckedAt===r.time)at=r.time-born},()=>age(r)>1&&age(r)<until)
   assert.equal(at>0,bang,`${until} ${at}`)
   if(bang)assert.ok(at>until&&at<until+.3,`${at}`)
   else assert.ok(r.player.v>30)
  }
 })
 
-both('everybody can stop from full speed within the three seconds of yellow',circuit=>{
- // Also with boost and an ultimate, and anywhere on the track, the loop included.
- const spots=Array.from({length:26},(_,i)=>i*lapLength/26+60)
- for(const s of spots)for(const v of [topSpeed,1.1*(topSpeed+3)]){
-  const r=use(scene(circuit,[{s,v,model:truck,...v>topSpeed?{ultimateStart:18,ultimateEnd:33}:{}},...[1,2,3].map(i=>({s:s-1200-60*i}))]))
-  r.light.born-=dwell
-  const p=r.player,before=p.s
-  run(r,3.5,()=>{},()=>true)
-  assert.ok(p.wreckedAt<0&&p.v===0,`${s} ${v} ${p.v}`)
-  assert.ok(p.s-before<1.2*v*v/(2*firm)+8,`${p.s-before}`)
- }
- // Nobody else brakes any harder than before: not the user, and not with a green light.
- const speed=(light,i)=>{
-  const r=scene(circuit,[{s:300},{s:600}]);r.cars.forEach(c=>c.input={brake:true})
-  if(light)use(r,i).light.born-=light
+both('the brakes are the same as ever, so whoever is fast has to brake before it turns yellow',circuit=>{
+ // Nobody brakes any harder in front of a light, whatever its colour.
+ const speed=light=>{
+  const r=scene(circuit,[{s:300}]);if(light!==undefined)use(r).light.born-=light
   return run(r,1,()=>{},()=>true).player.v
  }
- assert.equal(speed(3.5,0),speed(0));assert.equal(speed(.1,1),speed(0));assert.ok(speed(3.5,1)<speed(0)-10)
+ for(const light of [.1,3.5,4.5])assert.equal(speed(light),speed())
+ // On a straight, yellow is a little too short for a stop from top speed, and long enough for
+ // one from less than that. Whoever brakes as soon as the light appears always makes it, with
+ // an ultimate and boost as well, and anywhere on the track, the loop included.
+ const go=(s,v,from,more)=>{
+  const r=use(scene(circuit,[{s,v,model:truck,...more},...[1,2,3].map(i=>({s:s-1200-60*i}))])),p=r.player;let blown=false
+  run(r,6.5,()=>{blown||=p.wreckedAt===r.time;if(age(r)<from)p.v=v},()=>age(r)>from)
+  return blown
+ }
+ // The place where the road is straightest from 120 to 300 metres further on.
+ const bent=s=>Math.max(...Array.from({length:19},(_,i)=>{const t=road(s+120+10*i);return t.loop?1:Math.abs(t.k)+.02*Math.abs(t.grade)}))
+ const straight=Array.from({length:lapLength-400},(_,s)=>s).reduce((a,b)=>bent(b)<bent(a)?b:a)
+ assert.ok(go(straight,topSpeed,3.05));assert.ok(!go(straight,45,3.05));assert.ok(!go(straight,topSpeed,2.4))
+ for(let i=0;i<26;i++)for(const [v,more] of [[topSpeed,{}],[1.1*(topSpeed+3),{ultimateStart:18,ultimateEnd:33}]])assert.ok(!go(i*lapLength/26+60,v,.25,more),`${i} ${v}`)
 })
 
 both('a shield, a ghost and a blinking car can drive on, but only for as long as that lasts',circuit=>{
@@ -144,7 +147,7 @@ both('a shield, a ghost and a blinking car can drive on, but only for as long as
 both('whoever has stopped is safe from a push, as long as the brake stays down',circuit=>{
  for(const hold of [true,false]){
   const r=use(scene(circuit,[{s:400},{s:200}])),p=r.player,q=r.cars[1]
-  run(r,6.2,()=>{},()=>age(r)>3)
+  run(r,6.2,()=>{},()=>age(r)>1)
   assert.ok(p.v===0&&p.wreckedAt<0)
   // Somebody who is not solid in the eyes of the light runs into the back of the car.
   place(q,p.s-30,p.x,40);q.respawnAt=0;q.light=null
@@ -170,12 +173,12 @@ both('a wreck of another kind keeps its light, and comes back to it blinking',ci
  run(r,1.5);assert.ok(!p.respawnAt&&p.light==='green')
 })
 
-both('the violet autopilot stops at the last moment, waits and drives on, anywhere on the track',circuit=>{
+both('the violet autopilot stops in time, waits and drives on, anywhere on the track',circuit=>{
  for(const s of [200,700,1200,loopStart-250,loopStart-120,loopStart+60,loopStart+200,lapLength-200])for(const x of [-3,2]){
   const r=use(scene(circuit,[{s:s+400},{model:violet,s,x,v:66,ultimateStart:19,ultimateEnd:34}])),q=r.cars[1];let moved=0,stood=0
   run(r,11,()=>{
    if(q.light==='red'){moved=Math.max(moved,q.v);stood++}
-   if(age(r)<3)assert.ok(q.v>40,`${s} ${q.v}`)
+   if(age(r)<.8)assert.ok(q.v>60,`${s} ${q.v}`)
   })
   assert.ok(stood===dwell*hz&&moved<=1&&q.wreckedAt<0,`${s} ${x} ${moved}`);assert.ok(q.v>15,`${s} ${q.v}`)
  }
@@ -184,26 +187,26 @@ both('the violet autopilot stops at the last moment, waits and drives on, anywhe
 both('CPU drivers of every level stop in time if they get it right, and explode if they do not',circuit=>{
  for(const level of [0,1,2,3])for(const [sound,pick] of [[true,()=>true],[false,p=>p<.5],[false,p=>p>.7]]){
   const seed=seedFor(level,'light',sound,circuit,pick),r=scene(circuit,[{},{s:300},{s:900}]),c=wake(r.cars[1],level,seed,circuit);r.log=[]
-  use(r);let moved=0,pressed=null,boosted=0
+  use(r);let moved=0,pressed=0,boosted=0
   run(r,sound?10.5:9,()=>{
    if(c.light==='red'&&!c.respawnAt)moved=Math.max(moved,c.v)
-   if(c.mind.input.brake&&c.light==='yellow')pressed??=age(r)
+   if(!c.mind.input.brake&&facing(c))pressed=age(r)
    if(c.light==='red'&&c.mind.input.boost)boosted++
   })
   const mistake=r.log.find(e=>e.action==='light')?.mistake,what=`${level} ${sound} ${moved} ${mistake}`
   if(sound){
    assert.ok(c.wreckedAt<0&&moved<=1&&!mistake&&!boosted,what)
    // It keeps its speed for as long as it can, and sets off as soon as it may.
-   assert.ok(pressed>3.2&&c.v>10,`${what} ${pressed} ${c.v}`)
+   assert.ok(pressed>1.5&&c.v>10,`${what} ${pressed} ${c.v}`)
   }else assert.ok(c.wreckedAt>0&&/red light|before the light/.test(mistake),what)
  }
 })
 
 both('a CPU driver does not run into those who have stopped, nor stop for a light of its own',circuit=>{
- const r=scene(circuit,[{},{s:300,x:0},{s:460,x:0},{s:520,x:2.5}]),c=wake(r.cars[1],3,3,circuit)
+ const r=scene(circuit,[{},{s:300,x:0},{s:460,x:0},{s:1100,x:2.5}]),c=wake(r.cars[1],3,3,circuit)
  for(const q of [r.cars[2],r.cars[3]])q.input={brake:false}
  r.cars[1].item='light';summon(r,r.cars[1]);let hit=0
- run(r,9,()=>{for(const q of [r.cars[2],r.cars[3]])q.input={brake:age(r)>3.5};for(const k in r.contacts)hit=Math.max(hit,r.contacts[k])})
+ run(r,9,()=>{for(const q of [r.cars[2],r.cars[3]])q.input={brake:age(r)>2};for(const k in r.contacts)hit=Math.max(hit,r.contacts[k])})
  assert.ok(hit===0&&c.v>50&&c.s>r.cars[2].s&&c.wreckedAt<0,`${hit} ${c.v}`)
 })
 
