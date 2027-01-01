@@ -3367,8 +3367,9 @@ test('no mix of steering, braking and boost breaks the car or turns it round',t=
     assert.ok(Object.values(c).every(v=>typeof v!=='number'||Number.isFinite(v)))
     assert.ok(c.v>=0&&c.v<=boosted*1.1&&Math.abs(c.x)<=wall-.9&&Math.abs(c.roll)<.25)
     assert.ok(c.fuel>=0&&c.fuel<=1)
-    // A forced 360 turns the body while the car keeps travelling down the road.
-    assert.ok(Math.cos((c.spin?c.course:c.heading)-road(c.s).angle)>-.1)
+    // A forced 360 turns the body, and a wreck can freeze it mid-spin.
+    const direction=c.spin||c.respawnAt?c.course:c.heading
+    assert.ok(Math.cos(direction-road(c.s).angle)>-.1)
    }
   }
  }

@@ -344,7 +344,7 @@ function showHUD(){
  el('meter').classList.toggle('stacked',auto&&p.boost)
  if(!ultimate.hidden){
   const left=active?p.ultimateEnd-race.time:cooldownLeft(race)
-  ultimate.disabled=!!p.respawnAt||!!p.swallowed||!!p.spin||(active?!tapAgain(race,p):left>0)
+  ultimate.disabled=!!p.respawnAt||!!p.spin||(active?!tapAgain(race,p):left>0)||!!p.swallowed
   const fire=p.ultimate==='fire',ghost=p.ultimate==='ghost',oil=p.ultimate==='oil',bloom=p.ultimate==='bloom',shield=p.ultimate==='shield',drain=p.ultimate==='drain',sword=p.ultimate==='sword',missile=p.ultimate==='missile',ram=p.ultimate==='ram',gulp=p.ultimate==='gulp',turned=pierced(race,p)
   ultimate.classList.toggle('active',active)
   ultimate.classList.toggle('long',active&&(ghost||bloom||shield||drain||sword||missile))
