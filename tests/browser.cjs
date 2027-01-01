@@ -27,10 +27,11 @@ async function open(browser,{width,height,touch=false},options={}){
  return {p,wrong,close:()=>{assert.deepEqual(wrong,[]);return context.close()}}
 }
 // A race on TRACK that a check can arrange and draw as it likes. The page is a copy that
-// lets it in. Nothing else about it differs.
-async function staged(browser,track){
- const context=await browser.newContext({viewport:{width:640,height:400}}),p=await context.newPage(),wrong=[]
+// lets it in. Nothing else about it differs. A PLAIN browser has no WebGL.
+async function staged(browser,track,{width,height,touch=false}={width:640,height:400},plain=false){
+ const context=await browser.newContext({viewport:{width,height},hasTouch:touch,isMobile:touch}),p=await context.newPage(),wrong=[]
  p.on('pageerror',e=>wrong.push(e.message))
+ if(plain)await p.addInitScript(()=>{const {getContext}=HTMLCanvasElement.prototype;HTMLCanvasElement.prototype.getContext=function(type,...more){return /webgl/.test(type)?null:getContext.call(this,type,...more)}})
  await p.route(page,async route=>{
   const text=readFileSync(join(__dirname,'../index.html'),'utf8')
   await route.fulfill({contentType:'text/html',body:text.replace('requestAnimationFrame(frame)\n\nreturn {}','requestAnimationFrame(frame)\nwindow.peek=()=>({race,view,garage,seat,road:modules.race.road})\nreturn {}')})
@@ -179,6 +180,105 @@ const checks={
   assert.ok(!(await look(p)).home&&await circuit()==='kumo');assert.deepEqual(await minds(),[1000,1000,1000])
   await close()
  },
+ async 'the circle for the item sits next to the ultimate, and a tap on it never steers'(browser){
+  await Promise.all(Object.entries(screens).map(async([name,size])=>{
+   const {p,close}=await staged(browser,name==='desktop'?'kumo':'city',size)
+   // The player holds ITEM, with one racer ahead or with everybody behind.
+   const setUp=async(item,ahead)=>{await p.evaluate(([item,ahead])=>{
+    const {race:r,road}=window.peek(),place=(c,s,x)=>{const {angle}=road(s);Object.assign(c,{s,x,v:50,lock:0,heading:angle,course:angle,view:angle,item:null,respawnAt:0})}
+    r.time=Math.max(r.time,1);r.chaser=null
+    place(r.player,60,0);r.rivals.forEach((c,i)=>place(c,i||!ahead?-300-40*i:140,3))
+    Object.assign(r.player,{item,itemAt:r.time})
+    r.signs=[]
+   },[item,ahead]);await drawn()}
+   // Wait until the page has drawn what is there now, however busy the machine is.
+   const drawn=()=>p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(done)))))
+   const state=()=>p.evaluate(()=>{
+    const {race:r}=window.peek(),e=document.getElementById('item'),box=id=>{const {left,top,right,bottom}=document.getElementById(id).getBoundingClientRect();return {left,top,right,bottom,x:(left+right)/2,y:(top+bottom)/2}}
+    return {item:box('item'),others:['ultimate','brakeLeft','brakeRight','boost','speed','map'].filter(id=>document.getElementById(id)).map(id=>({id,...box(id)})),off:e.disabled,hidden:e.hidden,shown:[...e.children].filter(c=>getComputedStyle(c).display!=='none').map(c=>c.id).join(),
+     label:e.getAttribute('aria-label'),prize:document.getElementById('prize').textContent,lock:r.player.lock,age:r.time-r.player.itemAt,has:r.player.item,out:!!r.chaser,mine:r.chaser?.by===r.player,signs:r.signs.map(b=>b.by===r.player)}
+   })
+   const what=v=>`${name} ${JSON.stringify(v)}`
+   // Once the ultimates are drawn, the circle is there.
+   assert.ok((await state()).hidden,name)
+   await p.waitForFunction(()=>!document.getElementById('ultimate').hidden,null,{timeout:60000})
+   const hand=size.touch&&await p.context().newCDPSession(p),{x,y}=(await state()).item
+   const down=()=>hand?hand.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]}):p.mouse.move(x,y).then(()=>p.mouse.down())
+   const up=()=>hand?hand.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]}):p.mouse.up()
+   // Press for a while, as a finger does that wants to steer.
+   const press=async()=>{await down();await p.waitForTimeout(200);await drawn();const v=await state();await up();assert.equal(v.lock,0,name);return v}
+   await setUp(null,true)
+   let v=await press()
+   assert.ok(!v.hidden&&v.off&&!v.shown&&!v.out&&/^Item\. Empty/.test(v.label),what(v))
+   const u=v.others[0]
+   assert.ok(v.item.left>=0&&v.item.right<=u.left&&u.left-v.item.right<30&&v.item.right-v.item.left>=44,what(v))
+   for(const q of v.others)assert.ok(apart(v.item,q),`${name} ${q.id}`)
+   await picture(p,`item empty ${name}`)
+   // Where it is matters on every screen, and three are enough for what it does.
+   if(!['desktop','portrait','landscape'].includes(name))return close()
+   await setUp('chaser',false)
+   v=await press();assert.ok(v.off&&v.shown==='badge'&&v.has&&!v.out&&/first place/.test(v.label),what(v))
+   await picture(p,`item held ${name}`)
+   await setUp('chaser',true)
+   v=await state();assert.ok(!v.off&&v.shown==='badge'&&v.prize===(v.age<1.5?'Racer Chaser':''),what(v))
+   await picture(p,`item ready ${name}`)
+   v=await press();assert.ok(!v.has&&v.mine&&v.off,what(v))
+   // A stop sign has a picture of its own, and first place can use it as well.
+   for(const ahead of [true,false]){
+    await setUp('sign',ahead)
+    v=await state();assert.ok(!v.off&&v.shown==='placard'&&v.prize===(v.age<1.5?'Stop sign':'')&&/^Stop sign/.test(v.label),what(v))
+    if(ahead)await picture(p,`item sign ${name}`)
+    v=await press();assert.ok(!v.has&&!v.out&&v.off&&v.signs.join()==='true',what(v))
+   }
+   // The keyboard does the same: Q from anywhere, and Enter or Space on the circle.
+   for(const key of ['q','Enter','Space']){
+    await setUp('chaser',true)
+    if(key!=='q')await p.focus('#item')
+    await p.keyboard.press(key);await drawn()
+    v=await state();assert.ok(!v.has&&v.mine,key+' '+what(v))
+   }
+   await p.evaluate(()=>document.activeElement.blur())
+   // It goes away with the ultimate.
+   await p.keyboard.press('p');await drawn();assert.ok((await state()).hidden,name)
+   await close()
+  }))
+ },
+ async 'a stop sign fades in, in the middle of a circle as red as itself, on both tracks'(browser){
+  await Promise.all(['city','kumo'].flatMap(track=>[false,true].map(async plain=>{
+   const {p,close}=await staged(browser,track,{width:640,height:400},plain)
+   for(const s of [300,900,1700])for(const x of [-2,2]){
+    const f=await p.evaluate(([s,x])=>{
+     const {race:r,view,seat,road}=window.peek(),canvas=document.getElementById('world'),copy=document.createElement('canvas').getContext('2d',{willReadFrequently:true})
+     const place=(c,s)=>{const {angle}=road(s);Object.assign(c,{s,x:0,v:60,heading:angle,course:angle,view:angle,flame:0,ultimateEnd:0})}
+     seat(r.player,3);place(r.player,s);r.rivals.forEach((c,k)=>place(c,s-600-40*k));r.time=50;r.bubbles=[]
+     const shot=()=>{
+      view.draw(r,null);copy.canvas.width=canvas.width;copy.canvas.height=canvas.height;copy.drawImage(canvas,0,0)
+      return copy.getImageData(0,0,canvas.width,canvas.height).data
+     }
+     // How many pixels a sign of this AGE changes, how much in all, and how red they are.
+     r.signs=[];const off=shot(),look=(born,end,ds=14)=>{
+      r.signs=[{by:r.rivals[0],s:s+ds,x,heading:road(s+ds).angle,hitbox:r.placard,born:50+born,end:50+end,struckAt:-9,way:1}]
+      const on=shot();let n=0,much=0,red=0
+      for(let k=0;k<on.length;k+=4){
+       const d=Math.abs(on[k]-off[k])+Math.abs(on[k+1]-off[k+1])+Math.abs(on[k+2]-off[k+2])
+       if(d<12)continue
+       n++;much+=d
+       if(on[k]>130&&on[k]>1.8*on[k+1]&&on[k]>1.8*on[k+2]&&Math.abs(on[k+1]-on[k+2])<45)red++
+      }
+      return {n,much,red}
+     }
+     return {new:look(0,15),half:look(-.2,14.8),all:look(-5,10),going:look(-15.4,-.4),gone:look(-16,-1),far:look(-5,10,60),away:look(-5,10,400)}
+    },[s,x])
+    const what=`${track} ${plain} ${s} ${x} ${JSON.stringify(f)}`
+    assert.ok(f.new.n===0&&f.gone.n===0&&f.away.n===0,what)
+    assert.ok(f.all.n>3000&&f.all.red>.7*f.all.n,what)
+    assert.ok(f.half.much>.2*f.all.much&&f.half.much<.8*f.all.much&&f.going.much>.2*f.all.much&&f.going.much<.8*f.all.much,what)
+    assert.ok(f.far.n<.5*f.all.n,what)
+    if(s===300&&x>0)await picture(p,`stop sign ${track}${plain?' plain':''}`)
+   }
+   await close()
+  })))
+ },
  async 'boost lights up every car, the rivals as well, on both tracks'(browser){
   await Promise.all(['city','kumo'].map(async track=>{
    const {p,close}=await staged(browser,track)
@@ -257,8 +357,8 @@ const checks={
  const run=async([name,check])=>{
   try{await check(browser);console.log('ok   ',name)}catch(error){bad++;console.log('FAIL ',name,'\n',error.stack)}
  }
- // The last two keep the machine so busy that they would slow the gestures in the others.
- const all=Object.entries(checks),busy=all.splice(-2)
+ // The last four keep the machine so busy that they would slow the gestures in the others.
+ const all=Object.entries(checks),busy=all.splice(-4)
  await Promise.all(all.map(run))
  for(const check of busy)await run(check)
  await browser.close();process.exitCode=bad?1:0
