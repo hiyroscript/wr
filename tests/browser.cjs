@@ -189,14 +189,14 @@ const checks={
     r.time=Math.max(r.time,1);r.chaser=null
     place(r.player,60,0);r.rivals.forEach((c,i)=>place(c,i||!ahead?-300-40*i:140,3))
     Object.assign(r.player,{item,itemAt:r.time})
-    r.signs=[]
+    r.signs=[];r.cones=[]
    },[item,ahead]);await drawn()}
    // Wait until the page has drawn what is there now, however busy the machine is.
    const drawn=()=>p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(done)))))
    const state=()=>p.evaluate(()=>{
     const {race:r}=window.peek(),e=document.getElementById('item'),box=id=>{const {left,top,right,bottom}=document.getElementById(id).getBoundingClientRect();return {left,top,right,bottom,x:(left+right)/2,y:(top+bottom)/2}}
     return {item:box('item'),others:['ultimate','brakeLeft','brakeRight','boost','speed','map'].filter(id=>document.getElementById(id)).map(id=>({id,...box(id)})),off:e.disabled,hidden:e.hidden,shown:[...e.children].filter(c=>getComputedStyle(c).display!=='none').map(c=>c.id).join(),
-     label:e.getAttribute('aria-label'),prize:document.getElementById('prize').textContent,lock:r.player.lock,age:r.time-r.player.itemAt,has:r.player.item,out:!!r.chaser,mine:r.chaser?.by===r.player,signs:r.signs.map(b=>b.by===r.player)}
+     label:e.getAttribute('aria-label'),prize:document.getElementById('prize').textContent,lock:r.player.lock,age:r.time-r.player.itemAt,has:r.player.item,out:!!r.chaser,mine:r.chaser?.by===r.player,signs:r.signs.map(b=>b.by===r.player),cones:r.cones.map(b=>b.by===r.player)}
    })
    const what=v=>`${name} ${JSON.stringify(v)}`
    // Once the ultimates are drawn, the circle is there.
@@ -229,6 +229,13 @@ const checks={
     v=await state();assert.ok(!v.off&&v.shown==='placard'&&v.prize===(v.age<1.5?'Stop sign':'')&&/^Stop sign/.test(v.label),what(v))
     if(ahead)await picture(p,`item sign ${name}`)
     v=await press();assert.ok(!v.has&&!v.out&&v.off&&v.signs.join()==='true',what(v))
+   }
+   // So has a traffic cone.
+   for(const ahead of [true,false]){
+    await setUp('cone',ahead)
+    v=await state();assert.ok(!v.off&&v.shown==='pylon'&&v.prize===(v.age<1.5?'Traffic Cone':'')&&/^Traffic Cone\. .*15 seconds/.test(v.label),what(v))
+    if(ahead)await picture(p,`item cone ${name}`)
+    v=await press();assert.ok(!v.has&&!v.out&&!v.signs.length&&v.off&&v.cones.join()==='true',what(v))
    }
    // The keyboard does the same: Q from anywhere, and Enter or Space on the circle.
    for(const key of ['q','Enter','Space']){
@@ -279,13 +286,66 @@ const checks={
    await close()
   })))
  },
+ async 'a traffic cone fades in and away on the road and on the map, and the arrows point the way off it, on both tracks'(browser){
+  await Promise.all(['city','kumo'].flatMap(track=>[false,true].map(async plain=>{
+   const {p,close}=await staged(browser,track,{width:640,height:400},plain)
+   // Next to the car, which would hide it otherwise.
+   for(const s of [300,900,1700])for(const x of [-4,4]){
+    const f=await p.evaluate(([s,x])=>{
+     const {race:r,view,seat,road}=window.peek(),canvas=document.getElementById('world'),copy=document.createElement('canvas').getContext('2d',{willReadFrequently:true})
+     const place=(c,s)=>{const {angle}=road(s);Object.assign(c,{s,x:0,v:60,heading:angle,course:angle,view:angle,flame:0,ultimateEnd:0,respawnAt:0})}
+     seat(r.player,3);place(r.player,s);r.rivals.forEach((c,k)=>place(c,s-600-40*k));r.time=50;r.bubbles=[];r.signs=[]
+     const shot=()=>{
+      view.draw(r,null);copy.canvas.width=canvas.width;copy.canvas.height=canvas.height;copy.drawImage(canvas,0,0)
+      return copy.getImageData(0,0,canvas.width,canvas.height).data
+     }
+     // How many pixels a cone of this AGE changes, how much in all, and how many of them are yellow.
+     r.cones=[];const off=shot(),look=(born,end,ds=14)=>{
+      r.cones=[{by:r.rivals[0],s:s+ds,x,heading:road(s+ds).angle,hitbox:r.pylon,born:50+born,end:50+end,firm:true}]
+      const on=shot();let n=0,much=0,yellow=0
+      for(let k=0;k<on.length;k+=4){
+       const d=Math.abs(on[k]-off[k])+Math.abs(on[k+1]-off[k+1])+Math.abs(on[k+2]-off[k+2])
+       if(d<12)continue
+       n++;much+=d
+       if(on[k]>140&&on[k+1]>.5*on[k]&&on[k+1]<on[k]&&on[k+2]<.45*on[k])yellow++
+      }
+      return {n,much,yellow}
+     }
+     return {new:look(0,15),half:look(-.2,14.8),all:look(-5,10),going:look(-15.4,-.4),gone:look(-16,-1),far:look(-5,10,40),away:look(-5,10,400)}
+    },[s,x])
+    const what=`${track} ${plain} ${s} ${x} ${JSON.stringify(f)}`
+    assert.ok(f.new.n===0&&f.gone.n===0&&f.away.n===0,what)
+    // Most of it is yellow. The rest is its dark outline and its shadow.
+    assert.ok(f.all.n>200&&f.all.yellow>.5*f.all.n,what)
+    assert.ok(f.half.much>.2*f.all.much&&f.half.much<.8*f.all.much&&f.going.much>.2*f.all.much&&f.going.much<.8*f.all.much,what)
+    assert.ok(f.far.n>0&&f.far.n<.5*f.all.n,what)
+    if(s===300&&x>0)await picture(p,`traffic cone ${track}${plain?' plain':''}`)
+   }
+   // The player stands in front of one. Only the arrow for the shorter way round lights up.
+   for(const side of [-1,1]){
+    await p.evaluate(side=>{
+     const {race:r,road}=window.peek(),c=r.player,{angle}=road(95)
+     r.time=Math.max(r.time,1);r.rivals.forEach((c,i)=>Object.assign(c,{s:-400-40*i,x:0,v:0,mind:null,input:{}}))
+     Object.assign(c,{s:96.6,x:.5*side,v:0,lock:0,heading:angle,course:angle,view:angle,mind:null,respawnAt:0})
+     // The dot of the player covers this one on the map, but not the one on the other side.
+     r.cones=[100,1900].map(s=>({by:c,s,x:0,heading:road(s).angle,hitbox:r.pylon,born:r.time-1,end:r.time+14,firm:true}))
+    },side)
+    await p.waitForFunction(()=>window.peek().race.player.propped,null,{timeout:60000})
+    const mark=()=>p.evaluate(()=>{const c=document.getElementById('map'),g=c.getContext('2d'),{data}=g.getImageData(0,0,c.width,c.height);let n=0;for(let i=0;i<data.length;i+=4)if(data[i]===255&&data[i+1]===196&&data[i+2]===0)n++;return n})
+    await p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(done)))))
+    const v=await p.evaluate(()=>({way:window.peek().race.player.propped,left:hintLeft.classList.contains('recover'),right:hintRight.classList.contains('recover')}))
+    assert.ok(v.way===side&&v[side<0?'left':'right']&&!v[side<0?'right':'left']&&await mark()>20,`${track} ${plain} ${side} ${JSON.stringify(v)} ${await mark()}`)
+   }
+   await close()
+  })))
+ },
  async 'a Red Light hangs a traffic light in front of everybody but its user, and flowers cover it, on both tracks'(browser){
   await Promise.all(['city','kumo'].flatMap(track=>[false,true].map(async plain=>{
    const {p,close}=await staged(browser,track,{width:640,height:400},plain)
    for(const s of [300,1700]){
     const f=await p.evaluate(s=>{
      const {race:r,view,seat,road}=window.peek(),canvas=document.getElementById('world'),copy=document.createElement('canvas').getContext('2d',{willReadFrequently:true}),p=r.player
-     const place=(c,s,x=0)=>{const {angle}=road(s);Object.assign(c,{s,x,v:0,heading:angle,course:angle,view:angle,flame:0,ultimateEnd:0,petals:0,pallor:0,light:null})}
+     const place=(c,s,x=0)=>{const {angle}=road(s);Object.assign(c,{s,x,v:0,heading:angle,course:angle,view:angle,flame:0,ultimateEnd:0,petals:0,pallor:0,light:null,respawnAt:0})}
      seat(p,6);place(p,s);r.rivals.forEach((c,k)=>place(c,k?s-600-40*k:s+12,k?0:-3));r.time=50;r.bubbles=[];r.signs=[]
      const shot=()=>{
       view.draw(r,null);copy.canvas.width=canvas.width;copy.canvas.height=canvas.height;copy.drawImage(canvas,0,0)
@@ -403,8 +463,8 @@ const checks={
  const run=async([name,check])=>{
   try{await check(browser);console.log('ok   ',name)}catch(error){bad++;console.log('FAIL ',name,'\n',error.stack)}
  }
- // The last five keep the machine so busy that they would slow the gestures in the others.
- const all=Object.entries(checks),busy=all.splice(-5)
+ // The last six keep the machine so busy that they would slow the gestures in the others.
+ const all=Object.entries(checks),busy=all.splice(-6)
  await Promise.all(all.map(run))
  for(const check of busy)await run(check)
  await browser.close();process.exitCode=bad?1:0

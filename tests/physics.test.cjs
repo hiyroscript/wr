@@ -105,7 +105,7 @@ test('the police wagon is in the game, but no racer can get it',()=>{
  }
  assert.ok(!html.includes('data-car="police wagon"'))
  // Both car painters know it, after everything that a race can already hold.
- assert.match(html,/models=\[\.\.\.garage,sword,missile,\.\.\.fleet,sign,signal\]/)
+ assert.match(html,/models=\[\.\.\.garage,sword,missile,\.\.\.fleet,sign,signal,cone\]/)
  // It fits them too: 40 paints, and corners that a 16 bit index can reach.
  assert.ok(police.paints.length<=40)
  for(const {data,indices} of [police.shell,police.nose,police.tail,police.hood,police.belly,...police.wheels.flatMap(w=>[w.mesh,w.low,w.line])]){
@@ -137,7 +137,7 @@ test('the traffic light fits both car painters, stands on its foot and shows red
 test('the stop sign is as tall as in its large drawing, and no car',()=>{
  const {sign}=garage,{data,indices}=sign.shell
  // Both car painters know it, and it fits them: 40 paints, and corners that a 16 bit index can reach.
- assert.match(html,/sign=createStopSign\(\),signal=createSignal\(\),models=\[\.\.\.garage,sword,missile,\.\.\.fleet,sign,signal\]/)
+ assert.match(html,/sign=createStopSign\(\),signal=createSignal\(\),cone=createCone\(\),models=\[\.\.\.garage,sword,missile,\.\.\.fleet,sign,signal,cone\]/)
  assert.ok(sign.paints.length<=40&&data.length/7<65536&&data.every(Number.isFinite)&&indices.every(i=>i<data.length/7))
  const low=[9,9,9],high=[-9,-9,-9]
  let plate=9
@@ -155,6 +155,23 @@ test('the stop sign is as tall as in its large drawing, and no car',()=>{
  assert.ok(ratio>2.1&&ratio<2.3,`${ratio}`)
  // It is no car, so nobody can draw it.
  assert.ok(![...garage,...fleet].includes(sign)&&named(sign.name)<0)
+})
+
+test('the traffic cone is in the game as a model, but no racer can get it',()=>{
+ const {cone}=garage,{data,indices}=cone.shell,[x,z]=cone.half
+ assert.ok(!garage.includes(cone)&&!fleet.includes(cone)&&named(cone.name)<0)
+ // It fits both car painters: 38 paints, and corners that a 16 bit index can reach.
+ assert.ok(cone.paints.length<=38&&data.length/7<65536&&indices.length%3===0)
+ assert.ok(data.every(Number.isFinite)&&indices.every(i=>i<data.length/7))
+ let foot=Infinity,top=0
+ for(let i=0;i<data.length;i+=7){
+  assert.ok(data[i+6]>=0&&data[i+6]<cone.paints.length)
+  // Its size covers all of it, with the shadow.
+  assert.ok(Math.abs(data[i])<=x&&Math.abs(data[i+2])<=z)
+  foot=Math.min(foot,data[i+1]);top=Math.max(top,data[i+1])
+ }
+ // Its shadow lies just over the road, which would cover it, and it is as tall as it says.
+ assert.ok(foot>.01&&foot<.03&&Math.abs(top-cone.height)<.02,`${foot} ${top} ${cone.height}`)
 })
 
 test('every hitbox follows the outline of its own car',()=>{
