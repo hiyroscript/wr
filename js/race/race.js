@@ -2722,6 +2722,8 @@ function step(r,turn,dt,brake=false,boost=false){
  })
  cars.forEach((c,i)=>{
   const input=inputs[i]
+  // Motor audio follows the applied brake, even when autopilot has the controls.
+  if(c===p)r.playerBraking=!!input?.brake
   if(input)return drive(c,input.turn,dt,input.brake,input.boost,c.ultimateEnd?ultimateSpeed:1)
   // A wreck's tank refills, but only a new press can start boost again. The
   // camera swings round to face the way the car will.
