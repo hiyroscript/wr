@@ -996,6 +996,64 @@ async function createCloudAudio(ctx){
   rub.tune(gain*.122*p.slide,.85+.19*road)
  }
 }
+// Tusker. The first three clips loop. All offsets are in 48 kHz frames.
+const tuskerClips={
+ idle:[5760,72000],drive:[89280,65280],high:[166080,59520],
+ boost:[237120,96522],brake:[345162,57600],roar:[414282,101582],ram:[527384,53558]
+}
+async function createTuskerAudio(ctx){
+ const {clamp,gap,topSpeed}=modules.race,effects=new Set()
+ const play=samplePlayer(ctx,await decode(ctx,modules.samples.tuskerBank),tuskerClips,effects)
+ const heard=new WeakMap()
+ let race,engine,boost,braking,lastBrake
+ function stop(){
+  for(const voice of effects)voice.stop()
+  engine=null
+ }
+ return (r,enabled,brake)=>{
+  const p=r.player,now=r.time
+  if(race!==r){stop();race=r;lastBrake=-Infinity}
+  if(!enabled||r.done)stop()
+  // Remember events even while muted. A fresh race has fresh car objects.
+  for(const c of r.cars){
+   if(c.ultimate!=='ram')continue
+   let events=heard.get(c)
+   if(!events){events={};heard.set(c,events)}
+   const cue=(name,at,level)=>{
+    if(at==null||events[name]===at)return
+    events[name]=at
+    if(!enabled||r.done||now-at>.25||now<at||c.respawnAt)return
+    const dx=c.x-p.x,d=Math.hypot(dx,gap(c,p))
+    if(d<48)play(name,level*(c===p?1:.68*(1-d/48)**2),1,false,clamp(dx/12,-.85,.85))
+   }
+   if(c.tusks&&c.ultimateEnd>now)cue('roar',c.ultimateStart,.57)
+   cue('ram',c.ramHitAt,.65)
+  }
+  if(!enabled||r.done||p.ultimate!=='ram')return
+  if(p.respawnAt||p.finishTime!==null){stop();return}
+  const slowing=now>=0&&brake&&p.v>5
+  if(!engine){
+   engine=['idle','drive','high'].map(name=>play(name,0,1,true))
+   boost=p.boost
+   braking=slowing
+  }
+  if(p.boost&&!boost)play('boost',.32)
+  if(slowing&&!braking&&now-lastBrake>.45){
+   play('brake',.24*clamp(p.v/30,.3,1),.85+.2*p.v/topSpeed)
+   lastBrake=now
+  }
+  boost=p.boost
+  braking=slowing
+  const speed=clamp(p.v/topSpeed,0,1.2),run=clamp(speed*4,0,1),high=clamp((speed-.56)*3,0,1)
+  const charging=p.tusks&&p.ultimateEnd>now
+  const rev=(boost?.11:0)+(charging?.08:0)-(slowing?.12:0)
+  // Leave space for the growl on activation.
+  const load=(slowing?.55:1)*(charging?.45+.55*clamp((now-p.ultimateStart-1.35)/.65,0,1):1)
+  engine[0].tune(.15*(1-.83*run)*load,.94+.42*run)
+  engine[1].tune(.19*run*(1-high)*load,.67+.7*speed+rev)
+  engine[2].tune(.16*high*load,.42+.65*speed+rev)
+ }
+}
 async function createWheelAudio(ctx){
  const {gap,clamp,wheelDuration}=modules.race,effects=new Set(),heard=new WeakMap()
  const buffer=await decode(ctx,modules.samples.wheelBank)
@@ -1026,5 +1084,5 @@ async function createHornAudio(ctx){
   }
  }
 }
-return {create,mix,createWheelAudio,createHornAudio,createCloudAudio,createRaiderAudio,createClockAudio,createTurtleAudio,createHotRodAudio,createGraphiteAudio,createBoxAudio,createBloomAudio,createCoupeAudio,createElectricAudio}
+return {create,mix,createTuskerAudio,createWheelAudio,createHornAudio,createCloudAudio,createRaiderAudio,createClockAudio,createTurtleAudio,createHotRodAudio,createGraphiteAudio,createBoxAudio,createBloomAudio,createCoupeAudio,createElectricAudio}
 })();

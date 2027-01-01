@@ -97,7 +97,7 @@ const timeFormat=secs=>{
  const pad=n=>String(n).padStart(2,'0')
  return pad(Math.floor(hundredths/6000))+':'+pad(Math.floor(hundredths/100)%60)+'.'+pad(hundredths%100)
 }
-let context,playMusic,playBloom,playCoupe,electric,playBox,playGraphite,playHotRod,playTurtle,playClock,playRaider,playCloud,playHorn,playWheel,musicOn=true,effectsOn=true
+let context,playMusic,playBloom,playCoupe,electric,playBox,playGraphite,playHotRod,playTurtle,playClock,playRaider,playCloud,playHorn,playWheel,playTusker,musicOn=true,effectsOn=true
 const songs=new Map()
 function resetMusic(){
  playMusic?.(false,true)
@@ -122,6 +122,13 @@ function updateMusic(){
   })
  }
  playWheel?.(race,driving&&effectsOn)
+ if(context&&!draw&&!playTusker&&race.cars.some(c=>c.ultimate==='ram')){
+  playTusker=()=>{}
+  modules.music.createTuskerAudio(context).then(ready=>{playTusker=ready;updateMusic()}).catch(error=>{
+   console.warn('Tusker audio unavailable',error)
+  })
+ }
+ playTusker?.(race,driving&&effectsOn,brake)
  // Load each bank once after a draw that includes its car.
  if(context&&!draw&&!playCloud&&race.player.ultimate==='ghost'){
   playCloud=()=>{}
