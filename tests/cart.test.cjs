@@ -278,7 +278,7 @@ both('in whole races the CPU drivers use all six items, and the carts hit somebo
  let pushed=0,most=0,spins=0
  const go=seed=>{
   const r=newRace({circuit,level:2,seed,wagon,sign,signal,cone,cart,horn:garage.horn}),p=r.player,trail=[],known=new Set(),used=new Set(),was=new Map()
-  r.cars.forEach((c,i)=>seat(c,(seed*3+i*(1+seed%3))%garage.length));p.mind=mind(intelligence[2].units,seed+7919*3,circuit)
+  r.cars.forEach((c,i)=>seat(c,(seed*3+i*(1+seed%3))%garage.length));p.mind=mind(intelligence[2].units,seed+7919*4,circuit)
   r.player={...p,s:-1e4,mind:null};r.rivals=r.cars.slice()
   for(let i=0;i<80*hz;i++){
    const held=r.cars.map(c=>c.item);step(r,0,tick)

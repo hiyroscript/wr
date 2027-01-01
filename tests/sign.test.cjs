@@ -45,12 +45,12 @@ both('a bubble holds a stop sign or the Racer Chaser at random, and any number o
   found[r.player.item]++;assert.equal(r.player.itemAt>20,true)
  }
  assert.ok(found.sign>75&&found.chaser>75&&found.sign+found.chaser===200,JSON.stringify(found))
- // All four take one at once, and only one of them could have the Racer Chaser.
- for(const seed of [drawing('sign',4),drawing('chaser',4)]){
-  const r=scene(circuit,[-4.3,4.3].flatMap(x=>bubbleRows.slice(0,2).map(s=>({s:s-6,x}))),{bubbles:true,seed});run(r,.2)
+ // All five take one at once, and only one of them could have the Racer Chaser.
+ for(const seed of [drawing('sign',5),drawing('chaser',5)]){
+  const r=scene(circuit,[-4.3,4.3].flatMap(x=>bubbleRows.slice(0,3).map(s=>({s:s-6,x}))),{bubbles:true,seed});run(r,.2)
   const items=r.cars.map(c=>c.item)
-  assert.equal(items.filter(k=>k==='chaser').length,seed===drawing('sign',4)?0:1)
-  assert.equal(items.filter(k=>k==='sign').length,seed===drawing('sign',4)?4:3)
+  assert.equal(items.filter(k=>k==='chaser').length,seed===drawing('sign',5)?0:1)
+  assert.equal(items.filter(k=>k==='sign').length,seed===drawing('sign',5)?5:4)
  }
  // Whoever still holds one keeps it, and whoever has finished gets none.
  for(const item of ['sign','chaser']){
@@ -73,9 +73,9 @@ both('it fades in on the road behind whoever puts it up, in any place, and is us
   run(r,2*tick);assert.equal(erected(r,b),1);assert.ok(b.s===s-signRadius&&b.x===x)
  }
  // Everybody can have one on the road, and more than one.
- const r=scene(circuit,[{s:300},{s:400},{s:500},{s:600}])
+ const r=scene(circuit,[{s:300},{s:400},{s:500},{s:600},{s:700}])
  for(let i=0;i<3;i++){for(const c of r.cars){c.item='sign';assert.equal(summon(r,c),'sign')}run(r,.5)}
- assert.equal(r.signs.length,12);assert.ok(r.signs.every(b=>standsUp(r,b)))
+ assert.equal(r.signs.length,15);assert.ok(r.signs.every(b=>standsUp(r,b)))
  // Not from a wreck, which keeps the item, and not after the finish.
  const w=scene(circuit,[{s:300,item:'sign',respawnAt:20.5}]);assert.ok(!canSummon(w)&&!summon(w)&&!w.signs.length)
  run(w,1);assert.ok(w.player.item==='sign'&&canSummon(w))
@@ -245,7 +245,7 @@ both('in whole races the CPU drivers use both items, and several signs stand at 
  let signs=0,most=0,slowed=0,cops=0
  const go=seed=>{
   const r=newRace({circuit,level:2,seed,wagon,sign:placard}),p=r.player,trail=[]
-  r.cars.forEach((c,i)=>seat(c,(seed*3+i*(1+seed%3))%garage.length));p.mind=mind(intelligence[2].units,seed+7919*3,circuit)
+  r.cars.forEach((c,i)=>seat(c,(seed*3+i*(1+seed%3))%garage.length));p.mind=mind(intelligence[2].units,seed+7919*4,circuit)
   r.player={...p,s:-1e4,mind:null};r.rivals=r.cars.slice()
   let known=new Set(),cop=null
   for(let i=0;i<80*hz;i++){

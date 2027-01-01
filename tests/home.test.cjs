@@ -1,7 +1,7 @@
 // Run with node --test. Drive the game's own script on a stub page.
 const {test}=require('node:test')
 const assert=require('node:assert/strict')
-const {html,garage:cars}=require('./race.cjs')
+const {html,garage:cars,game}=require('./race.cjs')
 
 const physics=html.slice(html.indexOf('modules.race='),html.indexOf('modules.motor='))
 const script=html.slice(html.indexOf('modules.game='),html.lastIndexOf('</script>'))
@@ -222,15 +222,43 @@ test('the very first race runs on the level that was chosen, on either track, fo
   assert.equal(races.length,1)
   const r=now()
   assert.equal(r.circuit,track)
-  assert.deepEqual(minds(),[1331,1331,1331])
+  assert.deepEqual(minds(),[1331,1331,1331,1331])
   run(9)
   // The box has reseated them many times since. Everybody drives what it sits in now.
-  assert.ok(r===now()&&r.time>1&&new Set(r.cars.map(c=>c.model)).size===4)
+  assert.ok(r===now()&&r.time>1&&new Set(r.cars.map(c=>c.model)).size===5)
   for(const c of r.rivals){
    assert.ok(c.mind.model===c.model&&c.mind.hitbox===c.hitbox&&c.v>5)
    assert.equal(c.mind.units,1331)
   }
  }
+})
+
+test('the result names every place from first to fifth',()=>{
+ for(const place of [1,2,3,4,5]){
+  const {get,start,run,now}=load()
+  start();run(8)
+  const r=now(),{finish}=game
+  // So many of the others cross the line before the player, and the rest stay far behind.
+  Object.assign(r.player,{s:finish-60,x:0})
+  r.rivals.forEach((c,i)=>Object.assign(c,i<place-1?{s:finish-1,x:0,v:50}:{s:900+60*i}))
+  for(let i=0;i<30&&!r.done;i++)run(.5)
+  assert.ok(r.done&&r.place===place)
+  assert.equal(get('outcome').textContent,['YOU WIN!','2ND PLACE','3RD PLACE','4TH PLACE','5TH PLACE'][place-1])
+ }
+})
+
+test('the page counts five racers wherever it counts them',()=>{
+ const {cars,rivals}=game.newRace()
+ assert.match(markup,new RegExp(`<strong id="place">${cars.length}</strong><span>/</span>${cars.length}</div>`))
+ assert.match(markup,new RegExp(`3 laps · ${cars.length} racers`));assert.match(markup,/Three laps\. Five racers\./)
+ // Every rival has a name, and a colour of its own on the map and its name tag.
+ const tints=/const tints=\[(.*?)\]/.exec(script)[1].match(/#\w{6}/g)
+ assert.equal(tints.length,rivals.length);assert.equal(new Set([...tints,'#ffe336']).size,cars.length)
+ rivals.forEach((_,i)=>assert.ok(markup.includes('CPU '+(i+1))));assert.ok(!markup.includes('CPU '+(rivals.length+1)))
+ // The road has room for the shadows of all of them, the Racer Chaser and two shopping carts.
+ const slots=cars.length+3
+ assert.ok(html.includes(`uniform vec4 cars[${slots}];`)&&html.includes(`uniform vec3 girth[${slots}],deck[${slots}];`)&&html.includes(`for(int i=0;i<${slots};i++)lit=`))
+ assert.ok(html.includes(`const shade=[${[...Array(slots).keys()]}].map(`))
 })
 
 test('the level is fixed during a race, and every restart keeps it with a fresh head',()=>{
@@ -239,19 +267,19 @@ test('the level is fixed during a race, and every restart keeps it with a fresh 
  const first=now(),heads=first.rivals.map(c=>c.mind)
  tap(800);get('range').value='0';get('range').on.input()
  assert.equal(get('levelName').textContent,'Hard')
- assert.deepEqual(minds(),[1210,1210,1210])
+ assert.deepEqual(minds(),[1210,1210,1210,1210])
  key('KeyR')
  assert.equal(races.length,2)
- assert.deepEqual(minds(),[1210,1210,1210])
+ assert.deepEqual(minds(),[1210,1210,1210,1210])
  assert.ok(now().rivals.every((c,i)=>c.mind!==heads[i]&&!c.mind.plan&&!c.mind.sights.length&&!c.mind.calls.size))
  assert.notEqual(now().seed,first.seed)
  finish();press()
  assert.equal(races.length,3)
- assert.deepEqual(minds(),[1210,1210,1210])
+ assert.deepEqual(minds(),[1210,1210,1210,1210])
  // The same after a pause.
  run(6);key('KeyP');key('KeyR')
  assert.equal(races.length,4)
- assert.deepEqual(minds(),[1210,1210,1210])
+ assert.deepEqual(minds(),[1210,1210,1210,1210])
  assert.deepEqual(races.map(r=>r.circuit),['kumo','kumo','kumo','kumo'])
 })
 
@@ -280,7 +308,7 @@ test('Change difficulty goes from the result back to the selector, and from ther
  assert.equal(races.length,1)
  tap(800);start('kumo')
  assert.equal(races.length,2)
- assert.deepEqual(minds(),[1000,1000,1000])
+ assert.deepEqual(minds(),[1000,1000,1000,1000])
  assert.equal(theme.content,'#226dda')
  assert.ok(get('result').hidden)
  run(3);assert.match(get('drawn').textContent,/^Your car is the /)
@@ -292,16 +320,16 @@ test('Change track keeps the level, and going back from there lets the player ch
  tap(1000);start('city');run(6)
  key('KeyP');get('changeTrack').on.click();get('kumo').on.click()
  assert.equal(now().circuit,'kumo')
- assert.deepEqual(minds(),[1210,1210,1210])
+ assert.deepEqual(minds(),[1210,1210,1210,1210])
  run(6)
  key('KeyP');get('changeTrack').on.click();key('Escape')
  assert.ok(!get('modes').hidden)
  tap(900);assert.equal(shown(),'Medium')
  // The race that was left behind keeps the minds it had.
- assert.deepEqual(minds(),[1210,1210,1210])
+ assert.deepEqual(minds(),[1210,1210,1210,1210])
  start('kumo')
  assert.equal(races.length,3)
- assert.deepEqual(minds(),[1100,1100,1100])
+ assert.deepEqual(minds(),[1100,1100,1100,1100])
 })
 
 test('a tap that was meant for the last corner does not leave the result',()=>{

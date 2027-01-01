@@ -80,7 +80,7 @@ function spin(dt){
  draw=null;return over
 }
 // One name tag for each rival, in the colour of its dot on the map.
-const tints=['#27ecff','#ff6bd0','#ff7a35']
+const tints=['#27ecff','#ff6bd0','#ff7a35','#4dff7c']
 const labels=tints.map((tint,i)=>{
  const b=document.createElement('div'),name=document.createElement('span')
  b.className='rival';b.hidden=true;b.style.setProperty('--tint',tint);name.textContent='CPU '+(i+1)
@@ -387,7 +387,7 @@ function showHUD(){
  callout.hidden=paused||!num
  result.hidden=!paused&&!race.done
  if(!result.hidden){
-  setText(el('outcome'),paused?'PAUSED':race.won?'YOU WIN!':['','2ND','3RD','4TH'][race.place-1]+' PLACE')
+  setText(el('outcome'),paused?'PAUSED':race.won?'YOU WIN!':['','2ND','3RD','4TH','5TH'][race.place-1]+' PLACE')
   el('change').hidden=!race.done
   setText(el('message'),paused?'Drag to rotate car · Tap to resume':timeFormat(race.clock)+'  ·  Tap to race again')
  }

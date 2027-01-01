@@ -169,12 +169,12 @@ test('in whole races the rivals of every level take most of the bubbles that the
   let got=0,left=0
   for(const seed of [5,6]){
    const r=newRace({circuit,level,seed,...items}),had=r.bubbles.map(()=>-refilling)
-   r.cars.forEach((c,i)=>{seat(c,[turtle,coupe,cloud,named('graphite sports car')][i])})
+   r.cars.forEach((c,i)=>{seat(c,[turtle,coupe,cloud,named('graphite sports car'),truck][i])})
    for(let i=0;i<300*hz&&!r.rivals.every(c=>c.recorded);i++){
     place(r.player,-400,0,0)
     const was=r.rivals.map(c=>c.s);step(r,0,1/hz)
     r.bubbles.forEach((b,k)=>{if(b.takenAt>had[k]){assert.ok(b.takenAt-had[k]>=refilling-1e-6);had[k]=b.takenAt}})
-    // Two are not enough for three rivals in a bunch, so only those that are still there count.
+    // Two are not enough for four rivals in a bunch, so only those that are still there count.
     r.rivals.forEach((c,j)=>{
      if(c.finishTime!==null||c.respawnAt)return
      const s=bubbleRows.find(s=>{const at=Math.floor((was[j]-3)/lapLength)*lapLength+s+3;return was[j]<at&&c.s>=at})
@@ -184,7 +184,7 @@ test('in whole races the rivals of every level take most of the bubbles that the
     })
    }
   }
-  // Twelve pairs for each of the three, twice.
-  assert.ok(got+left>55&&got>=(level?.8:.65)*(got+left),`${circuit} ${level}: ${got} of ${got+left}`)
+  // Twelve pairs for each of the four, twice.
+  assert.ok(got+left>73&&got>=(level?.8:.65)*(got+left),`${circuit} ${level}: ${got} of ${got+left}`)
  }
 })

@@ -58,8 +58,9 @@ function hardware(canvas,gl,world,models){
  in vec2 tex;
  in vec3 ground;
  uniform vec3 eye;
- uniform vec4 cars[7];
- uniform vec3 girth[7],deck[7];
+ // Room for the shadows of all five racers, the Racer Chaser and the two closest carts.
+ uniform vec4 cars[8];
+ uniform vec3 girth[8],deck[8];
  // Up to three puddles. TURN holds the sine and cosine of the way each is
  // turned, its size and how wet it is. The rest is its shape, see splash().
  uniform vec3 oilPlace[3],oilDrops[12];
@@ -123,7 +124,7 @@ function hardware(canvas,gl,world,models){
   if(oils>0)color=oily(color,dFdx(ground),dFdy(ground));
   if(tint.a>.5&&(clouds||tex.x<.5&&tex.y<.75)){
    float lit=1.;
-   for(int i=0;i<7;i++)lit=min(lit,mix(1.,shadow(cars[i],girth[i].xy,deck[i]),girth[i].z));
+   for(int i=0;i<8;i++)lit=min(lit,mix(1.,shadow(cars[i],girth[i].xy,deck[i]),girth[i].z));
    color*=mix(vec3(.23,.21,.31),vec3(1.),lit);
   }
   result=vec4(mix(color,vec3(.70,.845,1.),clamp((1./gl_FragCoord.w-40.)*.00128,0.,1.)),1.);
@@ -155,7 +156,7 @@ function hardware(canvas,gl,world,models){
   gl.vertexAttribPointer(i,[3,2,1][i],gl.FLOAT,false,24,[0,12,20][i])
  }
  const eye=gl.getUniformLocation(program,'eye'),direction=gl.getUniformLocation(program,'direction'),level=gl.getUniformLocation(program,'level'),lens=gl.getUniformLocation(program,'lens')
- const shade=[0,1,2,3,4,5,6].map(i=>['cars','girth','deck'].map(name=>gl.getUniformLocation(program,name+'['+i+']')))
+ const shade=[0,1,2,3,4,5,6,7].map(i=>['cars','girth','deck'].map(name=>gl.getUniformLocation(program,name+'['+i+']')))
  const oil=[0,1,2].map(i=>['Place','Turn','Lie','Wave','Phase','Pitch'].map(name=>gl.getUniformLocation(program,'oil'+name+'['+i+']')))
  const clouds=gl.getUniformLocation(program,'clouds'),oils=gl.getUniformLocation(program,'oils'),drops=[0,4,8].map(i=>gl.getUniformLocation(program,'oilDrops['+i+']'))
  function pour(puddles){
