@@ -1573,7 +1573,7 @@ function glance(r,c,m){
  m.sights.push({at:r.time,fog:inBloom(r,c),x:c.x,
   cars:r.cars.filter(q=>q!==c).map(q=>{
    const t=road(q.s),off=turned(q.course-t.angle)
-   return {car:q,horn:q.item==='horn',near:gap(q,c),s:q.s,x:q.x,v:q.v,drift:q.v*sin(off),tilt:q.spin?sin(q.heading-t.angle):turned(q.heading-t.angle),boost:q.boost,active:q.ultimateEnd>0,ghost:q.ghost,shield:shielded(r,q),fire:onFire(r,q),blink:q.blinkEnd>0,out:q.respawnAt>0,done:q.finishTime!==null,slick:q.slick>r.time,drained:inDrain(r,q),pierced:pierced(r,q),light:q.light}
+   return {car:q,item:q.respawnAt?null:q.item,near:gap(q,c),s:q.s,x:q.x,v:q.v,drift:q.v*sin(off),tilt:q.spin?sin(q.heading-t.angle):turned(q.heading-t.angle),boost:q.boost,active:q.ultimateEnd>0,ghost:q.ghost,shield:shielded(r,q),fire:onFire(r,q),blink:q.blinkEnd>0,out:q.respawnAt>0,done:q.finishTime!==null,slick:q.slick>r.time,drained:inDrain(r,q),pierced:pierced(r,q),light:q.light}
   }),
   // Everybody knows their own Chaser. Nobody can tell who summoned another.
   chaser:cop&&{car:cop,mine:cop.by===c,near:gap(cop,c),s:cop.s,x:cop.x,v:cop.v,drift:cop.v*sin(turned(cop.course-road(cop.s).angle)),solidAt:cop.blinkEnd},
@@ -1599,7 +1599,8 @@ function recall(m,shot){
    Object.assign(q,{at:shot.at,s:g.s,drift:0,ghost:g.ghost,out:g.out,done:g.done,active:g.active,light:g.light})
    continue
   }
-  if(g.horn!==!!q.horn&&far<30)alarm=true
+  // Only a clear sighting reveals the contents of a carried bubble.
+  if(g.item!==(q.item??null)&&(far<60||g.item==='light'||g.item==='chaser'))alarm=true
   q.fuel=clamp(q.fuel+(g.slick?-dt/emptying:g.boost?-dt/burn:dt/refill),0,1)
   // A jump down the road gives a teleport away, and a missile or a sword its owner.
   if(q.held&&(g.s-q.s-g.v*dt>teleportDistance*.6||shot.missiles.some(d=>d.by===g.car)||shot.swordBy===g.car))q.held=false
@@ -1663,7 +1664,7 @@ function survey(r,c,m){
  for(const [car,q] of m.seen){
   const age=now-q.at,s=q.s+q.v*age,x=clamp(q.x+q.drift*Math.min(age,.6),-7,7),b=build(car.hitbox),e=q.shield?{wide:shieldRadius,front:shieldRadius,back:shieldRadius}:b
   const ends=q.active?Math.max(q.ends,now+.1):0
-  const o={car,mem:q,horn:!!q.horn,look:car.ultimate,s,x,v:q.v,drift:q.drift,tilt:q.tilt||0,ds:gap({s},c),lead:c.s-s,wide:e.wide,front:e.front,back:e.back,
+  const o={car,mem:q,item:now-q.clear<1&&!q.done&&!q.out?q.item:null,look:car.ultimate,s,x,v:q.v,drift:q.drift,tilt:q.tilt||0,ds:gap({s},c),lead:c.s-s,wide:e.wide,front:e.front,back:e.back,
    conf:Math.exp(-Math.max(0,now-q.clear-.5)/1.2),boost:!!q.boost,fuel:q.fuel,active:!!q.active,ends,left:ends?ends-now:0,ready:q.active?ends+cooldown:q.ready,held:q.held,guard:q.guard,
    fire:!!q.fire,shield:!!q.shield,ghost:!!q.ghost,blink:!!q.blink,out:!!q.out,done:!!q.done,slick:!!q.slick,pierced:!!q.pierced,light:w.light&&q.light||null,solidAt:q.blink?q.solidAt:q.ghost?ends:0,
    ultimate:car.ultimate,ultimateEnd:ends,ultimateAt:q.ready,hitbox:car.hitbox,model:car.model,heading:road(s).angle+(q.tilt||0),course:road(s).angle+Math.asin(clamp(q.drift/Math.max(q.v,1),-1,1)),
@@ -1785,9 +1786,20 @@ function project(w,plan){
    n.ds=ds
    // The visible horn bubble makes a tight pass risky. Prefer more clearance
    // without treating the entire road as blocked. Only the target must be solid.
-   if(q.horn&&!phantom&&Math.abs(ds)<hornRadius){
+   if(q.item==='horn'&&!phantom&&Math.abs(ds)<hornRadius){
     const distance=Math.hypot(ds,n.x-x)
     if(distance<hornRadius)pay((1-distance/hornRadius)*6*pace*q.conf,'horn',q)
+   }
+   // Give an armed racer room without treating a possible drop or launch
+   // as a solid obstacle. Cones also stop ghosts and shielded racers.
+   if(q.item==='cone'&&ds>w.front+droppedAt&&ds<startled&&v>20){
+    pay(Math.max(0,3-Math.abs(n.x-x))*2*pace*q.conf,'cone',q)
+   }
+   if(!phantom&&!(w.shield&&c.ultimateEnd>at)){
+    if(q.item==='sign'&&ds>w.front&&ds<warned)
+     pay(Math.max(0,signRadius-Math.abs(n.x-x))*.62*pace*q.conf,'sign',q)
+    if(q.item==='cart'&&ds<0&&-ds<(cartSpeed-v)*aiming)
+     pay(Math.max(0,3-Math.abs(n.x-x))*2*pace*q.conf,'cart',q)
    }
    if(phantom||!there(q,at)){
     // It cannot be touched yet, but it may come back right on top of someone.
@@ -2145,6 +2157,12 @@ function effects(w){
  // A jump leaves the Racer Chaser behind, and it cannot touch the others that help here.
  if(w.chased&&['shield','ghost','autopilot','teleport'].includes(mine))save('gets away from the Racer Chaser',(mine==='shield'||mine==='ghost'?.8:.6)*clamp((w.chased.ds+45)/25,0,1),wrecked)
  if(['shield','ghost'].includes(mine)){
+  // A visible global item is a reason to value protection, not a cue
+  // to brake or dodge before its owner has actually used it.
+  const light=!w.light&&open.find(q=>q.item==='light')
+  const cop=w.leads&&!w.chaser&&open.find(q=>q.item==='chaser')
+  if(light)save('may need to pass a Red Light',.12*light.conf,30,light.car)
+  if(cop)save('the leader may face a Racer Chaser',.12*cop.conf,40,cop.car)
   // Whoever has stopped already has only the rest of the wait to win.
   if(w.light&&facing(c))save('drives through the red light',.9,c.v>crawl?stopped:topSpeed*Math.max(0,w.light.off-Math.max(now,w.light.red)),w.light.by)
   const near=look=>others.find(q=>q.look===look&&q.active)?.car||null

@@ -814,17 +814,24 @@ function shock(g,cam,c,age){
  g.restore()
 }
 
-function makeRenderer(canvas){
+function makeRenderer(canvas,icons){
  const view=canvas.getContext('2d',{alpha:false}),world=raster(makeWorld('city'),models),sky=makeSky()
  let circuit='city'
- const icon=document.createElement('canvas')
- icon.width=icon.height=256
- portrait(icon,models.indexOf(horn),{turn:2.08,distance:3.1,near:0,foot:.5,shadow:false})
- function drawHorn(g,x,y,size){
-  g.save()
-  g.translate(x,y);g.rotate(.08)
-  g.drawImage(icon,-size*.475,-size*.57,size,size)
-  g.restore()
+ // Fit each inventory portrait between the two glass layers. The police
+ // wagon uses a wide canvas and the stop sign has a long post.
+ const contents={}
+ for(const [kind,icon] of Object.entries(icons)){
+  const [left,top,width]={
+   horn:[-.475,-.57,1],chaser:[-.48,-.38,1.03],cart:[-.46,-.52,.87],
+   cone:[-.47,-.55,.92],sign:[-.45,-.48,.89],light:[-.45,-.5,.92]
+  }[kind]
+  contents[kind]=(g,x,y,size)=>{
+   g.save()
+   g.translate(x,y)
+   if(kind==='horn')g.rotate(.08)
+   g.drawImage(icon,left*size,top*size,width*size,width*size*icon.height/icon.width)
+   g.restore()
+  }
  }
  function switchTo(name){
   if(name===circuit)return
@@ -978,12 +985,13 @@ function makeRenderer(canvas){
    }
   }
   for(const c of r.cars){
-   if(c.item!=='horn'||c.respawnAt)continue
+   const content=contents[c.item]
+   if(!content||c.respawnAt)continue
    if(Math.abs(gap(c,p))>104)continue
    const age=r.time-c.itemAt,a=reduced.matches?Math.PI/2:age*2.23-.65,ds=2.5*cos(a)
    const [x,y,k,z]=cam.locate(c.s+ds,c.x+2.3*sin(a),.94+.09*sin(2*a))
    const rad=k*.68*clamp(age/.22,0,1)
-   if(z>2&&rad>0)layers.push({at:gap(c,p)+ds,effect:()=>drawBubble(g,x,y,rad,drawHorn)})
+   if(z>2&&rad>0)layers.push({at:gap(c,p)+ds,effect:()=>drawBubble(g,x,y,rad,content)})
   }
   for(const wave of r.waves){
    const age=r.time-wave.born,c=wave.by
@@ -1226,8 +1234,8 @@ function makeRenderer(canvas){
   background(g,cam)
   world.draw(g,cam,[],[],[],null)
  }
- return {draw,resize,portrait,preview,hornIcon:icon}
+ return {draw,resize,portrait,preview}
 }
 
-return {makeRenderer,horn,garage,fleet,wagon,patrol,sign,placard,signal,lantern,cone,pylon,cart,trolley}
+return {makeRenderer,horn,honker:models.indexOf(horn),garage,fleet,wagon,patrol,sign,placard,signal,lantern,cone,pylon,cart,trolley}
 })();

@@ -1,9 +1,11 @@
 'use strict'
 modules.game=(()=>{
 const {clamp,newRace,intelligence,step,activateUltimate,tapAgain,summon,canSummon,presence,erected,flash,beacon,onAutopilot,pierced,reward,ultimateDuration,cooldown,cooldownLeft,steered,topSpeed,lapLength,laps,road,wilting,fading,solidity}=modules.race
-const {makeRenderer,garage,wagon,patrol,sign,placard,signal,lantern,cone,pylon,cart,trolley,horn}=modules.renderer
+const {makeRenderer,garage,wagon,patrol,sign,placard,signal,lantern,cone,pylon,cart,trolley,horn,honker}=modules.renderer
 const el=id=>document.getElementById(id)
-const view=makeRenderer(el('world'))
+// The orbiting bubbles share the inventory portraits, even for CPU cars.
+const icons={horn:el('honker'),cart:el('trolley'),cone:el('pylon'),sign:el('placard'),light:el('lantern'),chaser:el('badge')}
+const view=makeRenderer(el('world'),icons)
 const game=el('game'),pause=el('pause'),music=el('music'),effects=el('effects'),result=el('result'),callout=el('callout')
 const ultimate=el('ultimate'),item=el('item')
 const pointer=new Map(),keys=new Set()
@@ -22,7 +24,7 @@ view.portrait(el('badge'),patrol)
 view.portrait(el('placard'),placard,{turn:-.3,distance:2.9,near:0,foot:1.45})
 view.portrait(el('lantern'),lantern,{turn:Math.PI-.3,distance:2.2,near:0,foot:.9})
 view.portrait(el('pylon'),pylon,{turn:0,distance:3.7,near:0,foot:.74,shadow:false})
-el('honker').getContext('2d').drawImage(view.hornIcon,0,0)
+view.portrait(icons.horn,honker,{turn:2.08,distance:3.1,near:0,foot:.5,shadow:false})
 view.portrait(el('trolley'),trolley,{turn:.3-Math.PI/2,distance:6.3,near:0,foot:.84})
 // The cards on Home show cars from the garage. They wait for this script, so that
 // a card on screen always answers a tap.
