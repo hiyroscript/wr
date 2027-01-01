@@ -91,12 +91,19 @@ const timeFormat=secs=>{
  const pad=n=>String(n).padStart(2,'0')
  return pad(Math.floor(hundredths/6000))+':'+pad(Math.floor(hundredths/100)%60)+'.'+pad(hundredths%100)
 }
-let context,playMusic,playBloom,playCoupe,electric,playBox,playGraphite,playHotRod,playTurtle,playClock,playRaider,musicOn=true,effectsOn=true
+let context,playMusic,playBloom,playCoupe,electric,playBox,playGraphite,playHotRod,playTurtle,playClock,playRaider,playCloud,musicOn=true,effectsOn=true
 function updateMusic(){
  if(!race)return
  const driving=!paused&&!draw&&!document.hidden&&!race.done
  if(context)modules.music.mix(context).drain(driving?race.player.pallor:0)
  // Load each bank once after a draw that includes its car.
+ if(context&&!draw&&!playCloud&&race.player.ultimate==='ghost'){
+  playCloud=()=>{}
+  modules.music.createCloudAudio(context).then(ready=>{playCloud=ready;updateMusic()}).catch(error=>{
+   console.warn('Cloud audio unavailable',error)
+  })
+ }
+ playCloud?.(race,driving&&effectsOn)
  if(context&&!draw&&!playRaider&&race.player.ultimate==='autopilot'){
   playRaider=()=>{}
   modules.music.createRaiderAudio(context).then(ready=>{playRaider=ready;updateMusic()}).catch(error=>{
