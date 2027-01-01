@@ -251,6 +251,19 @@ test('boost and Bloom ramp the same motor up and down without a separate sound',
  assert.ok(Math.abs(v[120]-v[0])<.04)
 })
 
+test('a Red Light makes no sound, from the moment it appears until it is gone',async()=>{
+ const {race,started,update}=await setup()
+ const p=race.player,[by]=race.rivals
+ race.time=5;update()
+ const before=started.length
+ race.light={by,born:5}
+ for(const light of ['green','yellow','red','over']){
+  p.light=light;update();race.time+=3
+  assert.equal(started.length,before);assert.ok(!started[0].stopped)
+ }
+ race.light=p.light=null;update();assert.equal(started.length,before)
+})
+
 test('coupe shifts, burbles on braking and uses pitch alone for boost',async()=>{
  const {race,started,update,toggleEffects}=await setup(null,r=>r.player)
  const p=race.player

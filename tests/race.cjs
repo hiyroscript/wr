@@ -12,10 +12,15 @@ const garage=Function(`const modules={}
 ${html.slice(html.indexOf('modules.mesh='),html.indexOf('modules.race='))}
 const [cars,fleet]=[[${list('garage')}],[${list('fleet')}]]
 for(const car of [...cars,...fleet]){car.hitbox=modules.hitbox.measure(car);car.crown=modules.blade.crown(car)}
-cars.sword=modules.blade.createSword();cars.cone=modules.cone.createCone();cars.fleet=fleet
+cars.sword=modules.blade.createSword();cars.fleet=fleet;cars.sign=modules.stopsign.createStopSign();cars.sign.hitbox=modules.hitbox.measure(cars.sign);cars.signal=modules.signal.createSignal();cars.cone=modules.cone.createCone()
 return cars`)()
 const named=name=>garage.findIndex(c=>c.name===name)
 const game=Function('garage',
  'const modules={}\n'+physics+draw+'\nreturn {...modules.race,seat}')(garage)
 
-module.exports={html,garage,fleet:garage.fleet,named,game}
+// A seed that gives ITEM to the first N racers who take a bubble and could get either.
+function drawing(item,n=1){
+ for(let seed=1;;seed++)if(Array.from({length:n},(_,i)=>game.luck(seed,'bubble:'+i)<.5?'sign':'chaser').every(k=>k===item))return seed
+}
+
+module.exports={html,garage,fleet:garage.fleet,signal:garage.signal,named,game,drawing}
