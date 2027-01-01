@@ -44,14 +44,14 @@ function seedFor(level,key,sound,circuit,pick=()=>true){
 both('a bubble holds a cone as often as any other item, and any number of racers can have one',circuit=>{
  const row=bubbleRows[0],found={}
  for(let seed=1;seed<=400;seed++){
-  const r=scene(circuit,[{s:row-5},{s:row+300}],{bubbles:true,seed,sign,signal});run(r,.15)
+  const r=scene(circuit,[{s:row-5,x:4.3},{s:row+300}],{bubbles:true,seed,sign,signal});run(r,.15)
   found[r.player.item]=(found[r.player.item]||0)+1
  }
  assert.ok(Object.keys(found).length===4&&Object.values(found).every(n=>n>70&&n<130),JSON.stringify(found))
  // All four racers have one at once, first place as well, and there are some on the road already.
  for(let seed=1,all=false;!all;seed++){
   assert.ok(seed<400)
-  const r=scene(circuit,[{s:row-6,x:-4.3},{s:row-6},{s:row-6,x:4.3},{s:2*row-6}],{bubbles:true,seed});put(r,r.player,900);put(r,r.cars[1],950);run(r,.2)
+  const r=scene(circuit,[-4.3,4.3].flatMap(x=>bubbleRows.slice(0,2).map(s=>({s:s-6,x}))),{bubbles:true,seed});put(r,r.player,900);put(r,r.cars[1],950);run(r,.2)
   all=r.cars.every(c=>c.item==='cone')
  }
  // Without the cone there is none in the bubbles.
@@ -295,6 +295,7 @@ both('in whole races the CPU drivers use all four items, and nobody waits at a c
   return [JSON.stringify(trail),used]
  }
  const [once]=go(1);assert.equal(go(1)[0],once,'the same seed gives the same race')
- const all=new Set([...go(2)[1],...go(3)[1]]);assert.equal(all.size,4,[...all].join())
+ // In the last of these somebody gets the leader within reach of the Racer Chaser early on.
+ const all=new Set([2,3,10].flatMap(seed=>[...go(seed)[1]]));assert.equal(all.size,4,[...all].join())
  assert.ok(dropped>6&&most>=2&&longest<4,`${dropped} ${most} ${hits} ${longest}`)
 })

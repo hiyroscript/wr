@@ -48,12 +48,12 @@ function seedFor(level,key,sound,circuit,pick=()=>true){
 
 both('a bubble holds one of the three items at random, and everybody can have a Red Light at once',circuit=>{
  const row=bubbleRows[0],found={sign:0,chaser:0,light:0}
- for(let seed=1;seed<=300;seed++)found[run(scene(circuit,[{s:row-5},{s:row+300}],{bubbles:true,seed}),.15).player.item]++
+ for(let seed=1;seed<=300;seed++)found[run(scene(circuit,[{s:row-5,x:4.3},{s:row+300}],{bubbles:true,seed}),.15).player.item]++
  assert.ok(Object.values(found).every(n=>n>70&&n<130),JSON.stringify(found))
  // First place gets it as well, and so do all four at the same time.
  let all=false
  for(let seed=1;seed<400&&!all;seed++){
-  const r=run(scene(circuit,[{s:row-6,x:-4.3},{s:row-6},{s:row-6,x:4.3},{s:2*row-6}],{bubbles:true,seed}),.2)
+  const r=run(scene(circuit,[-4.3,4.3].flatMap(x=>bubbleRows.slice(0,2).map(s=>({s:s-6,x}))),{bubbles:true,seed}),.2)
   all=r.cars.every(c=>c.item==='light')
  }
  assert.ok(all)

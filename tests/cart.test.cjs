@@ -53,7 +53,7 @@ both('a bubble holds a cart as often as any other item, but not for first place,
  const row=bubbleRows[0],count=ahead=>{
   const found={}
   for(let seed=1;seed<=400;seed++){
-   const r=scene(circuit,[{s:row-5},{s:row+(ahead?-300:300)}],{bubbles:true,seed,sign,signal,cone});run(r,.15)
+   const r=scene(circuit,[{s:row-5,x:4.3},{s:row+(ahead?-300:300)}],{bubbles:true,seed,sign,signal,cone});run(r,.15)
    found[r.player.item]=(found[r.player.item]||0)+1
   }
   return found
@@ -64,7 +64,7 @@ both('a bubble holds a cart as often as any other item, but not for first place,
  // Three racers have one at once, and there are some on the road already.
  for(let seed=1,all=false;!all;seed++){
   assert.ok(seed<400)
-  const r=scene(circuit,[{s:row-6,x:-4.3},{s:row-6},{s:row-6,x:4.3},{s:2*row-6}],{bubbles:true,seed});put(r,r.player,1000);put(r,r.cars[1],1040,3);run(r,.2)
+  const r=scene(circuit,[{s:row-6,x:-4.3},{s:row-6,x:4.3},{s:bubbleRows[1]-6,x:4.3},{s:bubbleRows[2]}],{bubbles:true,seed});put(r,r.player,1000);put(r,r.cars[1],1040,3);run(r,.2)
   all=r.cars.slice(0,3).every(c=>c.item==='cart')
  }
  // Without the cart there is none in the bubbles.

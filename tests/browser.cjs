@@ -478,11 +478,11 @@ const checks={
    await close()
   }))
  },
- async 'three bubbles hang in a row, and only the one that is taken goes away, on both tracks'(browser){
+ async 'two bubbles hang side by side, and only the one that is taken goes away, on both tracks'(browser){
   await Promise.all(['city','kumo'].map(async track=>{
    const {p,close}=await staged(browser,track)
-   for(const row of [900,1800,2700]){
-    // How much purple and yellow the bubbles add to the picture, each alone and all together.
+   for(const row of [450,1350,2250,3150]){
+    // How much purple and yellow the bubbles add to the picture, each alone and both together.
     const f=await p.evaluate(row=>{
      const {race:r,view,seat,road}=window.peek(),canvas=document.getElementById('world'),copy=document.createElement('canvas').getContext('2d',{willReadFrequently:true})
      const place=(c,s)=>{const {angle}=road(s);Object.assign(c,{s,x:0,v:60,heading:angle,course:angle,view:angle,flame:0})}
@@ -491,7 +491,7 @@ const checks={
       view.draw(r,null);copy.canvas.width=canvas.width;copy.canvas.height=canvas.height;copy.drawImage(canvas,0,0)
       return copy.getImageData(0,0,canvas.width,canvas.height).data
      }
-     const {bubbles}=r,mid=bubbles.find(b=>b.s===row&&b.x===0);r.bubbles=[]
+     const {bubbles}=r,right=bubbles.find(b=>b.s===row&&b.x>0);r.bubbles=[]
      const off=shot(),count=(shown=bubbles)=>{
       r.bubbles=shown
       const on=shot(),found={purple:0,yellow:0}
@@ -504,18 +504,18 @@ const checks={
       return found
      }
      const alone=bubbles.filter(b=>b.s===row).map(b=>count([b])),all=count()
-     Object.assign(mid,{by:r.rivals[0],takenAt:45,backAt:55});const two=count(),gone=count([mid])
+     Object.assign(right,{by:r.rivals[0],takenAt:45,backAt:55});const one=count(),gone=count([right])
      // Right after the player has taken it there is still something to see.
-     Object.assign(mid,{by:r.player,takenAt:49.9,backAt:59.9,ahead:3});const burst=count([mid])
-     Object.assign(mid,{by:r.rivals[0],takenAt:39,backAt:49});const back=count()
-     return {alone,all,two,gone,burst,back}
+     Object.assign(right,{by:r.player,takenAt:49.9,backAt:59.9,ahead:3});const burst=count([right])
+     Object.assign(right,{by:r.rivals[0],takenAt:39,backAt:49});const back=count()
+     return {alone,all,one,gone,burst,back}
     },row)
     const what=`${track} ${row} ${JSON.stringify(f)}`,sum=(list,tone)=>list.reduce((n,q)=>n+q[tone],0)
-    assert.equal(f.alone.length,3)
+    assert.equal(f.alone.length,2)
     for(const tone of ['purple','yellow']){
      for(const q of f.alone)assert.ok(q[tone]>50,what)
      near(f.all[tone],sum(f.alone,tone),.05*f.all[tone]);assert.equal(f.back[tone],f.all[tone])
-     near(f.two[tone],f.alone[0][tone]+f.alone[2][tone],.05*f.all[tone]);assert.equal(f.gone[tone],0)
+     near(f.one[tone],f.alone[0][tone],.05*f.all[tone]);assert.equal(f.gone[tone],0)
      assert.ok(f.burst[tone]>20,what)
     }
    }

@@ -2318,7 +2318,8 @@ test('the autopilot dodges the missile, which drops back, comes again and catche
  const dodges=[]
  for(const [player,s] of [[true,400],[true,1500],[false,2100],[false,3000]])for(const away of [9,30,70]){
   const r=newRace(),p=r.player,[q,front,spare]=r.rivals,[violet,blue]=player?[p,q]:[q,p],what=`${player} ${s} ${away}`
-  r.time=60
+  // Without bubbles the others stay out of it.
+  r.time=60;r.bubbles=[]
   seat(violet,raider);seat(blue,hotrod);seat(front,truck);seat(spare,gray)
   for(const [c,at,x] of [[violet,s,1],[blue,s-away,-1],[front,s+130,-3],[spare,s-400,0]]){
    place(c,at,x,55);c.ultimateAt=1e9

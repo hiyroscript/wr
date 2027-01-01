@@ -13,7 +13,7 @@
 const {fork}=require('node:child_process')
 const {availableParallelism}=require('node:os')
 const {garage,named,game}=require('./race.cjs')
-const {step,seat,road,line,gap,mind,intelligence,isSound,luck,lapLength,finish,activateUltimate,tapAgain,summon,canSummon,chaserSpeed,mustStop}=game
+const {step,seat,road,line,gap,mind,intelligence,isSound,luck,lapLength,finish,activateUltimate,tapAgain,summon,canSummon,chaserSpeed,mustStop,floating}=game
 const names=intelligence.map(l=>l.name),models=garage.length
 const circuit=process.argv.includes('kumo')?'kumo':'city',newRace=options=>game.newRace({circuit,...options})
 // Whole races have all five items in the bubbles, as in the game.
@@ -22,12 +22,15 @@ const wagon=garage.fleet[0],{sign,signal,cone,cart}=garage
 // ---- Players ----
 
 // They steer with a key or a finger: left, right or not at all. A dodge takes them round
-// a traffic cone or a slower car in front, if they are the kind that looks.
+// a traffic cone or a slower car in front, if they are the kind that looks. With nothing in
+// the way and no item yet, they go for the closer bubble of the next pair.
 const aside=(r,p)=>{
  const b=r.cones.find(b=>gap(b,p)>-1&&gap(b,p)<60&&Math.abs(b.x-p.x)<2.6)
  if(b)return b.x+(b.x>p.x&&b.x>-3||b.x>3?-3:3)
  const q=r.rivals.find(q=>!q.respawnAt&&gap(q,p)>4&&gap(q,p)<34&&q.v<p.v+1&&Math.abs(q.x-p.x)<2.6)
- return q?q.x+(q.x>0?-3.4:3.4):0
+ if(q)return q.x+(q.x>0?-3.4:3.4)
+ const free=p.item?[]:r.bubbles.filter(b=>floating(r,b)&&gap(p,b)>0&&gap(p,b)<90)
+ return free.length?free.reduce((a,b)=>Math.abs(b.x-p.x)<Math.abs(a.x-p.x)?b:a).x:0
 }
 const wobble=(p,lane)=>{const drift=p.x-lane+.5*p.v*Math.sin(p.course-road(p.s).angle);return Math.abs(drift)>1?-Math.sign(drift):0}
 // Everybody else taps the key for longer the more they want to turn. They see where the
