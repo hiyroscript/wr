@@ -16,6 +16,7 @@ const {createCardboard}=modules.cardboard
 const {createHotrod}=modules.hotrod
 const {createClockwork}=modules.clockwork
 const {createTusker}=modules.tusker
+const {createGobbler}=modules.gobbler
 const {createPolice}=modules.police
 const {createCart}=modules.cart
 const {createSword,crown}=modules.blade
@@ -32,7 +33,7 @@ const {draw:drawBubble,drawMark,prepare:prepareBubbles}=modules.bubble
 // of their fire if it is not orange. The others have a GLOW instead, the colour of
 // the light under them. STREAKS are the colours of its speed lines:
 // the dominant colour of the car, then a glint. A car with a HOVER outline flies.
-const garage=[createCoupe(),createHalo(),createBloom(),createTurtle(),createCloud(),createRaider(),createGraphite(),createCardboard(),createHotrod(),createClockwork(),createTusker()],drawCar=createCars()
+const garage=[createCoupe(),createHalo(),createBloom(),createTurtle(),createCloud(),createRaider(),createGraphite(),createCardboard(),createHotrod(),createClockwork(),createTusker(),createGobbler()],drawCar=createCars()
 // Cars that both painters know but no racer gets: the draw, the rivals and the cards
 // on Home all pick from the garage alone.
 const fleet=[createPolice(),createCart()]
@@ -854,6 +855,7 @@ function makeRenderer(canvas,icons){
  // last second as a warning that it is about to turn solid. It ends fully visible.
  function blink(r,c){
   // A zero deadline means no respawn, including during the negative countdown.
+  if(c.swallowed)return c.swallowed.size
   if(!c.blinkEnd||c.blinkEnd<=r.time)return 1
   const left=c.blinkEnd-r.time
   return reduced.matches?.5:left*(left>1?3:6)%1<.5?1:.25
