@@ -11,7 +11,10 @@ const halo=garage.indexOf('black hoop-wing car')
 const physics=html.slice(html.indexOf('modules.race='),html.indexOf('modules.motor='))
 const settle=()=>new Promise(resolve=>setImmediate(resolve))
 const advance=html.slice(html.indexOf('function advance(now,tap)'),html.indexOf('function frame(){',html.indexOf('function advance(now,tap)')))
-async function setup(truck,coupe,electric=false,box=false,graphite,hotRod,turtle=false,clock,raider=false,cloud=false){
+// Kumo keeps the countdown free of music, so the engine checks can count
+// each car's own sounds before GO.
+const setup=(...cars)=>setupRace('kumo',false,...cars)
+async function setupRace(circuit,initialDraw,truck,coupe,electric=false,box=false,graphite,hotRod,turtle=false,clock,raider=false,cloud=false){
  const started=[],decoded=[],panners=[]
  const outputs=[],filters=[]
  const ctx={
@@ -38,8 +41,8 @@ async function setup(truck,coupe,electric=false,box=false,graphite,hotRod,turtle
  Function('modules',physics+audio)(modules)
  const window={AudioContext:class{constructor(){return ctx}}}
  const music={setAttribute(name,value){this[name]=value}}
- const race=modules.race.newRace()
- race.time=-1
+ const race=modules.race.newRace({circuit})
+ race.time=initialDraw?-3:-1
  if(electric){
   race.player.model=halo
   race.player.ultimate='teleport'
@@ -57,7 +60,7 @@ async function setup(truck,coupe,electric=false,box=false,graphite,hotRod,turtle
  if(coupe)coupe(race).ultimate='fire'
  const ui=Function('modules','window','music','race','effects',`
   const document={hidden:false}
-  let paused=false,draw=false,brake=false
+  let paused=false,draw=${initialDraw},brake=false
   ${controls}
   const render=()=>{},clamp=modules.race.clamp
   let last=0,flashedAt
@@ -132,7 +135,39 @@ test('a muted jump and a respawn never trigger a delayed teleport',async()=>{
  assert.ok(started.every(s=>s.stopped))
 })
 
-test('music loops for every car and starts only when racing',async()=>{
+test('City Grand Prix music starts at the draw and continues through the countdown and GO',async()=>{
+ const {race,started,ctx,update,toggleMusic}=await setupRace('city',true)
+ assert.equal(started.length,1)
+ const song=started[0]
+ assert.equal(song.offset,song.loopStart)
+ ctx.currentTime=1
+ update({draw:true})
+ update()
+ race.time=-1;update()
+ race.time=0;update()
+ assert.equal(started.length,1)
+ assert.ok(!song.stopped)
+ toggleMusic()
+ assert.ok(song.stopped)
+ toggleMusic()
+ assert.equal(started.at(-1).offset,song.loopStart+1)
+ race.done=true;update()
+ assert.ok(started.at(-1).stopped)
+})
+
+test('City Grand Prix preserves the music position when interrupted during the draw',async()=>{
+ const {started,ctx,update}=await setupRace('city',true)
+ ctx.currentTime=.5
+ update({draw:true,paused:true})
+ assert.ok(started[0].stopped)
+ ctx.currentTime=4
+ update({draw:true,hidden:true})
+ assert.equal(started.length,1)
+ update({draw:true})
+ assert.equal(started[1].offset,started[0].loopStart+.5)
+})
+
+test('Kumo music loops for every car and starts only when racing',async()=>{
  const {race,started,update}=await setup()
  assert.ok(garage.length>=10)
  update()

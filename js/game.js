@@ -53,6 +53,8 @@ function seat(car,i){
  car.ultimate=garage[car.model].ultimate
 }
 function grid(){
+ // A new grid starts a fresh song, even when restarting mid-draw.
+ playMusic?.(false,true)
  const n=garage.length,pick=Math.floor(Math.random()*n)
  flashedAt=-Infinity
  race=newRace({circuit:selected,level,wagon,sign,signal,cone,cart,horn});draw={t:0,stop:(spinTime>1?5:1)*n+pick,leads:shuffle(garage.slice(1).map((_,i)=>i+1)),at:-1}
@@ -97,7 +99,8 @@ const timeFormat=secs=>{
 let context,playMusic,playBloom,playCoupe,electric,playBox,playGraphite,playHotRod,playTurtle,playClock,playRaider,playCloud,playHorn,musicOn=true,effectsOn=true
 function updateMusic(){
  if(!race)return
- const driving=!paused&&!draw&&!document.hidden&&!race.done
+ const active=!paused&&!document.hidden&&!race.done
+ const driving=active&&!draw
  if(context)modules.music.mix(context).drain(driving?race.player.pallor:0)
  if(context&&!playHorn&&race.horn){
   playHorn=()=>{}
@@ -177,7 +180,9 @@ function updateMusic(){
   })
  }
  const duck=playBloom?.(race,driving,musicOn,effectsOn,brake)
- playMusic?.(musicOn&&driving&&race.time>=0,!!draw||race.done,duck)
+ // City Grand Prix plays continuously from the car draw through GO.
+ const city=race.circuit==='city'
+ playMusic?.(musicOn&&active&&(city||!draw&&race.time>=0),race.done||!city&&!!draw,duck)
 }
 function effectsState(on){
  effectsOn=on
