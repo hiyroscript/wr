@@ -89,11 +89,13 @@ function makeWorld(circuit){
    const ring=(j,dy,r)=>P(x+r*w*cos(tau*j/n),y+h*dy,z+r*d*sin(tau*j/n))
    const bands=[[-.87,.5],[-.38,.91],[.16,1],[.54,.86],[.87,.53]]
    for(let j=0;j<n;j++){
+    const sunny=cos(tau*(j+.5)/n)>.12
+    const colors=[cobalt,0x93b1ef,sunny?0xd4dfff:ice,sunny?0xe3ebff:0xcbdafe,cream]
     let a=P(x,y-h,z),b=a
     for(let i=0;i<bands.length;i++){
      const c=ring(j+1,...bands[i]),d=ring(j,...bands[i])
-     const sunny=cos(tau*(j+.5)/n)>.12
-     quad(a,b,c,d,[cobalt,0x93b1ef,sunny?0xd4dfff:ice,sunny?0xe3ebff:0xcbdafe,cream][i])
+     if(i===0)tri(a,c,d,colors[i])
+     else quad(a,b,c,d,colors[i])
      a=d;b=c
     }
     tri(a,b,P(x,y+h,z),cream)
@@ -110,7 +112,7 @@ function makeWorld(circuit){
    const P=station(0)
    for(const side of [-1,1]){
     const x=side*9.25
-    box(P,x,0,0,2.25,1.36,2.55,white,ice)
+    box(P,x,0,0,2,1.36,2.55,white,ice)
     box(P,x,1.36,0,1.95,4.8,1.8,ink)
     for(let j=0;j<6;j++)for(let k=0;k<2;k++)panel(P,.8,.8,1.36+j*.8,-.94,(j+k)%2?cream:ink,x+(k-.5)*.8)
     const corner=(i,r,z)=>P(side*(7.6+cos(i*PI/16)*r),5.5+sin(i*PI/16)*r,z)
@@ -143,7 +145,7 @@ function makeWorld(circuit){
     // A pair of chevrons on the outside gives advance warning of the bend.
     const k=road(s+33).k
     if(s%24===0&&abs(k)>.004&&side*k<0){
-     const x=side*9.05
+     const x=side*9.65
      beam(A(x,0),A(x,2.23),.087,ink)
      box(A,x,2.13,0,2.7,1.8,.18,ink)
      for(const offset of [-.55,.55])for(const dir of [-1,1]){
@@ -158,8 +160,8 @@ function makeWorld(circuit){
   for(let s=0;s<lapLength;s+=4){
    const P=station(s)
    for(const side of [-1,1]){
-    puff(P,side*(10.98+rng()*.35),-.34,0,2.63+rng()*.34,1.64+rng()*1.15,2.6+rng()*.8)
-    if(s%8===0)puff(P,side*9.75,.18,1.5,1.5,.65+rng()*.91,2.05)
+    puff(P,side*(11.28+rng()*.35),-.34,0,2.63+rng()*.34,1.64+rng()*1.15,2.6+rng()*.8)
+    if(s%8===0)puff(P,side*9.85,.18,1.5,1.5,.65+rng()*.91,2.05)
    }
    if(s%24===20)batch(280)
   }

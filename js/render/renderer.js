@@ -849,8 +849,9 @@ function makeRenderer(canvas,icons){
  // A car that has respawned blinks three times a second, and twice as fast in the
  // last second as a warning that it is about to turn solid. It ends fully visible.
  function blink(r,c){
+  // A zero deadline means no respawn, including during the negative countdown.
+  if(!c.blinkEnd||c.blinkEnd<=r.time)return 1
   const left=c.blinkEnd-r.time
-  if(left<=0)return 1
   return reduced.matches?.5:left*(left>1?3:6)%1<.5?1:.25
  }
  function background(g,cam){
@@ -860,7 +861,7 @@ function makeRenderer(canvas,icons){
   g.fillStyle='#1556d3';g.fillRect(0,0,w,h)
   const phase=-cam.yaw/(2*Math.PI)*3
   const y=Math.round(cam.horizon-skyHeight+2+cam.f*cam.S/(Math.max(.01,Math.abs(cam.C))))
-  if(cam.C<0){g.translate(0,2*cam.horizon);g.scale(1,-1)}
+  if(cam.C<0){g.translate(0,Math.round(2*cam.horizon));g.scale(1,-1)}
   for(let x=Math.floor((phase%1-1)*tile);x<w;x+=tile)g.drawImage(sky,x,y,tile,skyHeight)
   g.fillStyle=cam.kumo?'#c4e5ff':'#b5dcff'
   g.fillRect(0,y+skyHeight,w,Math.max(0,h*2-y-skyHeight))
