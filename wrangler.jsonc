@@ -1,0 +1,16 @@
+// How Cloudflare runs the game. "npx wrangler deploy" puts it online, see README.md.
+{
+ "name": "world-racers",
+ "main": "server/worker.mjs",
+ "compatibility_date": "2026-12-01",
+ // The page itself. .assetsignore keeps everything else in this folder off the web.
+ "assets": {"directory": ".", "binding": "ASSETS"},
+ "durable_objects": {"bindings": [
+  {"name": "ROOM", "class_name": "RoomObject"},
+  {"name": "LOBBY", "class_name": "LobbyObject"}
+ ]},
+ // The free plan only has Durable Objects of this kind. They never store anything.
+ "migrations": [{"tag": "v1", "new_sqlite_classes": ["RoomObject", "LobbyObject"]}],
+ // Other addresses that serve this page and may use the server, separated by spaces.
+ "vars": {"ORIGINS": "https://hiyroscript.github.io"}
+}

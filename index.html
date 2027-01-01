@@ -6,17 +6,20 @@
 <meta name="theme-color" content="#5a37b6">
 <title>World Racers</title>
 <meta name="description" content="Race three rivals through the city or high above the clouds on Kumo. Press the left or right side of the screen to steer.">
+<!-- Where the server for online play is. Empty means that it is the one that this page comes from. -->
+<meta name="game-server" content="">
 <link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/game.css">
 <link rel="stylesheet" href="css/home.css">
+<link rel="stylesheet" href="css/online.css">
 </head>
 <body>
-<main id="game" class="home" aria-label="World Racers. Three laps. Four racers. A box draws your car at random before the countdown, and no two racers share a car. You drive the car nearest the camera. Your opponents are marked CPU 1, CPU 2 and CPU 3. They race each other as hard as they race you, and CPU Intelligence on the first screen sets how well they think: Easy, Medium, Hard or Brutal. Their cars are never faster than yours. Hold the left or right half of the screen, the arrow keys, or A and D to steer. Press either brake pedal, the down arrow or S to brake, and brake in a turn to powerslide. Hold the flame button, the up arrow or W to boost. Emptying the boost bar locks it until it refills. Every car charges its ultimate in 60 seconds. Tap ULT or press E for 10% extra speed for 15 seconds. The red coupe catches fire immediately. Its fire bursts missiles and burns off oil. The cloud car fades until it is half transparent, and no car can hit it or be hit by it. Flowers, the brown circle, oil, missiles and the sword pass it by as well. It fades back in just before it turns solid again. Cars explode if they touch the burning coupe, or if the cloud car is inside them when it turns solid again. They respawn one second later and blink for three seconds, in which nothing can hurt them. If one of them is still inside another car after that, the other car explodes. In the black car, tap again while active to teleport forward once. Any car that it lands in explodes, but a raised green shield, the burning coupe or a missile destroys the black car instead. The flower monster truck carries a large pink circle. Pink flowers block the view of other drivers and Monster Luau takes over their music while they are inside, unless they have a green shield up, are a ghost or drive on autopilot. The cardboard box car carries a brown circle. Rivals inside see everything but their own car in grayscale. Every second, each rival with more than 5 seconds of active ultimate time or stored charge loses 5 seconds. The box car adds that time to its active ultimate. The turtle car raises a green shield that rivals bounce off. Fire, flowers, drain, oil, missiles and the sword cannot harm it. The shield blinks for its last three seconds and still protects. A cloud car that turns solid inside the shield or the burning coupe explodes instead. The violet car drives itself until its ultimate ends. It avoids every car, barrier, puddle and sword, except for a ghost and a black car that teleports into it. It dodges missiles as well, but they keep coming back and can catch up with it. It boosts whenever it can, for 15% extra speed, but ignores your controls. The gray car leaks a puddle of oil behind it right away, with 10 seconds left and with 5 seconds left. Whoever drives on one drags it along, and for 5 seconds left and right are swapped for them and their boost stays empty. In the blue hot rod, tap again while active to call in a missile. It flies in over your roof, locks on to the next car ahead and blows it up, or the first car behind if nobody is ahead. If it loses that car, or after 15 seconds, it explodes without hurting anyone. A green shield or the burning coupe stops it as well. A blue and yellow glow at the bottom of the screen means that a missile is after you. In the flying clock car, a yellow circle appears on the road just ahead of the next racer. Tap again to plant a sword in it. The first rival to drive through picks it up, and it ends in the roof of their car until the clock car's ultimate is over. It turns their own ultimate around: the red coupe explodes, the blue hot rod is hit by its own missile, the black car jumps backwards, the truck is caught in its own flowers, the box car loses the seconds that it has gained and would gain, the gray car slides on its own oil and the violet autopilot shuts down. A shield or a ghost makes the sword disappear. With nobody in front, it goes through the clock car's own roof and makes its ultimate last 15 seconds longer. Mystery bubbles hang over the road in pairs, one on the left and one on the right, four times in every lap, and each one is back ten seconds after somebody took it. Drive through one to get an item at random, unless you still hold one: a stop sign, a traffic cone, a shopping cart, a Red Light or the Racer Chaser. It waits in the round button left of the ultimate, and a wreck does not cost you the item. Tap the button or press Q to use it. Any number of racers can have a stop sign at the same time. It fades in on the road behind you, in the middle of a red circle, and fades away after 15 seconds. Everybody else who drives through the circle has 20% less speed until they leave it. The sign itself is solid. Whoever runs into it loses about half their speed and is thrown to the side. A green shield, a ghost and a blinking car pass through both. Any number of racers can have a traffic cone at the same time too, and as many as they like can stand on the road. It fades in on the road right behind your car and fades away after 15 seconds. It is a barrier: nobody can drive through it, not you, a green shield, a ghost, a blinking car or the Racer Chaser. Whoever drives straight into it stops dead and has to steer away from it, to either side, and whoever clips it loses less speed. First place does not get a shopping cart, but everybody else can, and as many as they like can be on the road. It fades in at the front of your car and rolls off straight ahead the way that your car points, faster than any car. It does not steer, so in a bend it runs into the barrier. The first rival that it hits spins round once and can neither steer, brake nor boost until then, nor use an ultimate or an item. It fades away once it has hit something, whatever that is. A green shield stops it, and ghosts and blinking cars pass through it. A white glow at the bottom of the screen means that one is rolling towards you from behind. There is only one Racer Chaser in a race at a time, first place does not get it and cannot summon it. A police car without a driver appears behind you, fades in and hunts whoever is in first place, and once that racer has finished, whoever comes next. Every racer who touches it explodes, except for you. It drives around the others. Oil, fire, missiles, the sword and circles do nothing to it. Only a raised green shield stops it, and ghosts and blinking cars pass through it. It leaves when it loses its target, and when you take the lead. A red and blue glow at the bottom of the screen means that a Racer Chaser is close behind you. It is faint if the Racer Chaser is your own. Any number of racers can have a Red Light, but only one can be in use at a time. A traffic light fades in in front of every racer except for the one who used it. It is green for 3 seconds, then yellow for 3 seconds, then red for 3 seconds, and then it fades away. Whoever still moves while it is red explodes, and is back two seconds after the light is gone. A stop from full speed takes longer than the light is yellow, and longer still in a bend, where the brakes make the car slide. So brake while it is still green if you are fast, until you stand still, and stay there until the light fades away. A raised green shield, a ghost and a blinking car can drive on, but only for as long as that lasts. CPU cars use their ultimates and all five items too, and can blow you up. Only acceleration is automatic. Steer through every bend and away from barriers.">
+<main id="game" class="home" aria-label="World Racers. Three laps. Four racers. In Classic Race you race three opponents that the computer drives. In Online Play two to four players meet in a room, choose their cars themselves and press Ready. In Classic Race, a box draws your car at random before the countdown, and no two racers share a car. You drive the car nearest the camera. Your opponents are marked CPU 1, CPU 2 and CPU 3. They race each other as hard as they race you, and CPU Intelligence on the first screen sets how well they think: Easy, Medium, Hard or Brutal. Their cars are never faster than yours. Hold the left or right half of the screen, the arrow keys, or A and D to steer. Press either brake pedal, the down arrow or S to brake, and brake in a turn to powerslide. Hold the flame button, the up arrow or W to boost. Emptying the boost bar locks it until it refills. Every car charges its ultimate in 60 seconds. Tap ULT or press E for 10% extra speed for 15 seconds. The red coupe catches fire immediately. Its fire bursts missiles and burns off oil. The cloud car fades until it is half transparent, and no car can hit it or be hit by it. Flowers, the brown circle, oil, missiles and the sword pass it by as well. It fades back in just before it turns solid again. Cars explode if they touch the burning coupe, or if the cloud car is inside them when it turns solid again. They respawn one second later and blink for three seconds, in which nothing can hurt them. If one of them is still inside another car after that, the other car explodes. In the black car, tap again while active to teleport forward once. Any car that it lands in explodes, but a raised green shield, the burning coupe or a missile destroys the black car instead. The flower monster truck carries a large pink circle. Pink flowers block the view of other drivers and Monster Luau takes over their music while they are inside, unless they have a green shield up, are a ghost or drive on autopilot. The cardboard box car carries a brown circle. Rivals inside see everything but their own car in grayscale. Every second, each rival with more than 5 seconds of active ultimate time or stored charge loses 5 seconds. The box car adds that time to its active ultimate. The turtle car raises a green shield that rivals bounce off. Fire, flowers, drain, oil, missiles and the sword cannot harm it. The shield blinks for its last three seconds and still protects. A cloud car that turns solid inside the shield or the burning coupe explodes instead. The violet car drives itself until its ultimate ends. It avoids every car, barrier, puddle and sword, except for a ghost and a black car that teleports into it. It dodges missiles as well, but they keep coming back and can catch up with it. It boosts whenever it can, for 15% extra speed, but ignores your controls. The gray car leaks a puddle of oil behind it right away, with 10 seconds left and with 5 seconds left. Whoever drives on one drags it along, and for 5 seconds left and right are swapped for them and their boost stays empty. In the blue hot rod, tap again while active to call in a missile. It flies in over your roof, locks on to the next car ahead and blows it up, or the first car behind if nobody is ahead. If it loses that car, or after 15 seconds, it explodes without hurting anyone. A green shield or the burning coupe stops it as well. A blue and yellow glow at the bottom of the screen means that a missile is after you. In the flying clock car, a yellow circle appears on the road just ahead of the next racer. Tap again to plant a sword in it. The first rival to drive through picks it up, and it ends in the roof of their car until the clock car's ultimate is over. It turns their own ultimate around: the red coupe explodes, the blue hot rod is hit by its own missile, the black car jumps backwards, the truck is caught in its own flowers, the box car loses the seconds that it has gained and would gain, the gray car slides on its own oil and the violet autopilot shuts down. A shield or a ghost makes the sword disappear. With nobody in front, it goes through the clock car's own roof and makes its ultimate last 15 seconds longer. Mystery bubbles hang over the road in pairs, one on the left and one on the right, four times in every lap, and each one is back ten seconds after somebody took it. Drive through one to get an item at random, unless you still hold one: a stop sign, a traffic cone, a shopping cart, a Red Light or the Racer Chaser. It waits in the round button left of the ultimate, and a wreck does not cost you the item. Tap the button or press Q to use it. Any number of racers can have a stop sign at the same time. It fades in on the road behind you, in the middle of a red circle, and fades away after 15 seconds. Everybody else who drives through the circle has 20% less speed until they leave it. The sign itself is solid. Whoever runs into it loses about half their speed and is thrown to the side. A green shield, a ghost and a blinking car pass through both. Any number of racers can have a traffic cone at the same time too, and as many as they like can stand on the road. It fades in on the road right behind your car and fades away after 15 seconds. It is a barrier: nobody can drive through it, not you, a green shield, a ghost, a blinking car or the Racer Chaser. Whoever drives straight into it stops dead and has to steer away from it, to either side, and whoever clips it loses less speed. First place does not get a shopping cart, but everybody else can, and as many as they like can be on the road. It fades in at the front of your car and rolls off straight ahead the way that your car points, faster than any car. It does not steer, so in a bend it runs into the barrier. The first rival that it hits spins round once and can neither steer, brake nor boost until then, nor use an ultimate or an item. It fades away once it has hit something, whatever that is. A green shield stops it, and ghosts and blinking cars pass through it. A white glow at the bottom of the screen means that one is rolling towards you from behind. There is only one Racer Chaser in a race at a time, first place does not get it and cannot summon it. A police car without a driver appears behind you, fades in and hunts whoever is in first place, and once that racer has finished, whoever comes next. Every racer who touches it explodes, except for you. It drives around the others. Oil, fire, missiles, the sword and circles do nothing to it. Only a raised green shield stops it, and ghosts and blinking cars pass through it. It leaves when it loses its target, and when you take the lead. A red and blue glow at the bottom of the screen means that a Racer Chaser is close behind you. It is faint if the Racer Chaser is your own. Any number of racers can have a Red Light, but only one can be in use at a time. A traffic light fades in in front of every racer except for the one who used it. It is green for 3 seconds, then yellow for 3 seconds, then red for 3 seconds, and then it fades away. Whoever still moves while it is red explodes, and is back two seconds after the light is gone. A stop from full speed takes longer than the light is yellow, and longer still in a bend, where the brakes make the car slide. So brake while it is still green if you are fast, until you stand still, and stay there until the light fades away. A raised green shield, a ghost and a blinking car can drive on, but only for as long as that lasts. CPU cars use their ultimates and all five items too, and can blow you up. Only acceleration is automatic. Steer through every bend and away from barriers.">
   <canvas id="world" aria-hidden="true"></canvas>
   <div class="vignette"></div>
   <div id="position" class="display">
     <div>POSITION</div>
-    <div class="rank"><strong id="place">4</strong><span>/</span>4</div>
+    <div class="rank"><strong id="place">4</strong><span>/</span><b id="field">4</b></div>
   </div>
   <div id="lap" class="display">LAP <b id="lapNow">1</b><span>/</span>3</div>
   <canvas id="map" width="300" height="340" aria-label="Circuit map. You are yellow. CPU 1 is cyan, CPU 2 is pink and CPU 3 is orange. A small red and blue dot is the Racer Chaser, a small red octagon is a stop sign, a small yellow triangle is a traffic cone, and a small white square is a shopping cart."></canvas>
@@ -36,8 +39,8 @@
           <canvas data-car="blue hot rod" width="800" height="500"></canvas>
         </span>
         <span class="caption">
-          <span><strong>Online Play</strong><small>Not available right now</small></span>
-          <span class="go"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9.5" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
+          <span><strong>Online Play</strong><small id="onlineNote">Not available right now</small></span>
+          <span class="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="arrow" d="M4 12h16m-7-7 7 7-7 7"/><g class="lock"><rect x="5" y="11" width="14" height="9.5" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></g></svg></span>
         </span>
       </button>
       <button class="mode" id="classic">
@@ -62,7 +65,7 @@
       </div>
     </nav>
     <nav id="tracks" aria-labelledby="choose" hidden>
-      <button id="back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>Back</button>
+      <button id="back" class="back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>Back</button>
       <h1 id="choose">Choose a track</h1>
       <div class="choices">
         <button class="mode track" id="city">
@@ -81,6 +84,67 @@
         </button>
       </div>
     </nav>
+    <form id="entry" class="sheet" novalidate autocomplete="off" aria-labelledby="entryTitle" hidden>
+      <button type="button" class="back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>Back</button>
+      <h1 id="entryTitle">What’s your name?</h1>
+      <input id="nick" type="text" maxlength="16" spellcheck="false" autocapitalize="words" enterkeyhint="go" aria-label="Your name" aria-describedby="nickNote" placeholder="Your name">
+      <p id="nickNote" class="note" role="status">Everybody in your room can see it.</p>
+      <button class="gold" id="nickOk">Continue</button>
+    </form>
+    <section id="rooms" class="sheet" aria-labelledby="roomsTitle" hidden>
+      <button type="button" class="back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>Back</button>
+      <h1 id="roomsTitle">Online rooms</h1>
+      <div class="columns">
+        <div class="doors">
+          <button class="gold" id="found"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>Create a room</button>
+          <form id="knock" class="panel" novalidate autocomplete="off">
+            <label for="code">Join with a code</label>
+            <div class="row"><input id="code" type="text" maxlength="9" spellcheck="false" autocapitalize="characters" enterkeyhint="go" placeholder="ABC234"><button class="plain" id="join">Join</button></div>
+          </form>
+          <p id="roomsNote" class="note" role="status"></p>
+        </div>
+        <div class="panel board">
+          <h2>Public rooms</h2>
+          <ul id="board"></ul>
+          <p id="boardNote" class="note"></p>
+        </div>
+      </div>
+    </section>
+    <form id="founding" class="sheet" novalidate autocomplete="off" aria-labelledby="foundingTitle" hidden>
+      <button type="button" class="back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>Back</button>
+      <h1 id="foundingTitle">Create a room</h1>
+      <div class="columns">
+        <div class="panel choices-form">
+          <label class="field"><span>Room title</span><input id="title" type="text" maxlength="30" spellcheck="false" enterkeyhint="done"></label>
+          <fieldset><legend>Who can join</legend><div class="segments" id="open">
+            <label><input type="radio" name="open" value="public" checked><span>Public</span></label><label><input type="radio" name="open" value="private"><span>Private</span></label>
+          </div><p class="note" id="openNote"></p></fieldset>
+          <fieldset><legend>Players</legend><div class="segments" id="size">
+            <label><input type="radio" name="size" value="2"><span>2</span></label><label><input type="radio" name="size" value="3"><span>3</span></label><label><input type="radio" name="size" value="4" checked><span>4</span></label>
+          </div></fieldset>
+          <div id="crew"></div>
+          <p class="note" id="crewNote"></p>
+        </div>
+        <fieldset class="panel circuits"><legend>Racetrack</legend>
+          <label class="circuit"><input type="radio" name="circuit" value="city" checked><span class="postcard"><canvas id="cityCard" width="640" height="320" aria-hidden="true"></canvas><b>City Grand Prix</b><small>Waterfront · 3 laps</small></span></label>
+          <label class="circuit"><input type="radio" name="circuit" value="kumo"><span class="postcard"><canvas id="kumoCard" width="640" height="320" aria-hidden="true"></canvas><b>Kumo</b><small>Sky loop · 3 laps</small></span></label>
+        </fieldset>
+      </div>
+      <p id="foundingNote" class="note" role="status"></p>
+      <button class="gold" id="foundOk">Create room</button>
+    </form>
+    <section id="lobby" aria-labelledby="lobbyTitle" hidden>
+      <canvas id="stage" aria-hidden="true"></canvas>
+      <div id="plates"></div>
+      <button type="button" class="back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>Leave</button>
+      <header id="roomSign">
+        <h1 id="lobbyTitle"></h1>
+        <p><span id="lobbyTrack"></span><button type="button" id="copy" title="Copy the code"><small id="copyNote">CODE</small><b id="lobbyCode"></b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h11v12H9zM15 9V3H4v12h5"/></svg></button></p>
+      </header>
+      <div id="wheel" role="listbox" tabindex="0" aria-label="Choose your car"><div id="rim" aria-hidden="true"></div><div id="tiles"></div></div>
+      <div id="about" aria-live="polite"><h2 id="aboutName"></h2><p><b id="aboutPower"></b><span id="aboutText"></span></p></div>
+      <div id="launch"><p id="lobbyNote" role="status"></p><button type="button" class="gold" id="ready" aria-pressed="false"><span id="readyText">Ready</span></button></div>
+    </section>
   </section>
   <div id="tools">
     <button id="effects" aria-label="Mute effects" title="Effects (M)" aria-pressed="true">
@@ -99,12 +163,13 @@
       </svg>
     </button>
     <button id="pause" aria-label="Pause race" title="Pause (P)" aria-pressed="false">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path id="pauseIcon" d="M6 5h4v14H6zM14 5h4v14h-4z"/><path id="playIcon" d="M6 4.5v15L20 12z"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path id="pauseIcon" d="M6 5h4v14H6zM14 5h4v14h-4z"/><path id="playIcon" d="M6 4.5v15L20 12z"/><path id="leaveIcon" d="M10 4H4v16h6M9 12h11m-5-5 5 5-5 5"/></svg>
     </button>
   </div>
   <div id="draw" hidden><b>YOUR CAR</b><div><div id="reel" aria-hidden="true"></div></div></div>
   <div id="drawn" role="status"></div>
   <div id="signal" role="status"></div>
+  <p id="trouble" role="status" hidden>Connection lost. Trying to get back…</p>
   <div id="callout" role="status"></div>
   <div id="rivals"></div>
   <div id="meter" class="display">
@@ -132,7 +197,7 @@
   <div id="prize" class="display" role="status"></div>
   <svg class="hint" id="hintLeft" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 13 14 32l18 19M51 13 33 32l18 19"/></svg>
   <svg class="hint" id="hintRight" viewBox="0 0 64 64" aria-hidden="true"><path d="m32 13 18 19-18 19M13 13l18 19-18 19"/></svg>
-  <div id="result" hidden aria-live="polite"><h1 id="outcome"></h1><p id="message"></p><div id="options"><button id="change" hidden>Change difficulty</button><button id="changeTrack">Change track</button></div></div>
+  <div id="result" hidden aria-live="polite"><h1 id="outcome"></h1><p id="message"></p><ol id="standings" hidden></ol><div id="options"><button id="change" hidden>Change difficulty</button><button id="changeTrack">Change track</button><button id="stay" hidden>Keep racing</button><button id="leaveRoom" hidden>Leave room</button></div></div>
 </main>
 <!-- The order matters: each script uses the ones above it. They are plain scripts rather than
      ES modules, so that the game also runs when this file is opened straight from a folder. -->
@@ -171,6 +236,9 @@
 <script defer src="js/audio/samples/electricBank.js"></script>
 <script defer src="js/audio/samples/boxBank.js"></script>
 <script defer src="js/audio/music.js"></script>
+<script defer src="js/net/wire.js"></script>
+<script defer src="js/net/online.js"></script>
+<script defer src="js/ui/rooms.js"></script>
 <script defer src="js/game.js"></script>
 </body>
 </html>

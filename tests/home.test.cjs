@@ -37,7 +37,7 @@ function load(){
  const view={draw:()=>[],preview:(canvas,name)=>previews.push(name),resize(){},portrait:(canvas,model)=>painted.push(model)}
  const document={hidden:false,fonts:{ready:{then:f=>f()}},getElementById:get,createElement:element,
   querySelector:()=>theme,addEventListener(){}}
- const modules={}
+ const modules={rooms:{available:false}}
  Function('modules',physics)(modules)
  const {newRace}=modules.race
  modules.race={...modules.race,newRace:options=>{const r=newRace(options);races.push(r);return r}}

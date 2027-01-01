@@ -3,7 +3,7 @@ const {test}=require('node:test')
 const assert=require('node:assert/strict')
 const {html}=require('./page.cjs')
 
-const audio=html.slice(html.indexOf('modules.samples.'),html.indexOf('modules.game='))
+const audio=html.slice(html.indexOf('modules.samples.'),html.indexOf('modules.wire='))
 const controls=html.slice(html.indexOf('let context,playMusic,'),html.indexOf('function setText('))
 const garage=Array.from(html.matchAll(/return \{name:'([^']+)',/g),m=>m[1])
 const halo=garage.indexOf('black hoop-wing car')
@@ -51,7 +51,7 @@ async function setup(truck,coupe,electric=false,box=false){
  if(coupe)coupe(race).ultimate='fire'
  const ui=Function('modules','window','music','race','effects',`
   const document={hidden:false}
-  let paused=false,draw=false,brake=false
+  let home=false,net=null,paused=false,draw=false,brake=false
   ${controls}
   const render=()=>{},clamp=modules.race.clamp
   let last=0,flashedAt
@@ -174,7 +174,7 @@ test('muting during music decode stays muted and unmuting reuses the track',asyn
  let loads=0,playing,finish
  const modules={music:{mix:()=>({drain(){}}),create(){loads++;return new Promise(resolve=>{finish=resolve})}}}
  const ui=Function('modules','window','music','race','effects',`
-  const document={hidden:false},paused=false,draw=false,brake=false
+  const document={hidden:false},home=false,paused=false,draw=false,brake=false
   ${controls}
   return {toggleMusic,unlockAudio}
  `)(modules,window,music,race,{setAttribute(){}})

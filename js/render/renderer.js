@@ -1163,6 +1163,40 @@ function makeRenderer(canvas){
   }
   else drawCar(g,car,cam,models[model])
  }
+ // The cars of a room on show, seen from the front. Each of the SPOTS stands X metres to the right of the
+ // middle and Z closer, on a disc of its own colour. One without a MODEL is still free. SHIFT moves the
+ // middle of the picture to the right, as a share of its width, and ROOM is how many metres
+ // fit across it. Returns where the top of each car and its disc are on the screen.
+ function stage(canvas,spots,{shift=0,room=17,rise=3.4,foot=.74}={}){
+  const w=canvas.width,h=canvas.height,g=canvas.getContext('2d'),t=road(0),distance=15,f=w*distance/room,yaw=t.angle+Math.PI
+  const cam={w,h,f,yaw,distance,horizon:h*foot-rise*f/distance,x:t.x-sin(yaw)*distance,y:t.h+rise,z:t.z-cos(yaw)*distance,inspect:true}
+  // A spot further to the right on the screen is further to the left on the road.
+  const right=-shift*w*distance/f
+  const point=(x,z,up=0)=>{const k=f/(distance-z);return [w*.5+(x-right)*k,cam.horizon+(rise-up)*k]}
+  const round=(x,z,size)=>{g.beginPath();for(let i=0;i<64;i++)g.lineTo(...point(x+size*cos(i*Math.PI/32),z+size*sin(i*Math.PI/32)))
+   g.closePath()}
+  g.clearRect(0,0,w,h)
+  const line=Math.max(1.5,f/distance*.05),cars=[]
+  for(const {x,z,model=null,tint,turn=0,lift=0} of [...spots].sort((a,b)=>a.z-b.z)){
+   round(x,z,2.55);g.fillStyle=model===null?'#ffffff0d':'#120a2e8c';g.fill()
+   g.strokeStyle=tint;g.lineWidth=line*(model===null?.7:1.5);g.setLineDash(model===null?[line*4,line*4]:[]);g.stroke();g.setLineDash([])
+   if(model===null)continue
+   const glow=g.createRadialGradient(...point(x,z),0,...point(x,z),2.5*f/(distance-z))
+   glow.addColorStop(0,tint+'66');glow.addColorStop(1,tint+'00')
+   round(x,z,2.5);g.fillStyle=glow;g.fill()
+   const [wide,long]=models[model].half,soft=v=>Math.sign(v)*Math.abs(v)**.55
+   g.beginPath()
+   for(let i=0;i<48;i++){
+    const u=wide*soft(cos(i*Math.PI/24)),v=long*soft(sin(i*Math.PI/24))
+    g.lineTo(...point(x+u*cos(turn)+v*sin(turn),z-u*sin(turn)+v*cos(turn)))
+   }
+   g.fillStyle='#0b0616a6';g.fill()
+   cars.push({s:z,x:right-x,model,travel:0,heading:t.angle-turn,roll:0,pitch:0,steer:0,rumble:0,float:lift})
+  }
+  if(world.portrait)world.portrait(g,cam,...cars)
+  else for(const car of cars)drawCar(g,car,cam,models[car.model])
+  return spots.map(({x,z,model=null})=>({top:point(x,z,model===null?1.2:garage[model].height+.25),foot:point(x,z+2.55)}))
+ }
  // Paint each postcard from the same scene as the race, once.
  function preview(canvas,name){
   switchTo(name)
@@ -1173,7 +1207,8 @@ function makeRenderer(canvas){
   background(g,cam)
   world.draw(g,cam,[],[],[],null)
  }
- return {draw,resize,portrait,preview}
+ // Have the scenery of a race ready before it starts.
+ return {draw,resize,portrait,stage,preview,prepare:switchTo}
 }
 
 return {makeRenderer,garage,fleet,wagon,patrol,sign,placard,signal,lantern,cone,pylon,cart,trolley}

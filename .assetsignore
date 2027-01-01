@@ -1,0 +1,7 @@
+# Only the page goes on the web, not its server, its tests or its tools.
+*
+!/index.html
+!/css
+!/css/**
+!/js
+!/js/**

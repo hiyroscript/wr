@@ -9,6 +9,9 @@ const ultimate=el('ultimate'),item=el('item')
 const pointer=new Map(),keys=new Set()
 let inspection=0,drag=null,flashedAt=-Infinity
 let race,draw,home=true,paused=false,last=0,finishDelay=0,steer=0,brake=false,boost=false
+// In a room, NET is the line to the race, which runs on the server and does not wait for anybody. So
+// there is no pause, only the question whether to LEAVE. WARPED is the last jump that flashed.
+let net=null,leaving=false,warped=-9
 // The box runs through every car, slows down and lands on the player's. The
 // cars on the grid change with it. The rivals draw from the others at random, so
 // one race never has the same car twice.
@@ -51,7 +54,7 @@ function seat(car,i){
 }
 function grid(){
  const n=garage.length,pick=Math.floor(Math.random()*n)
- flashedAt=-Infinity
+ flashedAt=-Infinity;together(null)
  race=newRace({circuit:selected,level,wagon,sign,signal,cone,cart});draw={t:0,stop:(spinTime>1?5:1)*n+pick,leads:shuffle(garage.slice(1).map((_,i)=>i+1)),at:-1}
  el('drawn').textContent=''
  spin(0)
@@ -76,11 +79,22 @@ function spin(dt){
 }
 // One name tag for each rival, in the colour of its dot on the map.
 const tints=['#27ecff','#ff6bd0','#ff7a35']
+const called=tints.map(()=>document.createElement('span'))
 const labels=tints.map((tint,i)=>{
- const b=document.createElement('div'),name=document.createElement('span')
- b.className='rival';b.hidden=true;b.style.setProperty('--tint',tint);name.textContent='CPU '+(i+1)
- b.append(name);el('rivals').append(b);return b
+ const b=document.createElement('div')
+ b.className='rival';b.hidden=true;b.style.setProperty('--tint',tint)
+ b.append(called[i]);el('rivals').append(b);return b
 })
+// Get the screen ready for a race in a room, or for one against the computer if there is no LINE.
+function together(line){
+ net=line;leaving=false;warped=-9
+ game.classList.toggle('together',!!net)
+ called.forEach((name,i)=>setText(name,net?net.race.names[i]||'':'CPU '+(i+1)))
+ setText(el('field'),String(net?net.race.cars.length:4))
+ el('changeTrack').hidden=!!net;el('leaveRoom').hidden=!net
+ el('stay').hidden=el('standings').hidden=true
+ pause.title=net?'Leave (P)':'Pause (P)';pause.setAttribute('aria-label',net?'Leave race':'Pause race')
+}
 const revs=Array.from({length:20},(_,i)=>{
  const b=document.createElement('i')
  if(i>=17)b.className='hot'
@@ -94,7 +108,7 @@ const timeFormat=secs=>{
 let context,playMusic,playBloom,playCoupe,electric,playBox,musicOn=true,effectsOn=true
 function updateMusic(){
  if(!race)return
- const driving=!paused&&!draw&&!document.hidden&&!race.done
+ const driving=!home&&!paused&&!draw&&!document.hidden&&!race.done
  if(context)modules.music.mix(context).drain(driving?race.player.pallor:0)
  // Load each bank once after a draw that includes its car.
  if(context&&!draw&&!playBox&&race.player.ultimate==='drain'){
@@ -110,7 +124,7 @@ function updateMusic(){
    console.warn('Electric audio unavailable',error)
   })
  }
- electric?.update?.(race,effectsOn&&!paused&&!draw&&!document.hidden,brake)
+ electric?.update?.(race,effectsOn&&!home&&!paused&&!draw&&!document.hidden,brake)
  if(context&&!draw&&!playCoupe&&race.cars.some(c=>c.ultimate==='fire')){
   playCoupe=()=>{}
   modules.music.createCoupeAudio(context).then(ready=>{playCoupe=ready;updateMusic()}).catch(error=>{
@@ -125,7 +139,7 @@ function updateMusic(){
   })
  }
  const duck=playBloom?.(race,driving,musicOn,effectsOn,brake)
- playMusic?.(musicOn&&driving&&race.time>=0,!!draw||race.done,duck)
+ playMusic?.(musicOn&&driving&&race.time>=0,home||!!draw||race.done,duck)
 }
 function effectsState(on){
  effectsOn=on
@@ -308,17 +322,17 @@ function showHUD(){
  setText(el('place'),String(race.place))
  revs.forEach((b,i)=>b.classList.toggle('lit',i<Math.round(p.v/topSpeed*20)))
  box.hidden=paused||!draw
- const t=race.time,num=draw?'':t<0?String(Math.ceil(-t)):t<.78?'GO!':''
+ const t=race.time,num=draw||t<-3?'':t<0?String(Math.ceil(-t)):t<.78?'GO!':''
  setText(callout,num)
  const frac=t<0?t-Math.floor(t):t/.78
  callout.style.opacity=String(clamp((1-frac)*5,0,1))
  callout.style.transform='translate(-50%,-50%) skew(-11deg) scale('+(1+.26*Math.exp(-frac*13))+')'
  callout.hidden=paused||!num
- result.hidden=!paused&&!race.done
+ result.hidden=!paused&&!race.done&&!leaving
  if(!result.hidden){
-  setText(el('outcome'),paused?'PAUSED':race.won?'YOU WIN!':['','2ND','3RD','4TH'][race.place-1]+' PLACE')
-  el('change').hidden=!race.done
-  setText(el('message'),paused?'Drag to rotate car · Tap to resume':timeFormat(race.clock)+'  ·  Tap to race again')
+  setText(el('outcome'),paused?'PAUSED':!race.done?'LEAVE?':race.retired?'TIME’S UP':race.won?'YOU WIN!':['','2ND','3RD','4TH'][race.place-1]+' PLACE')
+  el('change').hidden=!race.done||!!net;el('stay').hidden=!leaving||race.done
+  setText(el('message'),paused?'Drag to rotate car · Tap to resume':net?!race.done?'The race goes on. A CPU takes over your car if you go.':(race.retired?'':timeFormat(race.clock)+'  ·  ')+online.verdict():timeFormat(race.clock)+'  ·  Tap to race again')
  }
  pause.hidden=race.done
 }
@@ -327,6 +341,9 @@ function showHUD(){
 const flashTime=.42,flare=age=>age>=0&&age<flashTime?(1-age/flashTime)**3:0
 function render(){
  if(home)return
+ if(net)net.show(paint);else paint()
+}
+function paint(){
  // The player's goes by the clock on the wall, so that it still fades if the
  // teleport ended the race.
  race.player.flare=flare((performance.now()-flashedAt)/1000)
@@ -359,18 +376,23 @@ function input(){
  boost=fingers.includes('boost')||keys.has('ArrowUp')||keys.has('KeyW')
  // Remember releases even if the next press arrives before a physics tick.
  // The autopilot has its own finger on the button.
- if(!home&&!boost&&!onAutopilot(race.player))race.player.boost=race.player.boostHeld=false
+ if(!home&&!net&&!boost&&!onAutopilot(race.player))race.player.boost=race.player.boostHeld=false
 }
 function clear(){drag=null;keys.clear();pointer.clear();input()}
 function togglePause(){
  if(home||race.done)return
+ if(net){
+  leaving=!leaving;render()
+  if(leaving)el('stay').focus({preventScroll:true,focusVisible:false})
+  return
+ }
  // Clearing input can advance the race. Drop paused time before it does.
  paused=!paused;inspection=0;last=performance.now();clear()
  pause.setAttribute('aria-pressed',String(paused));pause.setAttribute('aria-label',paused?'Resume race':'Pause race')
  updateMusic();render()
 }
 function restart(){
- if(performance.now()-finishDelay<400)return
+ if(net||performance.now()-finishDelay<400)return
  clear();grid();paused=false;last=0;updateMusic();render()
 }
 // Leave the race, if there is one, for the first screen.
@@ -400,13 +422,38 @@ function back(){
 function selectTrack(name){
  if(!home||tracks.hidden)return
  selected=name
- grid();mapTrack()
+ grid();begin()
+}
+function begin(){
+ mapTrack()
  paused=false;inspection=0;last=0
- pause.setAttribute('aria-pressed','false');pause.setAttribute('aria-label','Pause race')
+ pause.setAttribute('aria-pressed','false')
  home=false;game.classList.remove('home')
  document.querySelector('meta[name=theme-color]').content='#226dda'
- document.title=(name==='kumo'?'Kumo':'City Grand Prix')+' · World Racers'
+ document.title=(selected==='kumo'?'Kumo':'City Grand Prix')+' · World Racers'
  unlockAudio();render()
+}
+// The screens of online play, and what they need from here. They are only there if the page
+// knows a server.
+const online=modules.rooms.available?modules.rooms.open({view,garage,items:{wagon,sign,signal,cone,cart},game:{
+ sound:unlockAudio,
+ enter(line,track){
+  selected=track;race=line.race;draw=null;flashedAt=-Infinity
+  clear();together(line);begin()
+ },
+ // The server has written down our result.
+ settled(){finishDelay=performance.now();leaving=false;clear();updateMusic();render()},
+ standings:render,
+ // Back from a race to the room, or from all of online play to the FIRST screen.
+ home(first){
+  if(!home){goHome();updateMusic()}
+  if(first){modes.hidden=false;el('online').focus({preventScroll:true})}
+ }
+}}):null
+if(online){
+ el('online').disabled=false
+ setText(el('onlineNote'),'Rooms for 2 to 4 players')
+ el('online').addEventListener('click',()=>{modes.hidden=true;online.enter()})
 }
 // Return from a finished race to the selector. A tap that was meant for the race does
 // not count.
@@ -418,10 +465,12 @@ function changeDifficulty(){
 }
 function side(e){return e.clientX<innerWidth*.5?-1:1}
 function useUltimate(){
- if(!ultimate.hidden&&!ultimate.disabled&&!document.hidden)advance(performance.now(),activateUltimate)
+ if(ultimate.hidden||ultimate.disabled||document.hidden)return
+ if(net)net.tap('ultimate');else advance(performance.now(),activateUltimate)
 }
 function useItem(){
- if(!item.hidden&&!item.disabled&&!document.hidden)advance(performance.now(),summon)
+ if(item.hidden||item.disabled||document.hidden)return
+ if(net)net.tap('item');else advance(performance.now(),summon)
 }
 game.addEventListener('pointerdown',e=>{
  if(home||e.target.closest('#tools,#options')||e.button!==0)return
@@ -434,6 +483,7 @@ game.addEventListener('pointerdown',e=>{
   return
  }
  if(race.done){restart();return}
+ if(leaving)togglePause()
  game.setPointerCapture(e.pointerId)
  // A tap fires once, independently of any fingers still steering or boosting.
  if(e.target.closest('#ultimate')){useUltimate();return}
@@ -488,6 +538,8 @@ el('change').addEventListener('click',changeDifficulty)
 el('classic').addEventListener('click',trackPicker)
 el('changeTrack').addEventListener('click',trackPicker)
 el('back').addEventListener('click',back)
+el('stay').addEventListener('click',()=>{if(leaving)togglePause()})
+el('leaveRoom').addEventListener('click',()=>{if(net)online.leave()})
 for(const name of ['city','kumo'])el(name).addEventListener('click',()=>selectTrack(name))
 pause.addEventListener('click',()=>{togglePause();pause.blur()})
 effects.addEventListener('click',()=>{toggleEffects();effects.blur()})
@@ -495,9 +547,11 @@ music.addEventListener('click',()=>{toggleMusic();music.blur()})
 // Pointers fire on press. Only keyboard and accessibility clicks need dispatch here.
 ultimate.addEventListener('click',e=>{if(e.detail===0)useUltimate()})
 item.addEventListener('click',e=>{if(e.detail===0)useItem()})
-game.addEventListener('contextmenu',e=>e.preventDefault())
+// Text fields need theirs to paste a code.
+game.addEventListener('contextmenu',e=>{if(!e.target.closest?.('input[type=text]'))e.preventDefault()})
 window.addEventListener('keydown',e=>{
- if(e.metaKey||e.ctrlKey||e.altKey||e.repeat)return
+ if(e.metaKey||e.ctrlKey||e.altKey)return
+ if(home&&online?.key(e)||e.repeat)return
  if(e.target.closest?.('#tools,#ultimate,#item,#options')&&['Space','Enter'].includes(e.code))return
  if(e.code==='KeyM'){toggleEffects();return}
  if(e.code==='KeyN'){toggleMusic();return}
@@ -514,10 +568,15 @@ window.addEventListener('keydown',e=>{
 })
 window.addEventListener('keyup',e=>{keys.delete(e.code);input()})
 window.addEventListener('blur',clear)
-document.addEventListener('visibilitychange',()=>{last=0;clear();updateMusic()})
+document.addEventListener('visibilitychange',()=>{
+ last=0;clear();updateMusic()
+ // The server has to hear that nobody holds a button any more.
+ if(net&&!home)advance(performance.now())
+})
 window.addEventListener('resize',()=>{view.resize();render()})
 // Bring the race up to NOW, and then carry out the TAP on the ultimate or the item.
 function advance(now,tap){
+ if(net)return advanceTogether(now)
  let dt=last?clamp((now-last)/1000,0,1):0
  last=now
  if(draw)dt=spin(dt)
@@ -538,6 +597,16 @@ function advance(now,tap){
   finishDelay=now;clear()
   updateMusic();render()
  }
+}
+// The same in a room. The server has the last word on everything, so a jump can come from there.
+function advanceTogether(now){
+ net.advance(now,steer,brake,boost)
+ const {warpedAt,warpDirection}=race.player
+ if(warpedAt>=0&&warpedAt-warped>.3){
+  flashedAt=now
+  if(effectsOn&&!document.hidden)electric?.jump?.(warpDirection)
+ }
+ warped=Math.max(warped,warpedAt)
 }
 function frame(){
  if(running()){

@@ -164,6 +164,24 @@ function newRace({circuit='city',level=0,seed=Math.floor(Math.random()*2**31),wa
  return brief({circuit,time:-3,player,rivals,cars:[player,...rivals],puddles:[],sword:null,wagon:wagon&&wagon.hitbox,placard:sign&&sign.hitbox,chaser:null,signs:[],pylon:cone&&cone.hitbox,cones:[],trolley:cart&&cart.hitbox,carts:[],signal:!!signal,light:null,opened:0,missiles:[],bubbles:bubbleRows.flatMap(s=>bubbleLanes.map(x=>({s,x,by:null,takenAt:-refilling,backAt:-refilling,ahead:0}))),splits:[],clock:0,place:4,won:false,done:false,contacts:{},shake:0},level,seed)
 }
 
+// A race between the racers of a room, see server/room.js. DRIVERS come from the front of the grid to
+// the back, each with the model, the hitbox and the ultimate of a car. One with a LEVEL is a
+// CPU, and everybody else drives by the INPUT on their car. Nobody is the player here. The
+// server runs the whole race. A GUEST is the copy of it that one of the racers looks at, see
+// js/net/online.js. It only bridges the time until the server has said what really happened,
+// so it never decides anything that could not be taken back: see GUEST in the rules below.
+const grid=[[-6.5,1.65],[-12.5,-1.65],[-18.5,1.65],[-24,-1.65]]
+function newMeet({circuit,seed,drivers,time=-3,guest=false,...items}){
+ const r=newRace({circuit,seed,...items})
+ const cars=drivers.map(({level,...d},i)=>Object.assign(car(...grid[i]),d,{input:{turn:0,brake:false,boost:false},splits:[]},level==null?{}:{mind:brain(r,i,level)}))
+ return Object.assign(r,{time,cars,rivals:cars,player:null,meet:true,guest})
+}
+// Two rooms on one machine can race on different circuits. So whoever lets something happen in
+// race R goes to its circuit first.
+const enter=r=>{course=circuits[r.circuit]}
+// Whether the driver of car C holds the boost button. BOOST is the player's.
+const holds=(r,c,boost)=>c===r.player?boost:!!r.meet&&!c.mind&&!!c.input.boost
+
 // Race time starts at GO and stops while paused.
 function cooldownLeft(r,c=r.player){
  const left=c.ultimateAt-Math.max(0,r.time)
@@ -244,6 +262,8 @@ function inDrain(r,c){
 // comes off its own time instead, until there is none left.
 const drainAmount=5
 function drain(r,dt){
+ // A guest does not know how much the others have stored.
+ if(r.guest)return
  const box=circleOwner(r,'drain')
  for(const c of r.cars){
   if(!inCircle(r,c,box)){c.drainAt=0;continue}
@@ -276,10 +296,11 @@ function onAutopilot(c){
 const leakGap=5,oilLife=5,spreading=.25,drying=.6
 // Each puddle gets its own shape at random: a circle that bulges out in two to
 // five lobes, with smaller waves on top and a few drops around it. All of them
-// cover the same area. The road shader draws it from these numbers, and OUTLINES
+// cover the same area. In a room everybody gets the same shape from its GRAIN. The road shader draws it from these numbers, and OUTLINES
 // follow the same edges to within a few millimetres for the hitbox.
-function splash(){
- const random=Math.random,main=Math.floor(random()*4)
+function splash(grain=null){
+ let n=0
+ const random=grain==null?Math.random:()=>luck(grain,'oil:'+n++),main=Math.floor(random()*4)
  const wave=[.3,.25,.17,.12].map((most,i)=>i===main?most*(.7+.4*random()):.11*random()),phase=wave.map(()=>random()*2*pi)
  const radius=2/Math.sqrt(1+wave.reduce((sum,a)=>sum+a*a,0)/2)
  const rim=a=>radius*wave.reduce((sum,w,i)=>sum+w*cos((i+2)*a-phase[i]),1)
@@ -289,13 +310,15 @@ function splash(){
  })
  const ring=(n,point)=>Array.from({length:n},(_,i)=>point(i*2*pi/n))
  const outlines=[ring(128,a=>[rim(a)*sin(a),rim(a)*cos(a)]),...drops.map(([x,z,size])=>ring(24,a=>[x+size*sin(a),z+size*cos(a)]))]
- return {wave,phase,radius,drops,outlines,reach:Math.max(...outlines.flat().map(p=>Math.hypot(...p)))}
+ return {grain,wave,phase,radius,drops,outlines,reach:Math.max(...outlines.flat().map(p=>Math.hypot(...p)))}
 }
+const grain=r=>r.meet?Math.floor(Math.random()*2**32):null
 // The puddle that the autopilot expects from a leak that has not happened yet. Nobody
 // can know its shape, so it is a plain circle with a little to spare.
 const blot={drops:[],outlines:[Array.from({length:24},(_,i)=>[2.5*sin(i*pi/12),2.5*cos(i*pi/12)])],reach:2.5}
 // Leak a puddle right behind the rear bumper, whichever way the car points.
 function leak(r){
+ if(r.guest)return
  for(const c of r.cars){
   // A wreck has to wait until it respawns.
   if(!c.leaks||c.respawnAt||c.finishTime!==null||c.ultimateEnd-r.time>leakGap*c.leaks+1e-9)continue
@@ -303,7 +326,7 @@ function leak(r){
   // With a sword in its roof it is driving on its own oil already.
   if(pierced(r,c))continue
   c.leakedAt=r.time
-  const shape=r.berth?blot:splash(),t=road(c.s),delta=c.heading-t.angle
+  const shape=r.berth?blot:splash(grain(r)),t=road(c.s),delta=c.heading-t.angle
   const back=Math.max(...c.hitbox.pieces.flat().map(p=>-p[1]))+Math.max(...shape.outlines.flat().map(p=>p[1]))
   r.puddles.push({...shape,s:c.s-back*cos(delta)/(1-t.k*c.x),x:clamp(c.x-back*sin(delta),-5.5,5.5),turn:c.heading,born:r.time,end:r.time+oilLife,holder:null,across:0,along:0})
  }
@@ -402,7 +425,7 @@ function fly(r,dt){
   // It bursts on the outside of a shield, or on the bumper of a burning car, and
   // its target drives on.
   if(block||onFire(r,q)){m.burst=r.time;m.blastSpeed=q.v}
-  else{m.hit=true;wreck(r,q,m)}
+  else if(!r.guest){m.hit=true;wreck(r,q,m)}
  }
  r.missiles=r.missiles.filter(m=>!m.hit&&(!m.burst||r.time-m.burst<missileLife))
 }
@@ -546,7 +569,7 @@ function collect(r){
 // is ahead, so it is not for the leader, and neither is the Racer Chaser. There is only one of
 // those in a race, whether somebody holds it or it is on the road.
 function earn(r,c){
- if(c.item||c.finishTime!==null)return
+ if(r.guest||c.item||c.finishTime!==null)return
  const prizes=r.placard?['sign']:[]
  if(r.wagon&&!r.chaser&&!r.cars.some(q=>q.item==='chaser')&&!leads(r,c))prizes.push('chaser')
  if(r.signal)prizes.push('light')
@@ -572,13 +595,13 @@ function backfire(r,c,boost){
  else if(c.ultimate==='oil'&&!(c.slick-r.time>1e-9)){
   c.leakedAt=r.time
   c.slick=Math.min(c.ultimateEnd,b.by.ultimateEnd)
-  r.puddles.push({...splash(),s:c.s,x:c.x,turn:0,born:r.time,end:c.slick,holder:c,own:true,across:0,along:-1.5})
+  r.puddles.push({...splash(grain(r)),s:c.s,x:c.x,turn:0,born:r.time,end:c.slick,holder:c,own:true,across:0,along:-1.5})
  }
 }
 // Car C pulls the sword out of the road if it touches it.
 function seize(r,c){
  const b=r.sword
- if(!b||b.holder||b.goneAt||r.time-b.born<landing||c===b.by||!solid(c)||Math.abs(gap(c,b))>=8||distance(c,b)>=swordReach+(r.berth?.25:0))return false
+ if(r.guest||!b||b.holder||b.goneAt||r.time-b.born<landing||c===b.by||!solid(c)||Math.abs(gap(c,b))>=8||distance(c,b)>=swordReach+(r.berth?.25:0))return false
  take(r,c)
  return true
 }
@@ -591,6 +614,7 @@ function wield(r,boost){
  const b=r.sword
  if(!b)return
  if(b.goneAt){if(r.time-b.goneAt>b.fade)r.sword=null;return}
+ if(r.guest)return
  if(b.by.ultimateEnd-r.time<1e-9)return vanish(r)
  if(!b.holder){
   if(r.time-b.born<landing)return
@@ -731,7 +755,8 @@ function warp(r,c,way=1){
  // The step under way records a rival's crossing.
  checkFinish(c,previous)
  land(r,c)
- if(c===r.player)progress(r,previous,0)
+ if(c===r.player||r.meet)split(r,c,previous,0)
+ if(c===r.player)progress(r,0)
 }
 // A missile seen from above, for a car that lands right in it.
 const dart={pieces:[[[.37,-1.49,1,0],[.37,1.49,0,1],[-.37,1.49,-1,0],[-.37,-1.49,0,-1]]],reach:1.54}
@@ -743,7 +768,7 @@ function land(r,c){
  if(!solid(c))return
  solidify(r,[c])
  const m=solid(c)&&r.missiles.find(m=>!m.burst&&m.y<3&&contact(c,{...m,hitbox:dart}))
- if(m){r.missiles=r.missiles.filter(q=>q!==m);wreck(r,c,m)}
+ if(m&&!r.guest){r.missiles=r.missiles.filter(q=>q!==m);wreck(r,c,m)}
  if(!solid(c))return
  // It takes a puddle or the sword along before it can drive off.
  soak(r,0)
@@ -754,7 +779,7 @@ function expire(r,c,at=c.ultimateEnd,boost=false){
  c.v/=ultimateSpeed
  Object.assign(c,{ultimateAt:at+cooldown,ultimateStart:0,ultimateEnd:0,canTeleport:false,canPlant:false,leaks:0,armed:false})
  // The driver is back in control. A boost carries on if its button is held.
- if(c.plan){c.plan=null;c.boostHeld=c===r.player&&boost}
+ if(c.plan){c.plan=null;c.boostHeld=holds(r,c,boost)}
 }
 // Cars pass straight through a ghost, a wreck, a car that blinks after respawning
 // or one that has finished. This comes before any contact, so not even the burning
@@ -777,6 +802,8 @@ function solidify(r,back){
 // Car BY blows up car C, which is out of the race until it respawns. Any oil
 // that it had picked up burns away.
 function wreck(r,c,by){
+ // A guest waits for the server to say so. An explosion cannot be taken back.
+ if(r.guest)return
  c.blastSpeed=(by.v+c.v)*.5
  if(c.mind)refresh(c)
  r.puddles=r.puddles.filter(p=>p.holder!==c)
@@ -851,7 +878,7 @@ function summon(r,c=r.player){
  if(item==='cone'){drop(r,c);return item}
  if(item==='cart'){push(r,c);return item}
  if(item==='light'){halt(r,c);return item}
- const p=r.chaser=vacant(r,c.s-behind,c.x,{hitbox:r.wagon,v:chaserSpeed,flame:1,by:c,born:r.time,blinkEnd:r.time+arriving,target:null,reach:0,farAt:0,caught:null,goneAt:0})
+ const p=r.chaser=vacant(r,c.s-behind,c.x,{hitbox:r.wagon,input:{turn:0,brake:false},v:chaserSpeed,flame:1,by:c,born:r.time,blinkEnd:r.time+arriving,target:null,reach:0,farAt:0,caught:null,goneAt:0})
  // In a bend it is already turning, as a car is that has come this far at full speed.
  const {k}=road(p.s),most=agility(p.v)
  p.lock=clamp(k*p.v/(1-k*p.x)/most,-1,1)
@@ -884,14 +911,15 @@ function chase(r,dt){
  if(!p)return
  if(p.goneAt&&r.time-p.goneAt>=departing-1e-9){r.chaser=null;return}
  if(p.blinkEnd&&p.blinkEnd-r.time<1e-9)p.blinkEnd=0
- pursue(r)
- const factor=chaserSpeed/topSpeed,{turn,brake}=autopilot(r,p,dt,factor),before={...p}
+ if(!r.guest)pursue(r)
+ const factor=chaserSpeed/topSpeed,{turn,brake}=r.guest?p.input:autopilot(r,p,dt,factor),before={...p}
+ p.input={turn,brake}
  drive(p,turn,dt,brake,false,factor)
  for(const b of r.cones)ram(r,p,b,before,turn,dt)
  p.propped=propping(r,p)
  // It is not in the race, so the finish line means nothing to it.
  p.finishTime=null
- for(const c of r.cars)strike(r,c)
+ if(!r.guest)for(const c of r.cars)strike(r,c)
 }
 // Whoever touches it is destroyed, whoever ran into whom, but not the racer that summoned
 // it. It does not even slow down. A green shield pushes it aside.
@@ -1069,7 +1097,7 @@ function roll(r,dt){
 // What cart B runs into, if anything. It is over for the cart with the first contact.
 function bump(r,b){
  const {heading}=b,end=(v,course=heading,way=Math.sign(b.x)||1)=>Object.assign(b,{goneAt:r.time,v,course,way})
- const hit=r.cars.filter(c=>c!==b.by&&solid(c)&&contact(b,shielded(r,c)?guarded(c):c,touching))
+ const hit=r.guest?[]:r.cars.filter(c=>c!==b.by&&solid(c)&&contact(b,shielded(r,c)?guarded(c):c,touching))
  for(const c of hit)if(!shielded(r,c))topple(r,c,b)
  if(hit.length)return end(.7*hit[0].v,hit[0].course,Math.sign(b.x-hit[0].x)||1)
  const cop=r.chaser,{sword}=r,post=r.signs.find(q=>rooted(r,q)&&contact(b,q)),other=r.carts.find(q=>q!==b&&rolls(q)&&contact(b,q))
@@ -1126,7 +1154,7 @@ function shining(r){
 // as that lasts. An explosion at a red light takes longer than any other: the car is not back
 // until two seconds after the light has gone. Otherwise it would cost less than to stop.
 function caughtMoving(r,inputs){
- if(!r.light)return
+ if(!r.light||r.guest)return
  r.cars.forEach((c,i)=>{
   // Nobody can brake in a spin. What counts is what they do after it.
   if(!c.light||c.spin)return
@@ -1425,6 +1453,8 @@ function brief(r,level=r.level,seed=r.seed){
  r.rivals.forEach((c,i)=>c.mind=mind(intelligence[r.level].units,seed+7919*i|0,r.circuit))
  return r
 }
+// The head of a single CPU in a room, where each has a level of its own. I is its place on the grid.
+const brain=(r,i,level)=>mind(intelligence[level].units,r.seed+7919*i|0,r.circuit)
 // One draw for each opportunity. The driver sticks to what came out for as long as the
 // opportunity lasts, so an opening that it missed stays missed. Only once nobody has
 // thought of it for a while does the next one count as new.
@@ -2675,10 +2705,11 @@ function touch(r,key,a,b,before){
 }
 function step(r,turn,dt,brake=false,boost=false){
  if(r.done)return
+ enter(r)
  const prev=r.time,{player:p,cars}=r
  drain(r,dt)
  r.time+=dt
- if(r.time<=0){p.boostHeld=boost;return}
+ if(r.time<=0){for(const c of cars)c.boostHeld=holds(r,c,boost);return}
  if(prev<=0)dt=r.time
  change(r)
  // The rivals all make up their minds about the same moment before any of them acts, so
@@ -2686,7 +2717,7 @@ function step(r,turn,dt,brake=false,boost=false){
  // the player's.
  const minds=cars.filter(c=>c!==p&&c.mind).map(c=>[c,decide(r,c)])
  for(const [c,m] of minds)if(m?.tap)tapped(r,c,m.tap);else if(m?.call)summon(r,c)
- const previous=p.s,pairs=[],before=cars.map(c=>({...c}))
+ const pairs=[],before=cars.map(c=>({...c}))
  cars.forEach((a,i)=>cars.slice(i+1).forEach((b,j)=>pairs.push([i*cars.length+i+1+j,a,b,[before[i],before[i+1+j]]])))
  // Oil takes the boost away for exactly as long as it swaps the steering.
  for(const c of cars)c.oiled=!onAutopilot(c)&&steered(c,1,prev)<0
@@ -2696,9 +2727,10 @@ function step(r,turn,dt,brake=false,boost=false){
   if(c.respawnAt)return null
   // In a spin nobody has any, not even the autopilot.
   if(c.spin)return {turn:0,brake:false,boost:false}
-  if(onAutopilot(c))return autopilot(r,c,dt)
-  const input=c===p?{turn,brake,boost}:c.mind?c.mind.input:{turn:0,...c.input}
-  return {...input,turn:steered(c,input.turn,prev)}
+  const auto=onAutopilot(c),input=auto&&!r.guest?autopilot(r,c,dt):c===p&&!auto?{turn,brake,boost}:c.mind?c.mind.input:{turn:0,...c.input}
+  // What everybody does at the wheel goes to the guests, who take it that they keep on doing it.
+  if(r.meet)c.hands=input
+  return auto?input:{...input,turn:steered(c,input.turn,prev)}
  })
  cars.forEach((c,i)=>{
   const input=inputs[i]
@@ -2706,7 +2738,7 @@ function step(r,turn,dt,brake=false,boost=false){
   // A wreck's tank refills, but only a new press can start boost again. The
   // camera swings round to face the way the car will.
   nitro(c,false,dt)
-  c.boostHeld=c===p&&boost
+  c.boostHeld=holds(r,c,boost)
   c.view+=turned(road(c.s).angle-c.view)*(1-Math.exp(-3*dt))
  })
  for(const key in r.contacts)r.contacts[key]=Math.max(0,r.contacts[key]-dt)
@@ -2742,22 +2774,31 @@ function step(r,turn,dt,brake=false,boost=false){
  // The colours drain away and come back just as gently as the flowers.
  for(const c of cars)c.pallor=clamp(c.pallor+(inDrain(r,c)?dt/blooming:-dt/wilting),0,1)
  for(const c of cars)c.petals=clamp(c.petals+(inBloom(r,c)?dt/blooming:-dt/wilting),0,1)
- progress(r,previous,dt)
+ cars.forEach((c,i)=>{if(c===p||r.meet)split(r,c,before[i].s,dt)})
+ progress(r,dt)
 }
-function progress(r,previous,dt){
+// The clock and each split use interpolated stripe crossings, independent
+// of frame rate. The launch from the grid feeds into the first timed lap.
+function split(r,c,previous,dt){
+ const splits=c===r.player?r.splits:c.splits,stripe=splits.length*lapLength
+ if(c.s>=stripe&&splits.length<=laps)splits.push(r.time-dt+dt*clamp((stripe-previous)/(c.s-previous||1),0,1))
+}
+function progress(r,dt){
  const {player:p,cars}=r
  for(const a of cars)if(a.finishTime!==null&&!a.recorded){a.finishTime=r.time-dt+dt*a.finishTime;a.recorded=true}
- // The clock and each split use interpolated stripe crossings, independent
- // of frame rate. The launch from the grid feeds into the first timed lap.
- const stripe=r.splits.length*lapLength
- if(p.s>=stripe&&r.splits.length<=laps){
-  r.splits.push(r.time-dt+dt*clamp((stripe-previous)/(p.s-previous||1),0,1))
- }
- r.clock=r.splits.length?(p.finishTime??r.time)-r.splits[0]:0
+ if(!p)return
+ // In a room everybody compares their times, so they all count from GO.
+ r.clock=r.meet?Math.max(0,p.finishTime??r.time):r.splits.length?(p.finishTime??r.time)-r.splits[0]:0
  r.shake=p.bump*.95+p.rumble*.22
  r.place=rank(r,p)
- if(p.recorded){r.won=r.place===1;r.done=true;r.time=p.finishTime;r.sword=r.chaser=r.light=null;for(const c of cars){c.ghost=false;c.blinkEnd=0;c.item=c.light=null}}
+ if(p.recorded&&!r.meet)conclude(r)
+}
+// The race is over for the player. In a room the server says when.
+function conclude(r){
+ const {player:p,cars}=r
+ r.won=r.place===1;r.done=true;r.time=p.finishTime??r.time;r.sword=r.chaser=r.light=null
+ for(const c of cars){c.ghost=false;c.blinkEnd=0;c.item=c.light=null}
 }
 
-return {intelligence,soundBelow,isSound,luck,brief,mind,judge,ponder,rank,odds,line,cornerAhead,road,routeFor:name=>s=>road(s,circuits[name]),clamp,lapLength,loopStart,loopEnd,smoking,gap,finish,newRace,step,activateUltimate,tapAgain,summon,canSummon,presence,flash,beacon,chaserWarning,cartWarning,cartSpeed,spinning,emerging,tumbling,solidity,rolls,chaserSpeed,signRadius,slowdown,standing,rising,sinking,standsUp,rooted,erected,heldUp,droppedAt,firm,contact,dwell,dimming,shining,mustStop,onFire,fireHeat,fireWarning,shielded,shieldRadius,shieldHeight,circleOwner,inCircle,ringRadius,inBloom,inDrain,onAutopilot,steered,lie,spread,wetness,onOil,aim,pierced,floating,bubbleSize,bubbleRows,bubbleLanes,refilling,landing,pull,plunge,vanishing,reward,ultimateDuration,cooldown,cooldownLeft,blinkTime,topSpeed,boosted,burn,refill,swell,settle,raising,wilting,fading,laps,teleportDistance,sidestep,clearOf,missileNose}
+return {intelligence,soundBelow,isSound,luck,brief,mind,judge,ponder,rank,odds,line,cornerAhead,road,routeFor:name=>s=>road(s,circuits[name]),clamp,lapLength,loopStart,loopEnd,smoking,gap,finish,newRace,newMeet,brain,enter,conclude,splash,solid,fuse,standing,step,activateUltimate,tapAgain,summon,canSummon,presence,flash,beacon,chaserWarning,cartWarning,cartSpeed,spinning,emerging,tumbling,solidity,rolls,chaserSpeed,signRadius,slowdown,rising,sinking,standsUp,rooted,erected,heldUp,droppedAt,firm,contact,dwell,dimming,shining,mustStop,onFire,fireHeat,fireWarning,shielded,shieldRadius,shieldHeight,circleOwner,inCircle,ringRadius,inBloom,inDrain,onAutopilot,steered,lie,spread,wetness,onOil,aim,pierced,floating,bubbleSize,bubbleRows,bubbleLanes,refilling,landing,pull,plunge,vanishing,reward,ultimateDuration,cooldown,cooldownLeft,blinkTime,topSpeed,boosted,burn,refill,swell,settle,raising,wilting,fading,laps,teleportDistance,sidestep,clearOf,missileNose}
 })();

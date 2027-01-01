@@ -227,11 +227,11 @@ function hardware(canvas,gl,world,models){
   flush()
   return true
  }
- // One car on a clear background.
- const portrait=(g,cam,car)=>{
-  canvas.width=cam.w;canvas.height=cam.h;gl.viewport(0,0,cam.w,cam.h)
+ // Cars on a clear background.
+ const portrait=(g,cam,...cars)=>{
+  if(canvas.width!==cam.w||canvas.height!==cam.h){canvas.width=cam.w;canvas.height=cam.h;gl.viewport(0,0,cam.w,cam.h)}
   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
-  drawVehicle(cam,car)
+  for(const car of cars)drawVehicle(cam,car)
   g.drawImage(canvas,0,0)
  }
  return {paint,portrait,scenery}
