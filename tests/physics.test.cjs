@@ -3570,7 +3570,7 @@ test('on vertical pavement cars and their abilities stay separated along the sur
  game.newRace()
 })
 
-for(const circuit of ['kumo','desert'])test(circuit+' takes about a minute per clean lap with CPUs racing on all three laps',()=>{
+for(const circuit of ['city','kumo','desert'])test(circuit+' takes about a minute per clean lap with CPUs racing on all three laps',()=>{
  const r=game.newRace({circuit,seed:1}),p=r.player
  r.cars.forEach(c=>{seat(c,coupe);c.ultimate=null})
  // Nobody can bump into the player, or its laps would not be clean.
@@ -3585,7 +3585,9 @@ for(const circuit of ['kumo','desert'])test(circuit+' takes about a minute per c
  assert.ok(r.done&&r.splits.length===laps+1)
  for(let i=1;i<=laps;i++){
   const seconds=r.splits[i]-r.splits[i-1]
-  assert.ok(seconds>59&&seconds<(i===1?63:61),String(seconds))
+  // Allow the launch from the back of the grid on lap one. At speed, each
+  // circuit should come within half a second of one minute without boost.
+  assert.ok(i===1?seconds>60&&seconds<62:Math.abs(seconds-60)<.5,'lap '+i+' took '+seconds+'s')
  }
  assert.ok(r.rivals.every(c=>c.s>2*lapLength+(circuit==='kumo'?game.loopEnd:lapLength/2)))
  game.newRace()
