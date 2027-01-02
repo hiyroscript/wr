@@ -13,7 +13,7 @@ const surface=(w,h)=>{
 }
 // Texture atlas for the track, buildings, signs and water. Gutters prevent
 // distant mip levels from pulling in the colour of neighbouring materials.
-function paintCity(){
+function paintAsphalt(desert){
  const atlas=surface(2048,2048),g=atlas.getContext('2d'),rng=random(7832),tiles={}
  const rect=(col,x,y,w,h)=>{g.fillStyle=col;g.fillRect(x,y,w,h)}
  function tile(id,x,y,w,h,fn){
@@ -27,7 +27,7 @@ function paintCity(){
  }
  for(let i=0;i<3;i++)tile(['road','grid','under'][i],0,i*512,1024,512,(w,h)=>{
   const dark=i===2
-  rect(dark?'#392830':'#484857',0,0,w,h)
+  rect(dark?'#392830':desert?'#494550':'#484857',0,0,w,h)
   for(let j=0;j<1250;j++){
    rect(j%2?'#1411230a':'#bbb4e207',rng()*w,0,1+rng()*2,h)
   }
@@ -56,11 +56,20 @@ function paintCity(){
    rect(shade,0,0,155,h)
    g.restore()
   }
-  rect('#ececf591',507,127,10,246)
+  if(!desert)rect('#ececf591',507,127,10,246)
   if(i===1){
+   if(desert)rect('#180f326b',0,58,w,100)
    for(let j=0;j<3;j++)for(let k=0;k<24;k++)rect((j+k)%2?'#141625':'#fffafa',116+k*33,198+j*39,33,39)
   }
  })
+ if(desert){
+  // The shadow beneath the stone arch follows the same tarmac and kerbs.
+  tile('arch',0,1536,1024,512,(w,h)=>{
+   g.drawImage(atlas,0,0,w,h,0,0,w,h)
+   poly(g,'#25102f73',0,21,276,58,560,40,774,69,w,58,w,403,920,387,672,426,404,392,168,432,0,413)
+  })
+  return {atlas,tiles}
+ }
  tile('gate',0,1536,1024,144,(w,h)=>{
   rect('#090b18',0,0,w,h)
   rect(grad('#394361','#101124',h),6,6,w-12,h-12)
@@ -229,5 +238,5 @@ function makeSky(){
  return canvas
 }
 
-return {paintCity,paintClouds,random,poly,makeSky}
+return {paintAsphalt,paintClouds,random,poly,makeSky}
 })();

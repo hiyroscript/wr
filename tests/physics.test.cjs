@@ -75,7 +75,7 @@ function drive(r,seconds,turn=0,hz=120,brake=false,boost=false){
 }
 
 test('five racers line up in staggered boxes behind the line, with the player at the back',()=>{
- for(const circuit of ['city','kumo']){
+ for(const circuit of ['city','kumo','desert']){
   const r=game.newRace({circuit}),[p,...rivals]=r.cars
   assert.ok(r.cars.length===5&&p===r.player&&r.place===5)
   assert.deepEqual(rivals,r.rivals)
@@ -3515,6 +3515,19 @@ test('five-car races with every ultimate record three laps and finish with steer
  assert.ok(wrecks>0&&caught>0&&stabbed>0&&spun>0)
 })
 
+test('Red Mesa closes at racing speed over the canyon, including the lap seam',()=>{
+ const route=game.routeFor('desert')
+ const heights=[]
+ for(let s=0;s<lapLength;s++){
+  const a=route(s),b=route(s+1)
+  heights.push(a.h)
+  assert.ok(Math.abs(Math.hypot(b.x-a.x,b.z-a.z,b.h-a.h)-1)<.001,'metre '+s)
+  assert.ok(Math.abs(b.angle-a.angle)<.01)
+ }
+ assert.ok(Math.max(...heights)-Math.min(...heights)>25)
+ assert.ok(Math.abs(route(lapLength).angle-route(0).angle-2*Math.PI)<1e-8)
+})
+
 test('Kumo closes at 3.6 km with a full vertical loop and separate entry and exit',()=>{
  const {loopStart,loopEnd}=game
  game.newRace({circuit:'kumo'})
@@ -3557,8 +3570,8 @@ test('on vertical pavement cars and their abilities stay separated along the sur
  game.newRace()
 })
 
-test('Kumo takes about a minute per clean lap and CPUs drive through the loop on all three laps',()=>{
- const r=game.newRace({circuit:'kumo',seed:1}),p=r.player
+for(const circuit of ['city','kumo','desert'])test(circuit+' takes about a minute per clean lap with CPUs racing on all three laps',()=>{
+ const r=game.newRace({circuit,seed:1}),p=r.player
  r.cars.forEach(c=>{seat(c,coupe);c.ultimate=null})
  // Nobody can bump into the player, or its laps would not be clean.
  p.ghost=true
@@ -3572,9 +3585,11 @@ test('Kumo takes about a minute per clean lap and CPUs drive through the loop on
  assert.ok(r.done&&r.splits.length===laps+1)
  for(let i=1;i<=laps;i++){
   const seconds=r.splits[i]-r.splits[i-1]
-  assert.ok(seconds>59&&seconds<(i===1?63:61),String(seconds))
+  // Allow the launch from the back of the grid on lap one. At speed, each
+  // circuit should come within half a second of one minute without boost.
+  assert.ok(i===1?seconds>60&&seconds<62:Math.abs(seconds-60)<.5,'lap '+i+' took '+seconds+'s')
  }
- assert.ok(r.rivals.every(c=>c.s>2*lapLength+game.loopEnd))
+ assert.ok(r.rivals.every(c=>c.s>2*lapLength+(circuit==='kumo'?game.loopEnd:lapLength/2)))
  game.newRace()
 })
 

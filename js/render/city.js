@@ -1,7 +1,7 @@
 'use strict'
 modules.city=(()=>{
 const {routeFor,lapLength,loopStart,loopEnd}=modules.race
-const {paintCity,paintClouds,random}=modules.scenery
+const {paintAsphalt,paintClouds,random}=modules.scenery
 
 const {cos,sin,PI,abs,hypot,min,max}=Math
 const tau=PI*2
@@ -13,8 +13,8 @@ const tunnelStart=2844,tunnelEnd=3060
 // Build one static scene in metres. Each batch has horizontal bounds for
 // frustum culling, and a draw distance chosen for that object's scale.
 function makeWorld(circuit){
- const road=routeFor(circuit),clouds=circuit==='kumo'
- const {atlas,tiles}=clouds?paintClouds():paintCity(),rng=random(4107),batches=[]
+ const road=routeFor(circuit),clouds=circuit==='kumo',desert=circuit==='desert'
+ const {atlas,tiles}=clouds?paintClouds():paintAsphalt(desert),rng=random(4107),batches=[]
  let data=new Float32Array(1<<21),offset=0,start=0
  function vertex(p,u,v,c){
   data[offset++]=p[0];data[offset++]=p[1];data[offset++]=p[2]
@@ -203,6 +203,20 @@ function makeWorld(circuit){
   kumo()
   return {data:data.slice(0,offset),batches,atlas}
  }
+ // Grid boxes follow the same lane spacing on both asphalt tracks.
+ for(let s=-6;s>=(desert?-30:-84);s-=6){
+  const P=(x,z=0)=>paint(s,x,z),x=s%12===0?1.65:-1.65
+  quad(P(x-1.5),P(x+1.5),P(x+1.5,.18),P(x-1.5,.18),white)
+  for(let dir of [-1,1]){
+   const a=x+dir*1.5
+   quad(P(a),P(a+.12),P(a+.12,-1.6),P(a,-1.6),white)
+  }
+ }
+ batch(150)
+ if(desert){
+  modules.desert.build({road,station,frame,quad,tri,box,beam,panel,oval,stand,batch,tiles,shade,rng})
+  return {data:data.slice(0,offset),batches,atlas}
+ }
  // Tarmac, side faces, kerb strips and railings follow the same sampled
  // 3D centreline used by the tyres. Texture coordinates meet at every seam.
  for(let s=0;s<lapLength;s+=6){
@@ -243,17 +257,6 @@ function makeWorld(circuit){
   box(P,side*(8.23+reach)/2,-.54,0,reach-8.23,.47,.67,0x74788b,0x434c64,0xb1bccc)
   beam(P(side*8.3,-1.18),P(side*(reach-.12),-.4),.15,0x606582)
  }
- // Grid rectangles in the lanes where newRace() lines up the cars, chevrons and trackside
- // wayfinding.
- for(let s=-6;s>=-84;s-=6){
-  const P=(x,z=0)=>paint(s,x,z),x=s%12===0?1.65:-1.65
-  quad(P(x-1.5),P(x+1.5),P(x+1.5,.18),P(x-1.5,.18),white)
-  for(let dir of [-1,1]){
-   const a=x+dir*1.5
-   quad(P(a),P(a+.12),P(a+.12,-1.6),P(a,-1.6),white)
-  }
- }
- batch(150)
  for(let s=48;s<3600;s+=12){
   const P=station(s),turn=road(s+22).k
   if(abs(turn)>.00225&&s%72===0){
@@ -378,8 +381,8 @@ function makeWorld(circuit){
    beam(P(rear,11,z),P(side*13,12.63,z),.26,ink)
    beam(P(rear,9.4,z),P(side*18,11.93,z),.15,ink)
   }
-  quad(P(rear,11.2,-11),P(rear,11.2,11),P(side*12,12.9,11),P(side*12,12.9,-11),0xb8c6df)
-  quad(P(front,12.9,-11),P(front,12.9,11),P(front,12.45,11),P(front,12.45,-11),white)
+  quad(P(rear,11.2,-11),P(rear,11.2,11),P(side*12,12.9,11),P(side*12,12.9,-11),desert?0xd92d25:0xb8c6df)
+  quad(P(front,12.9,-11),P(front,12.9,11),P(front,12.45,11),P(front,12.45,-11),desert?0xff5331:white)
   quad(P(front,.35,-11),P(front,.35,11),P(front,1.43,11),P(front,1.43,-11),red)
   batch(360)
  }

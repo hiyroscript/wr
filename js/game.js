@@ -31,6 +31,7 @@ view.portrait(el('trolley'),trolley,{turn:.3-Math.PI/2,distance:6.3,near:0,foot:
 // a card on screen always answers a tap.
 for(const c of el('home').querySelectorAll('canvas[data-car]'))view.portrait(c,garage.findIndex(car=>car.name===c.dataset.car))
 const modes=el('modes'),tracks=el('tracks')
+const trackNames={city:'City Grand Prix',kumo:'Kumo',desert:'Red Mesa'}
 let selected='city',previews=false
 modes.hidden=false
 // How well the rivals think. The choice lasts as long as the page does. It can only
@@ -265,6 +266,7 @@ let outline
 function point(s){
  const {x,z,h,loop}=road(s)
  if(selected==='kumo')return [150+.23*(x-260)+(loop?(h-18)*.35:0),170-.23*(z-148)]
+ if(selected==='desert')return [150+.223*(x-316),170-.223*(z-215)]
  const u=x-358,v=z-269
  return [150+.19*(u*.91-v*.415),170-.19*(v*.91+u*.415)]
 }
@@ -279,7 +281,7 @@ function drawMap(p,rivals,cop){
   map.strokeStyle=col;map.lineWidth=w;map.stroke(outline)
  }
  const [x,y]=point(0)
- map.save();map.translate(x,y);map.rotate(selected==='kumo'?0:-.43);map.fillStyle='#11162a';map.fillRect(-17,-5,34,10);map.restore()
+ map.save();map.translate(x,y);map.rotate(selected==='city'?-.43:0);map.fillStyle='#11162a';map.fillRect(-17,-5,34,10);map.restore()
  // Stop signs lie under everything that moves.
  for(const b of race.signs){
   const [x,y]=point(b.s)
@@ -475,7 +477,7 @@ function trackPicker(){
  goHome()
  modes.hidden=true;tracks.hidden=false
  if(!previews){
-  for(const name of ['city','kumo'])view.preview(el(name+'Preview'),name)
+  for(const name of Object.keys(trackNames))view.preview(el(name+'Preview'),name)
   previews=true
  }
  el(selected).focus({preventScroll:true})
@@ -492,7 +494,7 @@ function selectTrack(name){
  pause.setAttribute('aria-pressed','false');pause.setAttribute('aria-label','Pause race')
  home=false;game.classList.remove('home')
  document.querySelector('meta[name=theme-color]').content='#226dda'
- document.title=(name==='kumo'?'Kumo':'City Grand Prix')+' · World Racers'
+ document.title=trackNames[name]+' · World Racers'
  unlockAudio();render()
 }
 // Return from a finished race to the selector. A tap that was meant for the race does
@@ -575,7 +577,7 @@ el('change').addEventListener('click',changeDifficulty)
 el('classic').addEventListener('click',trackPicker)
 el('changeTrack').addEventListener('click',trackPicker)
 el('back').addEventListener('click',back)
-for(const name of ['city','kumo'])el(name).addEventListener('click',()=>selectTrack(name))
+for(const name of Object.keys(trackNames))el(name).addEventListener('click',()=>selectTrack(name))
 pause.addEventListener('click',()=>{togglePause();pause.blur()})
 effects.addEventListener('click',()=>{toggleEffects();effects.blur()})
 music.addEventListener('click',()=>{toggleMusic();music.blur()})

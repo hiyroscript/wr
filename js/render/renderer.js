@@ -1,7 +1,7 @@
 'use strict'
 modules.renderer=(()=>{
 const {hornRadius,clamp,road,lapLength,smoking,gap,shielded,shieldRadius,shieldHeight,circleOwner,ringRadius,lie,spread,wetness,aim,landing,pull,plunge,swell,settle,raising,floating,bubbleSize,presence,beacon,chaserWarning,signRadius,erected,shining,dwell,solidity,rolls}=modules.race
-const {makeWorld,tunnelStart,tunnelEnd}=modules.city
+const {makeWorld}=modules.city
 const {raster,opacity,stamp}=modules.raster
 const {poly,makeSky,random}=modules.scenery
 const {createCars}=modules.motor
@@ -73,6 +73,7 @@ function camera(w,h,r,inspect,zoom){
  const seg=(p.s+lapLength)%lapLength
  const panorama=r.circuit==='kumo'
   ?.5+.5*clamp(Math.min((seg-1050)/260,(2360-seg)/260),0,1)
+  :r.circuit==='desert'?modules.desert.panorama(seg)
   :clamp(Math.min((seg-715)/115,(1300-seg)/115),0,1)
  const distance=2.15+panorama*1.75+lens*Math.max(5.25/h,4.04/w)+arc*clamp(3.45-2.45*a,.23,1.6)+show*(a<1?1.25:0)+.55*zoom
  // Look over the roof of the tall truck once the chase view settles. An
@@ -105,7 +106,8 @@ function camera(w,h,r,inspect,zoom){
   const t=road(s)
   return project(t.x+t.cos*l,t.h+height,t.z-t.sin*l,t)
  }
- return {project,locate,distance,x,y,z,yaw,horizon,w,h,f,loop,C,S,kumo:r.circuit==='kumo'}
+ const {tunnelStart,tunnelEnd}=r.circuit==='desert'?modules.desert:modules.city
+ return {project,locate,distance,x,y,z,yaw,horizon,w,h,f,loop,C,S,kumo:r.circuit==='kumo',tunnelStart,tunnelEnd}
 }
 // A tag is a screen overlay. Check the line to the roof against the
 // intervening deck and tunnel so the label cannot reveal a hidden rival.
@@ -120,7 +122,7 @@ function visibleRoof(cam,p,c,delta,roof=garage[c.model].height-.21){
   if(height<=0)return false
   const x=Math.abs((cam.x+a*dx-b.x)*b.cos-(cam.z+a*dz-b.z)*b.sin)
   const meter=(s+lapLength)%lapLength
-  if(x>8.39&&(height<.84||!cam.kumo&&meter>=tunnelStart&&meter<=tunnelEnd||x>11))return false
+  if(x>8.39&&(height<.84||!cam.kumo&&meter>=cam.tunnelStart&&meter<=cam.tunnelEnd||x>11))return false
  }
  return true
 }
@@ -1234,6 +1236,7 @@ function makeRenderer(canvas,icons){
   switchTo(name)
   const g=canvas.getContext('2d'),{width:w,height:h}=canvas,kumo=name==='kumo'
   const vantage=kumo?{x:337,y:61,z:405,yaw:2.12,horizon:h*.59,f:h*1.3}
+                     :name==='desert'?{x:-12,y:48,z:-36,yaw:.195,horizon:h*.245,f:h*1.36}
                      :{x:-2.9,y:14.4,z:-38,yaw:.066,horizon:h*.48,f:h*1.32}
   const cam={...vantage,kumo,w,h,loop:0,C:1,S:0,pixels:w*h}
   background(g,cam)

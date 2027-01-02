@@ -73,7 +73,7 @@
 @media(prefers-reduced-motion:reduce){#home .mode,.art canvas{transition:none}}
 @keyframes arrive{from{opacity:0}}
 /* Classic Race track picker */
-#tracks{--card:min(43vw,70vh,540px);display:grid;gap:clamp(16px,4vh,42px);justify-items:center}
+#tracks{--card:min(29vw,58vh,460px);display:grid;gap:clamp(16px,4vh,42px);justify-items:center}
 #tracks h1{margin:0;display:flex;align-items:center;gap:.4em;transform:skew(-10deg);font-size:clamp(26px,6.5vmin,72px);line-height:1.1;letter-spacing:-.05em;text-shadow:0 .09em #30135f}
 #tracks h1::before,#tracks h1::after{content:"";width:1.45em;height:.64em;background:repeating-conic-gradient(var(--accent) 0 25%,transparent 0 50%) 0 0/.42em .42em;mask-image:linear-gradient(90deg,transparent,#000)}
 #tracks h1::after{transform:scaleX(-1)}
@@ -95,8 +95,9 @@
 }
 #home .track:active{transform:scale(.97)}
 @media(max-aspect-ratio:1/1){
- #tracks{--card:min(86vw,46vh,540px);padding-top:6vh;gap:2.7vh}
- .choices{flex-direction:column;gap:3vh}
+ #tracks{--card:min(84vw,38vh,480px);padding-top:calc(var(--top) + 50px);gap:1.8vh}
+ .choices{flex-direction:column;gap:1.8vh}
+ .track .preview{aspect-ratio:2.55}
  #tracks h1{font-size:min(8vw,5vh)}
 }
 @media(prefers-reduced-motion:no-preference){#tracks{animation:arrive .25s ease-out}}

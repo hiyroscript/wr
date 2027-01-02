@@ -820,9 +820,9 @@ test('rivals make up their minds about one and the same moment',t=>{
 
 // ---- Kumo ----
 
-test('every driver knows both tracks: the quick line cuts the bends of the one it is on',()=>{
+test('every driver knows all the tracks: the quick line cuts the bends of the one it is on',()=>{
  const seen={}
- for(const circuit of ['city','kumo','city']){
+ for(const circuit of ['city','kumo','desert','city']){
   newRace({circuit})
   const at=Array.from({length:180},(_,i)=>line(20*i))
   assert.ok(at.every(x=>Math.abs(x)<=4.7+1e-9))
@@ -832,7 +832,8 @@ test('every driver knows both tracks: the quick line cuts the bends of the one i
   seen[circuit]=at
   const bends=new Map()
   for(let s=0;s<lapLength;s+=10){const b=cornerAhead(s);bends.set(b.id,b)}
-  assert.equal([...bends.keys()].filter(id=>id<10).length,10)
+  const count=circuit==='desert'?12:10
+  assert.equal([...bends.keys()].filter(id=>id<count).length,count)
   for(const b of bends.values()){
    const s=(b.from+b.to)/2,{k}=road(s)
    assert.ok(Math.sign(k)===b.way&&Math.abs(Math.abs(k)-b.k)<.0004,`${circuit}: the bend at ${s}`)
@@ -841,6 +842,8 @@ test('every driver knows both tracks: the quick line cuts the bends of the one i
   }
  }
  assert.notDeepEqual(seen.city,seen.kumo)
+ assert.notDeepEqual(seen.desert,seen.city)
+ assert.notDeepEqual(seen.desert,seen.kumo)
 })
 
 test('all four levels race through the loop of Kumo without a scrape, and the smarter ones are faster',()=>{
