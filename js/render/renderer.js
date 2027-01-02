@@ -88,19 +88,27 @@ function camera(w,h,r,inspect,zoom){
  // with every corner. See drive() for how the view trails the car. An upright
  // screen is narrow, so it turns less to keep the road ahead in sight.
  const off=Math.atan2(sin(p.view-t.angle),cos(p.view-t.angle))*(.62+.30*clamp(a*1.4-.8,0,1))
- const yaw=t.angle+off-arc*clamp(.115+(a-.8)*.32,.084,.327)
+ let yaw=t.angle+off-arc*clamp(.115+(a-.8)*.32,.084,.327)
+ // A car crawling over the lip can fall almost straight down. Bring
+ // the eye around to the open side before it would enter the cliff.
+ if(candy&&p.air&&seg<sugar.lip+1.6*distance){
+  const fall=reduced.matches?Number(p.vy<0):clamp(-p.vy/9,0,1)
+  const side=1.73*(1-(seg-sugar.lip)/(1.6*distance))
+  yaw+=(side-off)*fall*fall*(3-2*fall)
+ }
  // Look beyond the lip, then down towards the receiving deck. A low
  // camera following the ramp pitch would lose the landing behind the car.
- const grade=p.air?-.24*clamp(Math.abs(p.lift)/10,0,1)
+ const grade=p.air?-.24*clamp(Math.abs(p.lift)/10,0,1)-.32*clamp(-p.lift/15,0,1)
   :candy&&seg>=sugar.ramp&&seg<=sugar.lip?t.grade*clamp((sugar.lip-seg)/42,0,1):t.grade*cos(off)
  const cy=cos(yaw),sy=sin(yaw)
  const horizon=(.831-drop)*h+f*grade+h*(.0007*sin(p.s*1.3)*p.v/61+.006*r.shake*sin(p.s*1.8))
  const follow=a<1?.874+.066*clamp((Math.abs(p.x)-3.5)/3,0,1):.84
- const center=p.air?p.x:candy?(sugar.fork(seg)?.center||0)*Math.sign(p.x):0
+ const lane=candy?sugar.fork(seg)?.center||0:0
+ const center=p.air?p.x:clamp(p.x,-lane,lane)
  const lateral=center+clamp((p.x-center)*(follow+(1-follow)*show),-7.15,7.15)
  const slide=arc*(1-show)*clamp(1.57-.82*a,.53,.82)
  const offset=lateral-sin(yaw-t.angle)*distance+cos(yaw-t.angle)*slide
- const limit=clamp(offset,center-7.64,center+7.64)-offset
+ const limit=p.air?0:clamp(offset,center-7.64,center+7.64)-offset
  const x=t.x+t.cos*(lateral+limit)-sy*distance+cy*slide
  const loop=t.loop||0,C=cos(loop),S=sin(loop)
  const [,y,z]=modules.frame.position(t,x,t.h+elevation-distance*grade,t.z-t.sin*(lateral+limit)-cy*distance-sy*slide)
