@@ -51,14 +51,22 @@ function value(s,guide,height=false){
   return pi*n+mix(u,v,t<.5?f:1-f)
  }
 }
-const track=[]
-let X=0,Z=0
-for(let i=0;i<=lapLength;i++){
- const angle=value(i,bends),h=value(i,hills,true)
- track.push({x:X,z:Z,h,angle,k:value(i+.5,bends)-value(i-.5,bends),grade:value(i+.5,hills,true)-value(i-.5,hills,true),sin:sin(angle),cos:cos(angle)})
- const yaw=value(i+.5,bends),dy=value(i+1,hills,true)-h,run=Math.sqrt(1-dy*dy)
- X+=sin(yaw)*run; Z+=cos(yaw)*run
+function circuit(bends,hills){
+ const path=[]
+ let x=0,z=0
+ for(let i=0;i<=lapLength;i++){
+  const angle=value(i,bends),h=value(i,hills,true)
+  path.push({x,z,h,angle,k:value(i+.5,bends)-value(i-.5,bends),grade:value(i+.5,hills,true)-value(i-.5,hills,true),sin:sin(angle),cos:cos(angle)})
+  const yaw=value(i+.5,bends),dy=value(i+1,hills,true)-h,run=Math.sqrt(1-dy*dy)
+  x+=sin(yaw)*run; z+=cos(yaw)*run
+ }
+ return path
 }
+const track=circuit(bends,hills)
+// The desert drops into a wash, climbs to the high bridge and doubles
+// back along the rim. On the far side the same turns reverse the climbs.
+const desertBends=[[0,0],[128,0],[308,-.9],[630,1.33],[765,1.33],[958,.28],[1050,.28],[1450,2.92],[1540,2.92],[1660,2.41],[1780,pi],[1800,pi]]
+const desertHills=[[0,33],[100,33],[324,19],[670,47],[790,47],[1180,18],[1310,24],[1550,43],[1760,33],[1800,33]]
 // Kumo has two 1,620 m runs and a 360 m vertical loop. The second
 // run turns the first through 180 degrees, apart from the dogleg that
 // offsets the two ends of the loop so its decks pass side by side.
@@ -110,7 +118,7 @@ function kumoCircuit(){
  }
  return path
 }
-const circuits={city:track,kumo:kumoCircuit()}
+const circuits={city:track,kumo:kumoCircuit(),desert:circuit(desertBends,desertHills)}
 let course=track
 function road(s,table=course){
  const n=Math.floor(s/lapLength),idx=s-n*lapLength,i=Math.floor(idx)
@@ -128,7 +136,7 @@ function road(s,table=course){
 // so an inverted car cannot hit something on the road below it.
 function ground(s,origin=s){
  const t=road(s)
- if(course===track||t.flat==null)return t
+ if(t.flat==null)return t
  const d=(origin%lapLength+lapLength)%lapLength
  return d>loopStart-180&&d<loopEnd+180?{...t,z:t.flat}:t
 }
@@ -1447,10 +1455,10 @@ const intelligence=[['Easy',1000],['Medium',1100],['Hard',1210],['Brutal',1331]]
 // Every real decision draws one of 100,000 equally likely numbers. Below this limit
 // the driver finds the best plan that it can see and carries it out. From the limit on
 // it makes a mistake. In the city that is 72% sound decisions on Easy, and 1.1 times as
-// many with every step. The tighter bends of Kumo cost a beginner about four seconds that
-// the rivals would not lose. So there they start from 65%, with the same steps, and each
-// level is about as hard to beat as in the city.
-const sound={city:72,kumo:65}
+// many with every step. The tighter bends of Kumo cost a beginner about four seconds
+// that the rivals would not lose. Kumo and Red Mesa both start at 65% for their tighter
+// bends, with the same steps between levels.
+const sound={city:72,kumo:65,desert:65}
 const soundBelow=(units,circuit='city')=>sound[circuit]*units
 const isSound=(units,draw,circuit)=>draw<soundBelow(units,circuit)
 // All other traits follow from the same number: how many seconds of traffic a driver
@@ -1509,8 +1517,8 @@ function judge(m,key,now){
 // Every driver knows the circuits. LORE holds what it takes to remember of each: the
 // quickest way round, which is a band pulled tight between the two edges of the road, and
 // the real bends, with the way they turn and how tight they get. Legs say where the lap
-// goes through a list of bends again. Both halves of the city turn the same way, so the
-// band repeats after half a lap there.
+// goes through a list of bends again. In the city and the desert the band repeats
+// after half a lap.
 const stride=20,apex=4.7
 function study(table,guide,legs,period=lapLength){
  course=table
@@ -1527,7 +1535,11 @@ function study(table,guide,legs,period=lapLength){
  }))
  return {band,corners}
 }
-const lore=new Map([[circuits.kumo,study(circuits.kumo,kumoBends,[0,loopEnd])],[track,study(track,bends,[0,lapLength/2],lapLength/2)]])
+const lore=new Map([
+ [circuits.kumo,study(circuits.kumo,kumoBends,[0,loopEnd])],
+ [circuits.desert,study(circuits.desert,desertBends,[0,lapLength/2],lapLength/2)],
+ [track,study(track,bends,[0,lapLength/2],lapLength/2)]
+])
 function line(s){
  const {band}=lore.get(course),n=band.length,u=s/stride,f=Math.floor(u),t=u-f,i=(f%n+n)%n,a=band[(i+n-1)%n],b=band[i],c=band[(i+1)%n],d=band[(i+2)%n]
  return b+.5*t*(c-a+t*(2*a-5*b+4*c-d+t*(3*(b-c)+d-a)))

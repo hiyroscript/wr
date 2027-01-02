@@ -118,7 +118,7 @@ test('Classic Race waits for a track, supports Back and Escape, and only paints 
  assert.ok(game.classList.contains('home'))
  assert.ok(get('modes').hidden)
  assert.ok(!get('tracks').hidden)
- assert.deepEqual(previews,['city','kumo'])
+ assert.deepEqual(previews,['city','kumo','desert'])
  for(const code of ['KeyR','Space','KeyE','KeyP'])key(code)
  run(10);press()
  assert.equal(races.length,0)
@@ -128,7 +128,7 @@ test('Classic Race waits for a track, supports Back and Escape, and only paints 
  get('back').on.click()
  assert.ok(get('tracks').hidden&&!get('modes').hidden)
  assert.equal(races.length,0)
- assert.deepEqual(previews,['city','kumo'])
+ assert.deepEqual(previews,['city','kumo','desert'])
 })
 
 test('choosing City Grand Prix leaves Home and draws a car',()=>{
@@ -215,8 +215,8 @@ test('choosing a level starts nothing, draws nothing and makes no sound',()=>{
  assert.ok(game.classList.contains('home')&&!get('modes').hidden&&races.length===0&&sound.contexts===0)
 })
 
-test('the very first race runs on the level that was chosen, on either track, for the cars that were drawn',()=>{
- for(const track of ['city','kumo']){
+test('the very first race runs on the level that was chosen, on every track, for the cars that were drawn',()=>{
+ for(const track of ['city','kumo','desert']){
   const {races,tap,run,now,minds,start}=load()
   tap(1100);start(track)
   assert.equal(races.length,1)
@@ -361,6 +361,16 @@ test('the rivals think only while the race runs',()=>{
  assert.equal(now().time,time)
  document.hidden=false;run(1)
  assert.notDeepEqual(heads(),driving)
+})
+
+test('the desert card starts Red Mesa and keeps it on restart',()=>{
+ const {document,key,start,run,races}=load()
+ assert.match(markup,/id="desert"[^]*?id="desertPreview"[^]*?<strong>Red Mesa<\/strong>/)
+ start('desert')
+ assert.equal(document.title,'Red Mesa · World Racers')
+ run(4)
+ key('KeyR')
+ assert.deepEqual(races.map(r=>r.circuit),['desert','desert'])
 })
 
 test('Kumo survives restart and the pause menu lets the player switch back to the city',()=>{
