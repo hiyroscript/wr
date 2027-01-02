@@ -13,8 +13,9 @@ const tunnelStart=2844,tunnelEnd=3060
 // Build one static scene in metres. Each batch has horizontal bounds for
 // frustum culling, and a draw distance chosen for that object's scale.
 function makeWorld(circuit){
- const road=routeFor(circuit),clouds=circuit==='kumo',desert=circuit==='desert',sugar=circuit==='sugar'
- const {atlas,tiles}=clouds?paintClouds():paintAsphalt(desert,sugar&&modules.sugar.paint),rng=random(4107),batches=[]
+ const road=routeFor(circuit),clouds=circuit==='kumo',desert=circuit==='desert',sugar=circuit==='sugar',neon=circuit==='neon'
+ const rotated=clouds||neon
+ const {atlas,tiles}=clouds?paintClouds():paintAsphalt(desert,(sugar||neon)&&modules[circuit].paint),rng=random(4107),batches=[]
  let data=new Float32Array(1<<21),offset=0,start=0
  function vertex(p,u,v,c){
   data[offset++]=p[0];data[offset++]=p[1];data[offset++]=p[2]
@@ -42,10 +43,10 @@ function makeWorld(circuit){
   if(offset<=start)return
   let X=Infinity,Z=Infinity,U=-Infinity,V=-Infinity,Y=Infinity,H=-Infinity
   for(let i=start;i<offset;i+=6){
-   if(clouds){Y=min(Y,data[i+1]);H=max(H,data[i+1])}
+   if(rotated){Y=min(Y,data[i+1]);H=max(H,data[i+1])}
    X=min(X,data[i]);Z=min(Z,data[i+2]);U=max(U,data[i]);V=max(V,data[i+2])
   }
-  batches.push({x:(X+U)*.5,y:clouds?(Y+H)*.5:0,z:(Z+V)*.5,radius:hypot(U-X,V-Z,clouds?H-Y:0)*.5,start:start/6,end:offset/6,limit})
+  batches.push({x:(X+U)*.5,y:rotated?(Y+H)*.5:0,z:(Z+V)*.5,radius:hypot(U-X,V-Z,rotated?H-Y:0)*.5,start:start/6,end:offset/6,limit})
   start=offset
  }
  function frame([x,y,z],a=0){
@@ -204,7 +205,7 @@ function makeWorld(circuit){
   return {data:data.slice(0,offset),batches,atlas}
  }
  // Grid boxes follow the same lane spacing on the asphalt tracks.
- for(let s=-6;s>=((desert||sugar)?-30:-84);s-=6){
+ for(let s=-6;s>=((desert||sugar||neon)?-30:-84);s-=6){
   const P=(x,z=0)=>paint(s,x,z),x=s%12===0?1.65:-1.65
   quad(P(x-1.5),P(x+1.5),P(x+1.5,.18),P(x-1.5,.18),white)
   for(let dir of [-1,1]){
@@ -213,7 +214,7 @@ function makeWorld(circuit){
   }
  }
  batch(150)
- if(desert||sugar){
+ if(desert||sugar||neon){
   modules[circuit].build({road,station,frame,quad,tri,box,beam,panel,oval,stand,batch,tiles,shade,rng})
   return {data:data.slice(0,offset),batches,atlas}
  }

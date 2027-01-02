@@ -19,7 +19,7 @@ function load(){
    classList:{add:c=>classes.add(c),remove:c=>classes.delete(c),contains:c=>classes.has(c),
     toggle:(c,want=!classes.has(c))=>want?classes.add(c):classes.delete(c)},
    addEventListener:(type,f)=>on[type]=f,setAttribute:(name,value)=>attributes[name]=value,append:ignore,blur:ignore,
-   focus:()=>document.activeElement=get(id),setPointerCapture:ignore,
+   focus:()=>document.activeElement=get(id),scrollIntoView:ignore,setPointerCapture:ignore,
    getContext:()=>new Proxy({},{get:()=>ignore}),querySelectorAll:()=>[],closest:list=>list.split(',').includes('#'+id)?get(id):null}
  }
  const get=id=>elements.get(id)??elements.set(id,element(id)).get(id)
@@ -118,7 +118,7 @@ test('Classic Race waits for a track, supports Back and Escape, and only paints 
  assert.ok(game.classList.contains('home'))
  assert.ok(get('modes').hidden)
  assert.ok(!get('tracks').hidden)
- assert.deepEqual(previews,['city','kumo','desert','sugar'])
+ assert.deepEqual(previews,['city','kumo','desert','sugar','neon'])
  for(const code of ['KeyR','Space','KeyE','KeyP'])key(code)
  run(10);press()
  assert.equal(races.length,0)
@@ -128,7 +128,7 @@ test('Classic Race waits for a track, supports Back and Escape, and only paints 
  get('back').on.click()
  assert.ok(get('tracks').hidden&&!get('modes').hidden)
  assert.equal(races.length,0)
- assert.deepEqual(previews,['city','kumo','desert','sugar'])
+ assert.deepEqual(previews,['city','kumo','desert','sugar','neon'])
 })
 
 test('choosing City Grand Prix leaves Home and draws a car',()=>{
@@ -216,7 +216,7 @@ test('choosing a level starts nothing, draws nothing and makes no sound',()=>{
 })
 
 test('the very first race runs on the level that was chosen, on every track, for the cars that were drawn',()=>{
- for(const track of ['city','kumo','desert','sugar']){
+ for(const track of ['city','kumo','desert','sugar','neon']){
   const {races,tap,run,now,minds,start}=load()
   tap(1100);start(track)
   assert.equal(races.length,1)
@@ -371,6 +371,21 @@ test('the desert card starts Red Mesa and keeps it on restart',()=>{
  run(4)
  key('KeyR')
  assert.deepEqual(races.map(r=>r.circuit),['desert','desert'])
+})
+
+test('Neon Spire starts, restarts, and is selected when the driver returns to the list',()=>{
+ const {document,get,key,start,run,races}=load()
+ assert.match(markup,/id="neon"[^]*?id="neonPreview"[^]*?<strong>Neon Spire<\/strong>/)
+ start('neon')
+ assert.equal(document.title,'Neon Spire · World Racers')
+ run(4)
+ key('KeyR')
+ assert.deepEqual(races.map(r=>r.circuit),['neon','neon'])
+ let scrolled
+ get('neon').scrollIntoView=options=>scrolled=options.block
+ key('KeyP');get('changeTrack').on.click()
+ assert.equal(document.activeElement,get('neon'))
+ assert.equal(scrolled,'nearest')
 })
 
 test('the sugar card starts Sugar Swell and keeps it on restart',()=>{

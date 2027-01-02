@@ -47,7 +47,7 @@ async function staged(browser,track,{width,height,touch=false}={width:640,height
 const look=p=>p.evaluate(()=>{
  const box=e=>{const {left,top,right,bottom}=e.getBoundingClientRect();return {left,top,right,bottom,x:(left+right)/2,y:(top+bottom)/2}}
  const id=name=>document.getElementById(name),style=getComputedStyle
- return {online:box(id('online')),classic:box(id('classic')),tracks:!id('tracks').hidden,city:box(id('city')),kumo:box(id('kumo')),desert:box(id('desert')),sugar:box(id('sugar')),level:box(id('level')),dial:box(id('dial')),rail:box(id('rail')),tools:box(id('tools')),
+ return {online:box(id('online')),classic:box(id('classic')),tracks:!id('tracks').hidden,city:box(id('city')),kumo:box(id('kumo')),desert:box(id('desert')),sugar:box(id('sugar')),neon:box(id('neon')),choices:box(document.querySelector('.choices')),level:box(id('level')),dial:box(id('dial')),rail:box(id('rail')),tools:box(id('tools')),
   stops:[...document.querySelectorAll('.stop')].map(e=>({...box(e),colour:style(e).backgroundColor,chosen:e.classList.contains('chosen')})),
   names:[...document.querySelectorAll('#names span')].map(e=>({...box(e),text:e.textContent})),
   name:id('levelName').textContent,value:id('range').value,spoken:id('range').getAttribute('aria-valuetext'),
@@ -89,13 +89,21 @@ const checks={
    assert.ok(!v.scrolls&&v.dial.bottom-v.dial.top>=44,name)
    await picture(p,`home ${name}`)
    await p.click('#classic');await p.waitForTimeout(400)
-   const picker=await look(p),cards=[picker.city,picker.kumo,picker.desert,picker.sugar]
+   const picker=await look(p),ids=['city','kumo','desert','sugar','neon']
    assert.ok(!picker.scrolls&&picker.tracks)
-   cards.forEach((b,i)=>{
-    assert.ok(b.left>=0&&b.top>=0&&b.right<=screen.width&&b.bottom<=screen.height,name)
-    assert.ok(apart(b,picker.tools)&&cards.slice(i+1).every(other=>apart(b,other)),name)
-   })
    await picture(p,`tracks ${name}`)
+   // The list can extend below the fold. Every card must scroll fully
+   // into view without moving the header or the sound buttons.
+   for(const id of ids){
+    await p.locator('#'+id).scrollIntoViewIfNeeded()
+    const current=await look(p),b=current[id]
+    assert.ok(!current.scrolls&&b.left>=0&&b.top>=current.choices.top-1&&b.right<=screen.width&&b.bottom<=screen.height+1,name)
+    assert.ok(apart(b,picker.tools)&&ids.every(other=>id===other||apart(b,current[other])),name)
+    assert.deepEqual(current.tools,picker.tools)
+   }
+   assert.equal(await p.locator('#neonPreview').evaluate(e=>getComputedStyle(e).touchAction),'pan-y')
+   assert.ok(await p.locator('.choices').evaluate(e=>e.scrollTop>0),name)
+   await picture(p,`last track ${name}`)
    await p.click('#desert')
    assert.equal(await p.title(),'Red Mesa · World Racers')
    await close()

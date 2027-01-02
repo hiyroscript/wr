@@ -31,7 +31,7 @@ view.portrait(el('trolley'),trolley,{turn:.3-Math.PI/2,distance:6.3,near:0,foot:
 // a card on screen always answers a tap.
 for(const c of el('home').querySelectorAll('canvas[data-car]'))view.portrait(c,garage.findIndex(car=>car.name===c.dataset.car))
 const modes=el('modes'),tracks=el('tracks')
-const trackNames={city:'City Grand Prix',kumo:'Kumo',desert:'Red Mesa',sugar:'Sugar Swell'}
+const trackNames={city:'City Grand Prix',kumo:'Kumo',desert:'Red Mesa',sugar:'Sugar Swell',neon:'Neon Spire'}
 let selected='city',previews=false
 modes.hidden=false
 // How well the rivals think. The choice lasts as long as the page does. It can only
@@ -265,6 +265,10 @@ const map=el('map').getContext('2d')
 let outline
 function point(s,lane=0){
  const {x,z,h,loop,cos,sin}=road(s)
+ if(selected==='neon'){
+  const offset=modules.race.neon.junction((s+lapLength)%lapLength)?lane*3.2:0
+  return [150+.35*(x+cos*offset-291),170-.207*(z-sin*offset-490)]
+ }
  if(selected==='sugar'){
   // Exaggerate the fork slightly to keep both ways legible on a phone.
   const offset=modules.race.sugar.fork((s+lapLength)%lapLength)?lane*1.85:0
@@ -277,6 +281,13 @@ function point(s,lane=0){
 }
 function mapTrack(){
  outline=new Path2D()
+ if(selected==='neon'){
+  const {divide,join,junction}=modules.race.neon
+  for(let s=0;s<=lapLength;s+=2)outline.lineTo(...point(s,junction(s)?.line))
+  outline.moveTo(...point(divide-48))
+  for(let s=divide-48;s<=join+48;s+=2)outline.lineTo(...point(s,-(junction(s)?.line||0)))
+  return
+ }
  if(selected==='sugar'){
   const {lip,shore,split,merge,fork}=modules.race.sugar
   // Leave the leap open. The two paths share their endpoints.
@@ -498,6 +509,7 @@ function trackPicker(){
   previews=true
  }
  el(selected).focus({preventScroll:true})
+ el(selected).scrollIntoView({block:'nearest'})
 }
 function back(){
  tracks.hidden=true;modes.hidden=false
@@ -510,7 +522,7 @@ function selectTrack(name){
  paused=false;inspection=0;last=0
  pause.setAttribute('aria-pressed','false');pause.setAttribute('aria-label','Pause race')
  home=false;game.classList.remove('home')
- document.querySelector('meta[name=theme-color]').content='#226dda'
+ document.querySelector('meta[name=theme-color]').content=name==='neon'?'#060e32':'#226dda'
  document.title=trackNames[name]+' · World Racers'
  unlockAudio();render()
 }

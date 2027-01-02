@@ -13,6 +13,12 @@ modules.frame=(()=>{
  function surface(car){
   const t=modules.race.road(car.s)
   if(!car.air)return t
+  if(t.landing){
+   // Follow the dive, then pull the nose level before touchdown.
+   const f=Math.min(1,car.lift/68)
+   const tilt=.76*Math.atan2(-car.vy,Math.max(35,car.v))
+   return {...t,h:t.h+car.lift,loop:tilt*f*f*(3-2*f)}
+  }
   return {...t,h:t.h+car.lift,grade:Math.max(-.24,car.vy/Math.max(15,car.v))}
  }
  function vehicle(cam,car){

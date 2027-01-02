@@ -3,7 +3,7 @@ modules.renderer=(()=>{
 const {hornRadius,clamp,road,lapLength,smoking,gap,shielded,shieldRadius,shieldHeight,circleOwner,ringRadius,lie,spread,wetness,aim,landing,pull,plunge,swell,settle,raising,floating,bubbleSize,presence,beacon,chaserWarning,signRadius,erected,shining,dwell,solidity,rolls}=modules.race
 const {makeWorld}=modules.city
 const {surface}=modules.frame
-const {sugar}=modules.race
+const {sugar,neon}=modules.race
 const {raster,opacity,stamp}=modules.raster
 const {poly,makeSky,random}=modules.scenery
 const {createCars}=modules.motor
@@ -65,7 +65,7 @@ wheel.extent=[[-wheel.half[0]-.05,wheel.half[0]+.05],[-.02,wheel.height+.05],[-w
 const sin=Math.sin,cos=Math.cos
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 function camera(w,h,r,inspect,zoom){
- const p=r.player,t=surface(p),a=w/h,candy=r.circuit==='sugar'
+ const p=r.player,t=surface(p),a=w/h,candy=r.circuit==='sugar',night=r.circuit==='neon'
  // The grid camera settles into the chase view before launch. Its orbit
  // only changes the eye position, never the car's heading.
  const k=reduced.matches?0:clamp((-r.time-.13)/2.87,0,1)
@@ -75,6 +75,7 @@ function camera(w,h,r,inspect,zoom){
  const seg=(p.s+lapLength)%lapLength
  const panorama=r.circuit==='kumo'
   ?.5+.5*clamp(Math.min((seg-1050)/260,(2360-seg)/260),0,1)
+  :night?.52+.48*clamp(Math.min(seg-neon.tower+130,neon.edge+360-seg)/110,0,1)
   :candy?.4+.6*clamp(Math.min(seg-sugar.ramp+100,sugar.shore+180-seg)/85,0,1)
   :r.circuit==='desert'?modules.desert.panorama(seg)
   :clamp(Math.min((seg-715)/115,(1300-seg)/115),0,1)
@@ -98,20 +99,21 @@ function camera(w,h,r,inspect,zoom){
  }
  // Look beyond the lip, then down towards the receiving deck. A low
  // camera following the ramp pitch would lose the landing behind the car.
- const grade=p.air?-.24*clamp(Math.abs(p.lift)/10,0,1)-.32*clamp(-p.lift/15,0,1)
+ const grade=p.air&&!night?-.24*clamp(Math.abs(p.lift)/10,0,1)-.32*clamp(-p.lift/15,0,1)
   :candy&&seg>=sugar.ramp&&seg<=sugar.lip?t.grade*clamp((sugar.lip-seg)/42,0,1):t.grade*cos(off)
  const cy=cos(yaw),sy=sin(yaw)
  const horizon=(.831-drop)*h+f*grade+h*(.0007*sin(p.s*1.3)*p.v/61+.006*r.shake*sin(p.s*1.8))
  const follow=a<1?.874+.066*clamp((Math.abs(p.x)-3.5)/3,0,1):.84
- const lane=candy?sugar.fork(seg)?.center||0:0
+ const lane=night?neon.junction(seg)?.center||0:candy?sugar.fork(seg)?.center||0:0
  const center=p.air?p.x:clamp(p.x,-lane,lane)
  const lateral=center+clamp((p.x-center)*(follow+(1-follow)*show),-7.15,7.15)
  const slide=arc*(1-show)*clamp(1.57-.82*a,.53,.82)
  const offset=lateral-sin(yaw-t.angle)*distance+cos(yaw-t.angle)*slide
  const limit=p.air?0:clamp(offset,center-7.64,center+7.64)-offset
  const x=t.x+t.cos*(lateral+limit)-sy*distance+cy*slide
- const loop=t.loop||0,C=cos(loop),S=sin(loop)
- const [,y,z]=modules.frame.position(t,x,t.h+elevation-distance*grade,t.z-t.sin*(lateral+limit)-cy*distance-sy*slide)
+ // Look a little farther down than the car during the rooftop drop.
+ const loop=night&&p.air?t.loop*1.5:t.loop||0,C=cos(loop),S=sin(loop)
+ const [,y,z]=modules.frame.position(night&&p.air?{...t,loop}:t,x,t.h+elevation-distance*grade,t.z-t.sin*(lateral+limit)-cy*distance-sy*slide)
  function project(wx,wy,wz,base){
   if(base?.loop)[wx,wy,wz]=modules.frame.position(base,wx,wy,wz)
   const dx=wx-x,dz=C*(wz-z)-S*(wy-y),dy=C*(wy-y)+S*(wz-z),depth=dz*cy+dx*sy
@@ -123,7 +125,7 @@ function camera(w,h,r,inspect,zoom){
   return project(t.x+t.cos*l,t.h+height,t.z-t.sin*l,t)
  }
  const {tunnelStart,tunnelEnd}=r.circuit==='desert'?modules.desert:modules.city
- return {project,locate,distance,x,y,z,yaw,horizon,w,h,f,loop,C,S,kumo:r.circuit==='kumo',candy,tunnelStart,tunnelEnd}
+ return {project,locate,distance,x,y,z,yaw,horizon,w,h,f,loop,C,S,kumo:r.circuit==='kumo',candy,night,tunnelStart,tunnelEnd}
 }
 // A tag is a screen overlay. Check the line to the roof against the
 // intervening deck and tunnel so the label cannot reveal a hidden rival.
@@ -139,7 +141,10 @@ function visibleRoof(cam,p,c,delta,roof=garage[c.model].height-.21){
   const height=cam.y+(t.h+roof-cam.y)*a-b.h
   if(height<=0)return false
   const x=Math.abs((cam.x+a*dx-b.x)*b.cos-(cam.z+a*dz-b.z)*b.sin)
-  if(cam.candy){
+  if(cam.night){
+   const branch=neon.junction(meter)
+   if(height<.84&&(x>(branch?.outer??8.22)||x<branch?.inner))return false
+  }else if(cam.candy){
    if(height<.84&&(x>sugar.verge(meter)||x<sugar.fork(meter)?.inner))return false
   }else if(x>8.39&&(height<.84||!cam.kumo&&meter>=cam.tunnelStart&&meter<=cam.tunnelEnd||x>11))return false
  }
@@ -360,6 +365,10 @@ function shield(g,cam,c,time,strength){
 // the ground, the rim and its light edge, the middle and the ripple. That of a stop sign has
 // the red and the white of its plate.
 const rings={bloom:['#ff168456','#ff2789','#ffd3ec','#ff81c5','#ffcae7'],drain:['#9b531d85','#864618','#ffdb9e','#d99a4c','#ffdeac'],sign:['#eb0707b8','#eb0707','#fff','#ff4b3e','#ff4b3e']}
+function roadEdge(cam,s){
+ const d=(s+lapLength)%lapLength
+ return cam.night?neon.junction(d)?.outer??8.22:cam.candy?sugar.verge(d):8.22
+}
 function roadRing(g,cam,c,time,tones=rings[c.ultimate],size=ringRadius){
  if(c.air)return
  const [ground,edge,light,middle,ripple]=tones
@@ -367,7 +376,9 @@ function roadRing(g,cam,c,time,tones=rings[c.ultimate],size=ringRadius){
  g.beginPath()
  const limit=size+3
  for(const side of [-1,1])for(let i=-limit;i<=limit;i++){
-  const [u,v]=cam.locate(c.s+i*side,side*(cam.candy?sugar.verge((c.s+i*side+lapLength)%lapLength):8.22))
+  const s=c.s+i*side,branch=cam.night&&neon.junction((s+lapLength)%lapLength)
+  const inner=branch?.inner&&c.x*side<0
+  const [u,v]=cam.locate(s,side*(inner?-branch.inner:roadEdge(cam,s)))
   g.lineTo(u,v)
  }
  g.closePath();g.clip()
@@ -612,7 +623,7 @@ function underglow(g,cam,c){
  // A rounded rectangle on the road, WIDE metres outside the car.
  const outline=wide=>Array.from({length:48},(_,j)=>{
   const a=(j+.5)*Math.PI/24,x=Math.sign(sin(a))*(half[0]-.5)+(wide+.5)*sin(a),z=Math.sign(cos(a))*(half[1]-.5)+(wide+.5)*cos(a)
-  const edge=cam.candy?sugar.verge((c.s+lapLength)%lapLength):8.22
+  const edge=roadEdge(cam,c.s)
   return cam.locate(c.s+z*v-x*u,clamp(c.x+x*v+z*u,-edge,edge),.01)
  })
  const inner=outline(-.1),outer=outline(reach),sheets=Math.round(clamp(cam.locate(c.s,c.x)[2]*.3,8,30))
@@ -659,7 +670,8 @@ function lightRoad(g,cam,c,on,alpha){
 const ahead=7,aloft=own=>own?2.25:1.95,grown=own=>own?2.3:1.5
 const gleams={green:[[0,'#d9ffb8'],[.25,'#5dff2bb0'],[.6,'#22d61040'],[1,'#0a800000']],yellow:[[0,'#fff3bd'],[.25,'#ffcf1cb0'],[.6,'#ff9d0040'],[1,'#a0500000']],red:[[0,'#ffb3a8'],[.25,'#ff2a24c0'],[.6,'#ff080848'],[1,'#a0000000']]}
 function hang(r,c,i,alpha){
- const s=c.s+ahead,t=road(s),float=aloft(c===r.player)+(c.air?surface(c).h-t.h:0)+(reduced.matches?0:.05*sin(2.2*r.time+1.9*i))
+ const s=c.s+ahead,t=road(s),overEdge=r.circuit==='neon'&&t.landing&&!road(c.s).landing
+ const float=aloft(c===r.player)+(c.air||overEdge?surface(c).h-t.h:0)+(reduced.matches?0:.05*sin(2.2*r.time+1.9*i))
  return {model:lantern,paints:signal.lights[c.light],pose:pose([0,0,0],grown(c===r.player)),base:-1,cut:-1,s,x:c.x,heading:t.angle+Math.PI,roll:0,pitch:0,float,travel:0,steer:0,rumble:0,alpha}
 }
 // The lamp that is on glows, and brighter for a moment when it has just come on.
@@ -883,6 +895,7 @@ function makeRenderer(canvas,icons){
   return reduced.matches?.5:left*(left>1?3:6)%1<.5?1:.25
  }
  function background(g,cam){
+  if(cam.night)return modules.neon.sky(g,cam)
   const {w,h}=cam
   g.save()
   const tile=Math.ceil(cam.f*2.0943951),skyHeight=Math.ceil(tile*768/2048)
@@ -1018,7 +1031,11 @@ function makeRenderer(canvas,icons){
    if(!content||c.respawnAt)continue
    if(Math.abs(gap(c,p))>104)continue
    const age=r.time-c.itemAt,a=reduced.matches?Math.PI/2:age*2.23-.65,ds=2.5*cos(a)
-   const [x,y,k,z]=cam.locate(c.s+ds,c.x+2.3*sin(a),c.lift+.94+.09*sin(2*a))
+   const across=c.x+2.3*sin(a),up=.94+.09*sin(2*a)
+   // Keep the carried bubble with the car when its orbit straddles the roof edge.
+   const t=cam.night&&surface(c)
+   const [x,y,k,z]=t?cam.project(t.x+t.cos*across+t.sin*ds,t.h+up+t.grade*ds,t.z-t.sin*across+t.cos*ds,t)
+    :cam.locate(c.s+ds,across,c.lift+up)
    const rad=k*.68*clamp(age/.22,0,1)
    if(z>2&&rad>0)layers.push({at:gap(c,p)+ds,effect:()=>drawBubble(g,x,y,rad,content)})
   }
@@ -1258,10 +1275,11 @@ function makeRenderer(canvas,icons){
   switchTo(name)
   const g=canvas.getContext('2d'),{width:w,height:h}=canvas,kumo=name==='kumo'
   const vantage=kumo?{x:337,y:61,z:405,yaw:2.12,horizon:h*.59,f:h*1.3}
+                     :name==='neon'?{x:-4.6,y:21.1,z:-24,yaw:.14,horizon:h*.53,f:h*1.21}
                      :name==='sugar'?{x:-5,y:23.5,z:-32,yaw:.141,horizon:h*.45,f:h*1.38}
                      :name==='desert'?{x:-12,y:48,z:-36,yaw:.195,horizon:h*.245,f:h*1.36}
                      :{x:-2.9,y:14.4,z:-38,yaw:.066,horizon:h*.48,f:h*1.32}
-  const cam={...vantage,kumo,w,h,loop:0,C:1,S:0,pixels:w*h}
+  const cam={...vantage,kumo,night:name==='neon',w,h,loop:0,C:1,S:0,pixels:w*h}
   background(g,cam)
   world.draw(g,cam,[],[],[],null)
  }

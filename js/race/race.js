@@ -51,10 +51,10 @@ function value(s,guide,height=false){
   return pi*n+mix(u,v,t<.5?f:1-f)
  }
 }
-function circuit(bends,hills){
+function circuit(bends,hills,length=lapLength){
  const path=[]
  let x=0,z=0
- for(let i=0;i<=lapLength;i++){
+ for(let i=0;i<=length;i++){
   const angle=value(i,bends),h=value(i,hills,true)
   path.push({x,z,h,angle,k:value(i+.5,bends)-value(i-.5,bends),grade:value(i+.5,hills,true)-value(i-.5,hills,true),sin:sin(angle),cos:cos(angle)})
   const yaw=value(i+.5,bends),dy=value(i+1,hills,true)-h,run=Math.sqrt(1-dy*dy)
@@ -140,16 +140,16 @@ function verge(s){
  return fork(s)?.outer??wall
 }
 const sugar={ramp,lip,shore,sea,split,merge,fork,verge}
-function sugarRumble(s,x){
- const branch=fork(s),outer=verge(s)-x
+function roadRumble(s,x){
+ const branch=layout.fork(s),outer=layout.verge(s)-x
  const room=branch?.inner?Math.min(outer,x-branch.inner):outer
  return clamp((2.35-room)/.68,0,1)
 }
 // Keep ground items on the same road as the car during the split.
 function itemLane(s,x,reach){
- if(course!==circuits.sugar)return clamp(x,-reach,reach)
- const d=meter(s),branch=fork(d),margin=wall-reach
- return (Math.sign(x)||1)*clamp(Math.abs(x),branch?.inner?branch.inner+margin:0,verge(d)-margin)
+ if(!layout)return clamp(x,-reach,reach)
+ const d=meter(s),branch=layout.fork(d),margin=wall-reach
+ return (Math.sign(x)||1)*clamp(Math.abs(x),branch?.inner?branch.inner+margin:0,layout.verge(d)-margin)
 }
 function sugarCircuit(){
  const path=circuit(sugarBends,sugarHills)
@@ -163,16 +163,63 @@ function sugarCircuit(){
  }
  return path
 }
-const circuits={sugar:sugarCircuit(),city:track,kumo:kumoCircuit(),desert:circuit(desertBends,desertHills)}
-let course=track
+// Neon Spire. The wall replaces 76 horizontal metres with two quarter
+// turns and 100 m straight up. Steering and contacts use its unfolded
+// length. The roof ends over a separate, street-level landing straight.
+const tower=500,arc=60,radius=38,vertical=100,roof=tower+2*arc+vertical
+const edge=864,rise=vertical+2*radius,extra=roof-tower-2*radius
+const half=(lapLength-extra)/2,landingEnd=1218
+const neonBends=[[0,0],[92,0],[264,.86],[444,0],[landingEnd-extra,0],[1360,1.91],[1472,1.55],[1710,pi],[half,pi]]
+const neonHills=[[0,18],[96,18],[290,28],[444,18],[landingEnd-extra,18],[1350,34],[1560,13],[1710,18],[half,18]]
+function neonCircuit(){
+ const plan=circuit(neonBends,neonHills,2*half),path=[]
+ for(let s=0;s<=lapLength;s++){
+  const d=s<tower?s:s<roof?tower:s-extra
+  const t={...plan[d],loop:0}
+  if(s>=tower&&s<roof){
+   const u=s-tower,v=roof-s,turn=Math.min(u,v,arc)/arc*(pi/2)
+   t.loop=-turn
+   t.z+=u<arc?radius*sin(turn):v<arc?radius*(2-sin(turn)):radius
+   t.h+=u<arc?radius*(1-cos(turn)):v<arc?rise-radius*(1-cos(turn)):radius+u-arc
+   t.flat=plan[tower].z+u
+  }else if(s>=roof){
+   if(s<edge)t.h+=rise
+   else if(s<landingEnd)t.landing=true
+   t.flat=t.z+extra
+  }
+  path.push(t)
+ }
+ return path
+}
+// The signed centreline changes sides through an open, at-grade X.
+// Only draw a divider where the two six-metre half widths do not overlap.
+const divide=2388,cross=2640,join=2*cross-divide
+function junction(s){
+ const d=Math.min(s-divide,join-s)
+ if(d<=-48)return null
+ const flare=easeHill(1+d/48)
+ const center=d<120?6*flare+20*easeHill(d/120):26*cos((d-120)*pi/(2*(cross-divide-120)))
+ return {center,inner:Math.max(0,center-6),outer:center+mix(wall,6,flare),line:s<cross?center:-center}
+}
+const neon={tower,roof,edge,rise,arc,radius,divide,cross,join,junction}
+function diagonal(c,s){
+ if(Math.abs(s-cross)<=20)return c.diagonal||-Math.sign(sin(c.course-road(c.s).angle))||1
+ return (Math.sign(c.x)||1)*(s<cross?1:-1)
+}
+const layouts={sugar,neon:{fork:junction,verge:s=>junction(s)?.outer??wall}}
+const circuits={neon:neonCircuit(),sugar:sugarCircuit(),city:track,kumo:kumoCircuit(),desert:circuit(desertBends,desertHills)}
+let course=track,layout
 function road(s,table=course){
  const n=Math.floor(s/lapLength),idx=s-n*lapLength,i=Math.floor(idx)
  const a=table[i],b=table[i+1]||table[1],t=idx-i
  if(!t&&!n)return a
  const angle=mix(a.angle,b.angle,t)+n*2*pi
- const p={x:mix(a.x,b.x,t),z:mix(a.z,b.z,t),h:mix(a.h,b.h,t),angle,sin:sin(angle),cos:cos(angle),k:mix(a.k,b.k,t),grade:mix(a.grade,b.grade,t)}
- if(table===circuits.kumo){
-  p.loop=mix(a.loop,i+1===loopEnd?2*pi:b.loop,t)
+ // Never interpolate a strip of road down the sheer end of the roof.
+ const h=table===circuits.neon&&i===edge-1?a.h:mix(a.h,b.h,t)
+ const p={x:mix(a.x,b.x,t),z:mix(a.z,b.z,t),h,angle,sin:sin(angle),cos:cos(angle),k:mix(a.k,b.k,t),grade:mix(a.grade,b.grade,t)}
+ if(a.landing)p.landing=true
+ if(table===circuits.kumo||table===circuits.neon){
+  p.loop=mix(a.loop,table===circuits.kumo&&i+1===loopEnd?2*pi:b.loop,t)
   if(a.flat!=null)p.flat=mix(a.flat,b.flat,t)
  }
  return p
@@ -183,6 +230,7 @@ function ground(s,origin=s){
  const t=road(s)
  if(t.flat==null)return t
  const d=(origin%lapLength+lapLength)%lapLength
+ if(course===circuits.neon)return d>tower-180&&d<roof+180?{...t,z:t.flat}:t
  return d>loopStart-180&&d<loopEnd+180?{...t,z:t.flat}:t
 }
 // How sharply the road bends at S, without the rest.
@@ -212,6 +260,7 @@ function car(s,x){
 // hitboxes, and SIGNAL the traffic light. Without one there is no such item in the bubbles.
 function newRace({circuit='city',level=0,seed=Math.floor(Math.random()*2**31),wagon=null,sign=null,signal=null,cone=null,cart=null,horn=null,wheel=null}={}){
  course=circuits[circuit]
+ layout=layouts[circuit]
  const player=car(-30,-1.65)
  const rivals=[[-24.5,1.65],[-18.5,-1.65],[-12.5,1.65],[-6.5,-1.65]].map(([s,x])=>car(s,x))
  return brief({circuit,time:-3,player,rivals,cars:[player,...rivals],puddles:[],sword:null,wagon:wagon&&wagon.hitbox,placard:sign&&sign.hitbox,chaser:null,signs:[],pylon:cone&&cone.hitbox,cones:[],horn:!!horn,wheel:!!wheel,waves:[],trolley:cart&&cart.hitbox,carts:[],signal:!!signal,light:null,opened:0,missiles:[],bubbles:bubbleRows.flatMap(s=>bubbleLanes.map(x=>({s,x,by:null,takenAt:-refilling,backAt:-refilling,ahead:0}))),splits:[],clock:0,place:1+rivals.length,won:false,done:false,contacts:{},shake:0},level,seed)
@@ -791,6 +840,13 @@ const tapAgain=(r,c)=>c.canTeleport||c.canPlant||c.armed&&!!quarry(r,c)
 function warp(r,c,way=1){
  const previous=c.s,turn=road(previous+way*teleportDistance).angle-road(previous).angle
  c.s+=way*teleportDistance
+ if(r.circuit==='neon'){
+  const from=meter(previous),to=meter(c.s),a=junction(from),b=junction(to)
+  if(a||b)c.x+=diagonal(c,from)*((b?.line||0)-(a?.line||0))
+  if(from<edge&&to>=edge&&way>0)leaveRoof(c)
+  if(c.air&&to<edge){c.air=false;c.vy=c.lift=0}
+  shift(c,0)
+ }
  if(r.circuit==='sugar'){
   // A warp over open water carries the car's altitude. A warp between
   // branches follows the same side of the island.
@@ -969,7 +1025,7 @@ function wheelGlow(r,c){
 }
 // Whether a tap on the item would do anything now.
 function hasGround(c){
- if(course!==circuits.sugar)return true
+ if(!layout)return true
  if(c.item==='sign')return !c.air&&!overSea(c.s-signRadius)
  if(c.item==='cone')return !c.air&&!overSea(c.s-droppedAt)
  return c.item!=='cart'||!c.air
@@ -1200,7 +1256,7 @@ function trundle(b,dt){
 function offRoad(b){
  const side=Math.sign(b.x)||1
  return overSea(b.s)||side*b.x>=clearance(b,side)
-  ||course===circuits.sugar&&-side*b.x>=clearance(b,-side)
+  ||layout&&-side*b.x>=clearance(b,-side)
 }
 function roll(r,dt){
  for(const b of r.carts){
@@ -1366,13 +1422,19 @@ function helm(c,lane,tau=.9,slope=0){
  const v=Math.max(c.v,5),t=road(c.s),k=road(c.s+.25*v).k
  // Once alongside the island, follow the selected branch's tangent.
  // Aim into the straight before takeoff so the car keeps its lane in air.
- if(course===circuits.sugar){
+ if(layout){
   const s=meter(c.s)
-  if(s>=lip-128&&s<shore+48){lane=clamp(lane,-3.6,3.6)*(1-easeHill((s-lip+128)/88));slope=0}
-  const branch=fork(s)
+  if(course===circuits.sugar&&s>=lip-128&&s<shore+48){lane=clamp(lane,-3.6,3.6)*(1-easeHill((s-lip+128)/88));slope=0}
+  const branch=layout.fork(s)
   if(branch){
+   // Hold the incoming diagonal until the divider reappears.
    const side=Math.sign(c.x)||Math.sign(lane)||1
-   const at=d=>side*(fork(s+d)?.center||0),look=.24*v
+   const crossing=course===circuits.neon
+   const path=crossing?diagonal(c,s):side
+   const at=d=>{
+    const b=layout.fork(s+d)
+    return b?path*(crossing?b.line:b.center):0
+   },look=.24*v
    const angle=d=>Math.atan((at(d+2)-at(d-2))/4)
    const bend=(angle(look+4)-angle(look-4))/8*v
    const aim=t.angle+angle(0)+clamp((at(0)-c.x)/(.64*v),-.18,.18)
@@ -1551,7 +1613,7 @@ const intelligence=[['Easy',1000],['Medium',1100],['Hard',1210],['Brutal',1331]]
 // many with every step. The tighter bends of Kumo cost a beginner about four seconds
 // that the rivals would not lose. Kumo and Red Mesa both start at 65% for their tighter
 // bends, with the same steps between levels.
-const sound={city:72,kumo:65,desert:65,sugar:65}
+const sound={city:72,kumo:65,desert:65,sugar:65,neon:65}
 const soundBelow=(units,circuit='city')=>sound[circuit]*units
 const isSound=(units,draw,circuit)=>draw<soundBelow(units,circuit)
 // All other traits follow from the same number: how many seconds of traffic a driver
@@ -1628,7 +1690,11 @@ function study(table,guide,legs,period=lapLength){
  }))
  return {band,corners}
 }
+// Move the first half's bend stations by the extra distance up the tower.
+const neonGuide=neonBends.map(([s,a])=>[s>tower?s+extra:s,a])
+ .concat(neonBends.slice(1).map(([s,a])=>[half+extra+s,pi+a]))
 const lore=new Map([
+ [circuits.neon,study(circuits.neon,neonGuide,[0])],
  [circuits.sugar,study(circuits.sugar,sugarBends,[0,lapLength/2],lapLength/2)],
  [circuits.kumo,study(circuits.kumo,kumoBends,[0,loopEnd])],
  [circuits.desert,study(circuits.desert,desertBends,[0,lapLength/2],lapLength/2)],
@@ -2573,7 +2639,8 @@ function act(r,c,m){
   lane=p.live(c.s+look)-slope*look
  }
  // Pick a side before the divider while there is still room to change lanes.
- if(r.circuit==='sugar'&&meter(c.s)>split-114&&meter(c.s)<split-48){
+ const divider=r.circuit==='neon'?divide:split
+ if(layout&&meter(c.s)>divider-114&&meter(c.s)<divider-48){
   lane=4.2*Math.sign(m.taste.side);slope=0
  }
  input.turn=helm(c,lane,p.tau,slope)
@@ -2782,7 +2849,52 @@ function soar(c,dt){
  }else c.lift=Math.max(sea,y)-road(c.s).h
  c.view+=turned(c.course-c.view)*(1-Math.exp(-6.5*dt))
 }
+// The lip launches straight out. Even at walking pace the magnetic
+// strip kicks the tail clear. Air steering trims the landing line, while
+// forward momentum and gravity determine where the tyres touch down.
+function leaveRoof(c){
+ c.air=true;c.lift=rise;c.vy=0;c.v=Math.max(c.v,18)
+ c.shove=c.blocked=c.rumble=c.slide=c.yaw=c.bump=0
+}
+function fall(c,turn,dt){
+ const angle=road(c.s).angle
+ steering(c,turn,dt)
+ const off=mix(turned(c.course-angle),.115*c.lock,1-Math.exp(-4*dt))
+ c.course=angle+off
+ if(c.spin){
+  const before=c.spin
+  c.spin=Math.max(0,c.spin-dt)
+  c.heading+=c.spinWay*2*pi*(before**2-c.spin**2)/spinning**2
+ }else c.heading+=turned(c.course-c.heading)*(1-Math.exp(-6*dt))
+ c.view+=turned(c.course-c.view)*(1-Math.exp(-5*dt))
+ c.slip=turned(c.heading-c.course);c.steer=.25*c.lock
+ c.travel+=c.v*dt;c.s+=c.v*cos(off)*dt
+ shift(c,c.v*sin(off)*dt)
+ spring(c,-.06*c.lock,0,dt)
+ const gravity=28
+ c.lift+=(c.vy-gravity*dt/2)*dt;c.vy-=gravity*dt
+ if(c.lift<=0){
+  c.air=false;c.vy=c.lift=0
+  c.bump=.82;c.dive=-1.1
+ }
+}
 function drive(c,turn,dt,brake=false,boost=false,speedFactor=1,time=0){
+ if(course===circuits.neon){
+  if(c.air){
+   nitro(c,boost,dt,speedFactor>1)
+   return fall(c,turn,dt)
+  }
+  const s=meter(c.s),{x,travel}=c
+  driveRoad(c,turn,dt,brake,boost,speedFactor,time)
+  const end=meter(c.s)
+  if(s<edge&&end>=edge){
+   const fraction=(edge-s)/(end-s)
+   c.s-=end-edge;c.x=mix(x,c.x,fraction);c.travel=mix(travel,c.travel,fraction)
+   leaveRoof(c)
+   fall(c,turn,dt*(1-fraction))
+  }
+  return
+ }
  if(course!==circuits.sugar)return driveRoad(c,turn,dt,brake,boost,speedFactor,time)
  const s=meter(c.s)
  if(!c.air&&overSea(c.s))takeoff(c)
@@ -2806,7 +2918,7 @@ function driveRoad(c,turn,dt,brake,boost,speedFactor,time){
  // A stop sign scales the whole speed range like the ultimate does, but downwards.
  const scale=speedFactor*c.rate
  const t=road(c.s),previous=c.s,v=c.v
- const rough=course===circuits.sugar?sugarRumble(meter(c.s),Math.abs(c.x)):clamp((Math.abs(c.x)-5.87)/.68,0,1)
+ const rough=layout?roadRumble(meter(c.s),Math.abs(c.x)):clamp((Math.abs(c.x)-5.87)/.68,0,1)
  c.rumble=rough
  c.bump=Math.max(0,c.bump-3.5*dt)
  if(c.spin)return whirl(c,t,dt,speedFactor)
@@ -2857,14 +2969,15 @@ function checkFinish(c,previous){
 // left pointing into the barrier grinds along it, and past a shallow angle
 // the car sticks there until the driver turns away.
 function barrier(c,next,turn,dt){
- const branch=course===circuits.sugar&&fork(meter(c.s)),out=Math.sign(c.x)||1
+ const branch=layout?.fork(meter(c.s)),out=Math.sign(c.x)||1
+ if(branch?.inner&&course===circuits.neon)c.diagonal=diagonal(c,meter(c.s))
  const side=branch?.inner&&Math.abs(c.x)<branch.center?-out:out
  const edge=clearance(c,side,next)
  // Both rails on a branch bend with it. Resolve glancing blows along
  // that rail, including a centred approach to the tip of the divider.
  let angleAt=next.angle
  if(branch){
-  const s=meter(c.s),rail=d=>side===out?verge(d):fork(d)?.inner||0
+  const s=meter(c.s),rail=d=>side===out?layout.verge(d):layout.fork(d)?.inner||0
   angleAt+=Math.atan(out*(rail(s+1)-rail(s-1))/2)
  }
  const angle=turned(c.course-angleAt),nose=side*sin(c.heading-angleAt)
@@ -2895,10 +3008,10 @@ function clearance(c,side=1,t=road(c.s)){
  const u=side*cos(c.heading-t.angle),v=side*sin(c.heading-t.angle)
  let most=0
  for(const piece of c.hitbox.pieces)for(const p of piece)most=Math.max(most,p[0]*u+p[1]*v)
- if(course===circuits.sugar){
-  const s=meter(c.s),branch=fork(s)
+ if(layout){
+  const s=meter(c.s),branch=layout.fork(s)
   if(branch?.inner&&side*(Math.sign(c.x)||1)<0)return -branch.inner-most
-  return verge(s)-most
+  return layout.verge(s)-most
  }
  return wall-most
 }
@@ -3084,5 +3197,5 @@ function progress(r,previous,dt){
  if(p.recorded){r.won=r.place===1;r.done=true;r.time=p.finishTime;r.sword=r.chaser=r.light=null;for(const c of cars){c.ghost=false;c.blinkEnd=0;c.item=c.light=null}}
 }
 
-return {sugar,wheelDuration,wheelGlow,hornRadius,intelligence,soundBelow,isSound,luck,brief,mind,judge,ponder,rank,odds,line,cornerAhead,road,routeFor:name=>s=>road(s,circuits[name]),clamp,lapLength,loopStart,loopEnd,smoking,gap,finish,newRace,step,activateUltimate,tapAgain,summon,canSummon,presence,flash,beacon,chaserWarning,cartWarning,cartSpeed,spinning,emerging,tumbling,solidity,rolls,chaserSpeed,signRadius,slowdown,standing,rising,sinking,standsUp,rooted,erected,heldUp,droppedAt,firm,contact,dwell,dimming,shining,mustStop,onFire,fireHeat,fireWarning,shielded,shieldRadius,shieldHeight,circleOwner,inCircle,ringRadius,inBloom,inDrain,onAutopilot,steered,lie,spread,wetness,onOil,aim,pierced,floating,bubbleSize,bubbleRows,bubbleLanes,refilling,landing,pull,plunge,vanishing,reward,ultimateDuration,cooldown,cooldownLeft,blinkTime,topSpeed,boosted,burn,refill,swell,settle,raising,wilting,fading,returning,laps,teleportDistance,sidestep,clearOf,missileNose}
+return {sugar,neon,wheelDuration,wheelGlow,hornRadius,intelligence,soundBelow,isSound,luck,brief,mind,judge,ponder,rank,odds,line,cornerAhead,road,routeFor:name=>s=>road(s,circuits[name]),clamp,lapLength,loopStart,loopEnd,smoking,gap,finish,newRace,step,activateUltimate,tapAgain,summon,canSummon,presence,flash,beacon,chaserWarning,cartWarning,cartSpeed,spinning,emerging,tumbling,solidity,rolls,chaserSpeed,signRadius,slowdown,standing,rising,sinking,standsUp,rooted,erected,heldUp,droppedAt,firm,contact,dwell,dimming,shining,mustStop,onFire,fireHeat,fireWarning,shielded,shieldRadius,shieldHeight,circleOwner,inCircle,ringRadius,inBloom,inDrain,onAutopilot,steered,lie,spread,wetness,onOil,aim,pierced,floating,bubbleSize,bubbleRows,bubbleLanes,refilling,landing,pull,plunge,vanishing,reward,ultimateDuration,cooldown,cooldownLeft,blinkTime,topSpeed,boosted,burn,refill,swell,settle,raising,wilting,fading,returning,laps,teleportDistance,sidestep,clearOf,missileNose}
 })();

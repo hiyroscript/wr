@@ -70,6 +70,7 @@ function hardware(canvas,gl,world,models){
  uniform vec2 oilPitch[3];
  uniform int oils;
  uniform bool clouds;
+ uniform vec3 haze;
  // Paint the oil over tarmac, kerbs and road markings alike, wherever they are
  // level with the road under the puddle.
  vec3 oily(vec3 color,vec3 across,vec3 down){
@@ -128,7 +129,7 @@ function hardware(canvas,gl,world,models){
    for(int i=0;i<8;i++)lit=min(lit,mix(1.,shadow(cars[i],girth[i].xy,deck[i]),girth[i].z));
    color*=mix(vec3(.23,.21,.31),vec3(1.),lit);
   }
-  result=vec4(mix(color,vec3(.70,.845,1.),clamp((1./gl_FragCoord.w-40.)*.00128,0.,1.)),1.);
+  result=vec4(mix(color,haze,clamp((1./gl_FragCoord.w-40.)*.00128,0.,1.)),1.);
  }`)
  gl.linkProgram(program)
  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
@@ -159,6 +160,7 @@ function hardware(canvas,gl,world,models){
  const eye=gl.getUniformLocation(program,'eye'),direction=gl.getUniformLocation(program,'direction'),level=gl.getUniformLocation(program,'level'),lens=gl.getUniformLocation(program,'lens')
  const shade=[0,1,2,3,4,5,6,7].map(i=>['cars','girth','deck'].map(name=>gl.getUniformLocation(program,name+'['+i+']')))
  const oil=[0,1,2].map(i=>['Place','Turn','Lie','Wave','Phase','Pitch'].map(name=>gl.getUniformLocation(program,'oil'+name+'['+i+']')))
+ const haze=gl.getUniformLocation(program,'haze')
  const clouds=gl.getUniformLocation(program,'clouds'),oils=gl.getUniformLocation(program,'oils'),drops=[0,4,8].map(i=>gl.getUniformLocation(program,'oilDrops['+i+']'))
  function pour(puddles){
   gl.uniform1i(oils,puddles.length)
@@ -182,6 +184,7 @@ function hardware(canvas,gl,world,models){
   gl.useProgram(program)
   pour(puddles)
   gl.uniform1i(clouds,cam.kumo?1:0)
+  gl.uniform3fv(haze,cam.night?[.113,.188,.42]:[.70,.845,1.])
   shade.forEach(([place,girth,plane],i)=>{
    const car=cars[i]
    const half=car&&!car.air&&models[car.model].half
@@ -250,7 +253,7 @@ function software(world){
   mip.push(new Uint32Array(g.getImageData(0,0,size,size).data.buffer))
  }
  const v=new Float64Array(72),data=world.data
- let depth,buffer,image,w=0,h=0,f,horizon
+ let depth,buffer,image,w=0,h=0,f,horizon,red,green,blue
  function project(i){
   const z=1/v[i+2]
   v[i]=w*.5-.5+v[i]*f*z;v[i+1]=horizon-.5-v[i+1]*f*z
@@ -273,8 +276,8 @@ function software(world){
   const au=v[a+3],av=v[a+4],du=(v[b+3]-au)*x1+(v[c+3]-au)*x2,uStep=(v[c+3]-au)/dy2
   const dv=(v[b+4]-av)*x1+(v[c+4]-av)*x2,vStep=(v[c+4]-av)/dy2
   const dist=3/(az+bz+cz),fog=min(254,max(0,(dist-40)*.328|0)),alpha=256-fog
-  const add1=(179+255*65536)*fog,add2=215*256*fog
-  const color=0xff000000|(((((paint>>16)&255)*alpha+179*fog)>>8))|((paint&0xff00)*alpha+add2>>8&0xff00)|(((paint&255)*alpha+255*fog)<<8&0xff0000)
+  const add1=(red+blue*65536)*fog,add2=green*256*fog
+  const color=0xff000000|(((((paint>>16)&255)*alpha+red*fog)>>8))|((paint&0xff00)*alpha+add2>>8&0xff00)|(((paint&255)*alpha+blue*fog)<<8&0xff0000)
   const rate=dist*max(abs(du-au*dist*dz),abs(dv-av*dist*dz))
   const level=rate<1.8?0:rate<3.6?1:rate<7.2?2:rate<14.4?3:rate<29?4:5
   const map=mip[level],stride=11-level
@@ -319,6 +322,7 @@ function software(world){
    image=g.createImageData(w,h);depth=new Float32Array(w*h);buffer=new Uint32Array(image.data.buffer)
   }
   buffer.fill(0);depth.fill(1/far)
+  ;[red,green,blue]=cam.night?[29,48,107]:[179,215,255]
   f=cam.f*scale;horizon=cam.horizon*scale
   const s=sin(cam.yaw),c=cos(cam.yaw),cx=cam.x,cz=cam.z,cy=cam.y
   for(const batch of world.batches){

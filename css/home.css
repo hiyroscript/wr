@@ -1,7 +1,7 @@
 /* Home. A void in the game's purple with one card for each game mode. The race
    waits on the grid behind it. */
 #home{inset:0;z-index:3;display:none;place-items:center;background:#4a2aa0 radial-gradient(ellipse at 49% 42%,#6d47cd,#3f238f)}
-#game.home>#home{display:grid}
+#game.home>#home{display:grid;grid-template:100% / 100%}
 #game.home>:not(#home,#tools){visibility:hidden}
 .home #pause{display:none}
 #modes{--card:min(43vw,62vh,560px);display:grid;grid-template-columns:auto auto;gap:clamp(12px,2.8vmin,26px) clamp(12px,2.6vw,40px)}
@@ -73,11 +73,19 @@
 @media(prefers-reduced-motion:reduce){#home .mode,.art canvas{transition:none}}
 @keyframes arrive{from{opacity:0}}
 /* Classic Race track picker */
-#tracks{--card:min(43vw,52vh,460px);display:grid;gap:2.4vmin;justify-items:center}
-#tracks h1{margin:0;display:flex;align-items:center;gap:.4em;transform:skew(-10deg);font-size:clamp(26px,6.5vmin,72px);line-height:1.1;letter-spacing:-.05em;text-shadow:0 .09em #30135f}
+#tracks{--card:min(43vw,49vh,460px);display:grid;width:100%;height:100%;min-height:0;grid-template-rows:auto minmax(0,1fr);justify-items:center;padding-top:var(--top);pointer-events:auto}
+#tracks h1{margin:0;min-height:44px;display:flex;align-items:center;gap:.4em;transform:skew(-10deg);font-size:clamp(26px,6.5vmin,72px);line-height:1.1;letter-spacing:-.05em;text-shadow:0 .09em #30135f}
 #tracks h1::before,#tracks h1::after{content:"";width:1.45em;height:.64em;background:repeating-conic-gradient(var(--accent) 0 25%,transparent 0 50%) 0 0/.42em .42em;mask-image:linear-gradient(90deg,transparent,#000)}
 #tracks h1::after{transform:scaleX(-1)}
-.choices{display:grid;grid-template-columns:repeat(2,1fr);gap:2.7vmin}
+/* Keep Back, the heading and audio controls clear of the scrolling cards.
+   The game disables gestures on every element, including canvas children. */
+.choices,.choices *{touch-action:pan-y}
+.choices{
+ display:grid;grid-template-columns:repeat(2,var(--card));justify-content:center;align-content:start;gap:max(18px,3.2vmin);
+ width:100%;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-color:#bca4ff #30136b;
+ padding:max(16px,2.7vmin) 0 calc(var(--bottom) + 12px);scroll-padding-block:16px 28px
+}
+.choices .track:last-child:nth-child(odd){grid-column:1/-1;justify-self:center}
 #home .track{aspect-ratio:auto;padding:0;outline-offset:7px;--lip:#af99e7}
 .track .preview{display:block;position:relative;aspect-ratio:2;width:100%;overflow:hidden;background:#61aeff}
 .track canvas{display:block;width:100%;height:100%;transition:transform .36s;object-fit:cover}
@@ -95,15 +103,19 @@
 }
 #home .track:active{transform:scale(.97)}
 @media(max-height:520px) and (orientation:landscape){
- #tracks{--card:min(42vw,51vh);gap:2vh}
+ #tracks{--card:min(42vw,63vh)}
  #tracks h1{font-size:6vh}
  .track .caption small{font-size:calc(var(--card)*.052)}
 }
 @media(max-aspect-ratio:1/1){
- #tracks{--card:min(84vw,30vh,calc(36vh - 50px),480px);padding-top:calc(var(--top) + 50px);gap:1.8vh}
- .choices{grid-template-columns:1fr;gap:1.7vh}
+ #tracks{--card:min(84vw,420px);padding-top:calc(var(--top) + 48px)}
+ .choices{grid-template-columns:var(--card);gap:max(20px,2.8vh)}
  .track .preview{aspect-ratio:2.55}
  #tracks h1{font-size:min(8vw,5vh)}
+}
+@media(orientation:landscape) and (max-width:760px){
+ #tracks h1{font-size:min(4vw,6vh)}
+ #tracks h1::before,#tracks h1::after{width:.88em}
 }
 @media(prefers-reduced-motion:no-preference){#tracks{animation:arrive .25s ease-out}}
 @media(prefers-reduced-motion:reduce){.track canvas{transition:none}}
