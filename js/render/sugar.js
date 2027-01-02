@@ -141,6 +141,8 @@ function build({road,station,frame,quad,tri,box,beam,panel,oval,batch,tiles,shad
    }
    prev=row
   }
+  const end=P(side*6*r,11*r)
+  for(let j=0;j<8;j++)tri(end,prev[j],prev[(j+1)%8],shade(berry,.72))
  }
  function cottage(P){
   box(P,0,-2,0,13,11,11,0xcf6833,0x99492c,0xe49547)
@@ -175,22 +177,31 @@ function build({road,station,frame,quad,tri,box,beam,panel,oval,batch,tiles,shad
  }
  // The bank recedes on the launch and receiving decks, leaving the
  // gap open all the way to the sea. The outer rail flares before the fork.
- function bank(s){
-  const d=max(ramp-s,s-shore-108)
-  return verge(s)+.5+clamp(d/60,0,1)*(10+3*sin(tau*s/144)+2*cos(tau*s/72))
+ const cottages=[[35,1],[178,-1],[548,1],[1370,-1],[1760,1],[2055,-1],[2312,1],[3020,-1],[3380,1]]
+ function bank(s,side){
+  const d=max(ramp-s,s-shore-102)
+  let width=14+2.5*sin(tau*s/144)+cos(tau*s/72)
+  // Leave enough grass beneath the corners of each gingerbread house.
+  for(const [at,dir] of cottages)if(dir===side)width=max(width,21-.52*max(0,abs(s-at)-11))
+  return verge(s)+.5+clamp(d/24,0,1)*width
  }
  for(let s=0;s<lapLength;s+=3){
   if(s>=lip&&s<shore)continue
   const A=station(s),B=station(s+3),m=(s+6)%lapLength
   const [u,v,w,h]=tiles[m<12?'grid':s>=ramp&&s<lip?'takeoff':'road']
   const step=(h-v)/4,lo=h-step*(m%12)/3
-  const surface=(l,r,L,R)=>quad(B(L,0),B(R,0),A(r,0),A(l,0),[u,lo-step,w,lo])
+  const surface=(l,r,L,R,left=u,right=w)=>quad(B(L,0),B(R,0),A(r,0),A(l,0),[left,lo-step,right,lo])
   const a=verge(s),b=verge(s+3),two=s>=split&&s<merge
   const i=fork(s)?.inner||0,j=fork(s+3)?.inner||0
   if(two){
    surface(-a,-i,-b,-j)
    surface(i,a,j,b)
    quad(A(-i,-.07),B(-j,-.07),B(j,-.07),A(i,-.07),0xacea2a)
+  }else if(a!==b){
+   // Pin the dash to the centre of a taper. A single textured
+   // trapezoid would pull it sideways along its diagonal.
+   surface(-a,0,-b,0,u,(u+w)/2)
+   surface(0,a,0,b,(u+w)/2,w)
   }else surface(-a,a,-b,b)
   for(const d of sides){
    const rail=(x,y,sign)=>{
@@ -205,9 +216,9 @@ function build({road,station,frame,quad,tri,box,beam,panel,oval,batch,tiles,shad
    }
    rail(d*a,d*b,d)
    if(two)rail(d*i,d*j,-d)
-   const x=d*bank(s),y=d*bank(s+3)
+   const x=d*bank(s,d),y=d*bank(s+3,d)
    quad(A(d*a,-.06),B(d*b,-.06),B(y,-.06),A(x,-.06),0xaee534)
-   quad(A(d*(a+.35),-.05),B(d*(b+.35),-.05),B(d*(b+.96),-.05),A(d*(a+.96),-.05),0x79c72d)
+   quad(A(d*(a+.35),-.05),B(d*(b+.35),-.05),B(d*min(b+.96,abs(y)),-.05),A(d*min(a+.96,abs(x)),-.05),0x79c72d)
    const side=(l,r,color)=>quad(A(x,l),B(y,l),B(y,r),A(x,r),color)
    side(-.06,-.52,0x6cb826)
    side(-.52,-1.1,cocoa)
@@ -247,6 +258,12 @@ function build({road,station,frame,quad,tri,box,beam,panel,oval,batch,tiles,shad
  batch()
  // Double arrows point around the island. A three-tier chocolate
  // fountain and a ring of bonbons occupy its widest part.
+ for(const s of [split-54,split-24])for(const d of sides){
+  const A=station(s)
+  const mark=(x,z)=>A(d*(4+x+.24*z),.025,z)
+  quad(mark(-.47,-4),mark(.47,-4),mark(.47,.6),mark(-.47,.6),cream)
+  tri(mark(-1.76,.6),mark(1.76,.6),mark(0,4.5),cream)
+ }
  const forkSign=station(split+24)
  for(const d of sides){
   beam(forkSign(d*.5,0),forkSign(d*.5,6),.09,cocoa)
@@ -290,9 +307,10 @@ function build({road,station,frame,quad,tri,box,beam,panel,oval,batch,tiles,shad
      quad(arrow(-.58,0),arrow(.09,0),arrow(.68,.76),arrow(.02,.76),lemon)
     }
    }
-   const radius=.62+rng()*.91
-   gum(at(2.86,-.04,2),radius,sweets[Math.floor(rng()*6)],7)
-   oval(at(2.86,-.038,2),0,radius*1.25,radius,0x7ec327,8)
+   const radius=.62+rng()*.91,Q=station(s+2),grade=road(s+2).grade
+   const patch=(x,y,z=0)=>Q(d*(verge(s+2)+2.86)+x,y+grade*z-.04,z)
+   gum(patch,radius,sweets[Math.floor(rng()*6)],7)
+   oval(patch,0,radius*1.25,radius,0x7ec327,8)
    const group=(s/12+(d===1?3:0))%10
    if(group===1||group===7)lolly(at(s===12?10:5.8),2.1+rng()*1.65,(s/12+(d>0?1:0))%4)
    if(group===4)cane(at(4.5),.9+rng()*.67,d)
@@ -300,7 +318,7 @@ function build({road,station,frame,quad,tri,box,beam,panel,oval,batch,tiles,shad
   }
   if(s%48===36)batch(320)
  }
- for(const [s,d] of [[35,1],[178,-1],[548,1],[1370,-1],[1760,1],[2055,-1],[2312,1],[3020,-1],[3380,1]]){
+ for(const [s,d] of cottages){
   const P=station(s)
   cottage(frame(P(d*(verge(s)+10),-.8),road(s).angle-d*.71))
   batch(505)

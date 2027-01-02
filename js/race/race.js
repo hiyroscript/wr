@@ -2752,24 +2752,34 @@ function takeoff(c){
  c.blocked=c.rumble=c.slide=c.yaw=c.bump=0
 }
 function soar(c,dt){
- const t=road(c.s),gravity=25,run=c.v*dt/Math.hypot(1,road(lip).grade)
+ const t=road(c.s),gravity=25,speed=c.v/Math.hypot(1,road(lip).grade)
  const delta=c.course-t.angle,s=meter(c.s),deck=road(shore).h
- const y=t.h+c.lift+(c.vy-gravity*dt/2)*dt
+ const forward=speed*cos(delta),across=speed*sin(delta),height=t.h+c.lift
+ const y=height+(c.vy-gravity*dt/2)*dt
+ // The receiving straight is level. Test its front and side edges at
+ // the instant of touchdown, even if both are crossed in one step.
+ const hit=height>=deck?(c.vy+Math.sqrt(c.vy*c.vy+2*gravity*(height-deck)))/gravity:-1
+ const at=s+forward*hit
+ const landed=hit>=0&&hit<=dt&&at>=shore&&Math.abs(c.x+across*hit)<=verge(at)
  c.vy-=gravity*dt
- c.travel+=run
- c.s+=run*cos(delta);c.x+=run*sin(delta)
- // A short jump stops against the front of the cake, then drops
- // vertically. A wide miss goes past its side without hitting a rail.
- if(s<shore&&y<deck&&meter(c.s)>shore-2.4&&Math.abs(c.x)<verge(shore)+1)
-  c.s+=shore-2.4-meter(c.s)
- const next=road(c.s),d=meter(c.s)
+ c.travel+=speed*dt
+ c.x+=across*dt
+ // As a slow car tips over the lip, its tail slides clear of the
+ // cliff. At the far end a short jump stops nose first. A wide miss
+ // goes past the side without hitting a rail.
+ const half=2.4
+ const short=s<shore&&(hit<0||at<shore)&&Math.abs(c.x)<verge(shore)+1
+ let advance=forward*dt
+ if(s<lip+half&&c.vy<0)advance=Math.max(advance,lip+half*easeHill(-c.vy/8)-s)
+ if(short)advance=Math.min(advance,Math.max(0,shore-half-s))
+ c.s+=advance
  // A wheel over the kerb can still recover if the car's centre lands
  // on the deck. Only then may the rails push the body back inside.
- if(d>=shore&&c.lift>=0&&y<=next.h&&Math.abs(c.x)<=verge(d)){
+ if(landed){
   c.air=false;c.lift=c.vy=0
   c.bump=.38;c.dive=-.7
   shift(c,0)
- }else c.lift=Math.max(sea,y)-next.h
+ }else c.lift=Math.max(sea,y)-road(c.s).h
  c.view+=turned(c.course-c.view)*(1-Math.exp(-6.5*dt))
 }
 function drive(c,turn,dt,brake=false,boost=false,speedFactor=1,time=0){

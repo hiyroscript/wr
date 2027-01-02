@@ -41,6 +41,39 @@ test('the unboosted jump peaks over the gap and lands beyond the opposite lip on
  }
 })
 
+test('a slow roll off the ramp clears the cliff before dropping to the sea',()=>{
+ for(const [model,car] of garage.entries()){
+  const r=run(lip,0,.5,0,model)
+  const rear=Math.max(...car.hitbox.pieces.flat().map(p=>-p[1]))
+  until(r,c=>{
+   const h=road(c.s).h+c.lift
+   if(h<road(lip).h-2)assert.ok(c.s-lip>=rear,car.name)
+   if(h>sea)assert.equal(c.respawnAt,0)
+   return c.respawnAt
+  },3)
+  assert.equal(road(r.player.s).h+r.player.lift,sea)
+ }
+})
+
+test('close landings use the position at deck height, independent of the step size',()=>{
+ // The straight jumps fall 17 cm short and clear by 11 cm. The angled
+ // jumps reach the edge of the landing with only centimetres to spare.
+ for(const [v,angle,lands] of [[48,0,false],[48.11,0,true],[60.21,.1,true],[60.32,-.1,false]]){
+  for(const hz of [120,144,240]){
+   const r=run(lip,0,v,angle),p=r.player
+   for(let i=0;i<3*hz;i++){
+    const before=p.s
+    step(r,0,1/hz)
+    assert.ok(p.s>=before,'a short jump must not snap backwards')
+    if(!p.air||p.respawnAt)break
+   }
+   assert.equal(!p.air,lands,`${v} m/s at ${hz} Hz`)
+   assert.equal(!!p.respawnAt,!lands)
+   if(!lands)assert.equal(road(p.s).h+p.lift,sea)
+  }
+ }
+})
+
 for(const [miss,speed,angle] of [['short',34,0],['left',60,-.17],['right',60,.17]]){
  test('a '+miss+' miss explodes only on contact with the sea and leaves room to retry',()=>{
   const r=run(lapLength+lip-.05,0,speed,angle),p=r.player
