@@ -46,7 +46,7 @@ function load(){
  modules.music={mix:()=>({drain(){}}),createWheelAudio:silent,createTuskerAudio:silent,createHornAudio:silent,createCloudAudio:silent,createRaiderAudio:silent,createClockAudio:silent,createTurtleAudio:silent,createHotRodAudio:silent,createGraphiteAudio:silent,createBoxAudio:silent,create:async()=>on=>sound.playing=on,createBloomAudio:silent,createCoupeAudio:silent,createElectricAudio:async()=>({update(){},jump(){}})}
  keyboard.AudioContext=class{state='running';constructor(){sound.contexts++}}
  Function('modules','document','window','performance','matchMedia','requestAnimationFrame','Path2D','innerWidth','innerHeight',script)(
-  modules,document,keyboard,{now:()=>now},()=>({matches:false}),f=>frame=f,class{lineTo(){}closePath(){}},1280,720)
+  modules,document,keyboard,{now:()=>now},()=>({matches:false}),f=>frame=f,class{lineTo(){}moveTo(){}closePath(){}},1280,720)
  // An event starts at ON and climbs up to the game and the window until something stops it.
  const send=(type,on,event)=>{
   let going=true
@@ -118,7 +118,7 @@ test('Classic Race waits for a track, supports Back and Escape, and only paints 
  assert.ok(game.classList.contains('home'))
  assert.ok(get('modes').hidden)
  assert.ok(!get('tracks').hidden)
- assert.deepEqual(previews,['city','kumo','desert'])
+ assert.deepEqual(previews,['city','kumo','desert','sugar'])
  for(const code of ['KeyR','Space','KeyE','KeyP'])key(code)
  run(10);press()
  assert.equal(races.length,0)
@@ -128,7 +128,7 @@ test('Classic Race waits for a track, supports Back and Escape, and only paints 
  get('back').on.click()
  assert.ok(get('tracks').hidden&&!get('modes').hidden)
  assert.equal(races.length,0)
- assert.deepEqual(previews,['city','kumo','desert'])
+ assert.deepEqual(previews,['city','kumo','desert','sugar'])
 })
 
 test('choosing City Grand Prix leaves Home and draws a car',()=>{
@@ -216,7 +216,7 @@ test('choosing a level starts nothing, draws nothing and makes no sound',()=>{
 })
 
 test('the very first race runs on the level that was chosen, on every track, for the cars that were drawn',()=>{
- for(const track of ['city','kumo','desert']){
+ for(const track of ['city','kumo','desert','sugar']){
   const {races,tap,run,now,minds,start}=load()
   tap(1100);start(track)
   assert.equal(races.length,1)
@@ -371,6 +371,16 @@ test('the desert card starts Red Mesa and keeps it on restart',()=>{
  run(4)
  key('KeyR')
  assert.deepEqual(races.map(r=>r.circuit),['desert','desert'])
+})
+
+test('the sugar card starts Sugar Swell and keeps it on restart',()=>{
+ const {document,key,start,run,races}=load()
+ assert.match(markup,/id="sugar"[^]*?id="sugarPreview"[^]*?<strong>Sugar Swell<\/strong>/)
+ start('sugar')
+ assert.equal(document.title,'Sugar Swell · World Racers')
+ run(4)
+ key('KeyR')
+ assert.deepEqual(races.map(r=>r.circuit),['sugar','sugar'])
 })
 
 test('Kumo survives restart and the pause menu lets the player switch back to the city',()=>{

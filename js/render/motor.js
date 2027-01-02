@@ -265,7 +265,7 @@ function createCars(){
   right=min(cam.w+24,ceil(right)+2);bottom=min(cam.h+24,ceil(bottom)+2)
   if(right<=left||bottom<=top)return null
   const surface=dz>cam.distance+3?cam.surface:null
-  if(!extent&&(!surface||dz<32))shadow(g,P,half)
+  if(!c.air&&!extent&&(!surface||dz<32))shadow(g,P,half)
   // Supersample small details without tying race performance to the
   // device's pixel density. Full inspection is rendered at higher quality.
   const limit=cam.inspect?440000:dz>10?84000:cam.w<cam.h?174000:195000
