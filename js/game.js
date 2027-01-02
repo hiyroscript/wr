@@ -31,7 +31,7 @@ view.portrait(el('trolley'),trolley,{turn:.3-Math.PI/2,distance:6.3,near:0,foot:
 // a card on screen always answers a tap.
 for(const c of el('home').querySelectorAll('canvas[data-car]'))view.portrait(c,garage.findIndex(car=>car.name===c.dataset.car))
 const modes=el('modes'),tracks=el('tracks')
-const trackNames={city:'City Grand Prix',kumo:'Kumo',desert:'Red Mesa'}
+const trackNames={city:'City Grand Prix',kumo:'Kumo',desert:'Red Mesa',sugar:'Sugar Swell'}
 let selected='city',previews=false
 modes.hidden=false
 // How well the rivals think. The choice lasts as long as the page does. It can only
@@ -263,8 +263,13 @@ function toggleMusic(){
 function setText(element,text){if(element.textContent!==text)element.textContent=text}
 const map=el('map').getContext('2d')
 let outline
-function point(s){
- const {x,z,h,loop}=road(s)
+function point(s,lane=0){
+ const {x,z,h,loop,cos,sin}=road(s)
+ if(selected==='sugar'){
+  // Exaggerate the fork slightly to keep both ways legible on a phone.
+  const offset=modules.race.sugar.fork((s+lapLength)%lapLength)?lane*1.85:0
+  return [150+.233*(x+cos*offset-463),170-.233*(z-sin*offset+71)]
+ }
  if(selected==='kumo')return [150+.23*(x-260)+(loop?(h-18)*.35:0),170-.23*(z-148)]
  if(selected==='desert')return [150+.223*(x-316),170-.223*(z-215)]
  const u=x-358,v=z-269
@@ -272,6 +277,18 @@ function point(s){
 }
 function mapTrack(){
  outline=new Path2D()
+ if(selected==='sugar'){
+  const {lip,shore,split,merge,fork}=modules.race.sugar
+  // Leave the leap open. The two paths share their endpoints.
+  for(let s=0;s<=lapLength;s+=2){
+   if(s>lip&&s<shore)continue
+   if(s===shore)outline.moveTo(...point(s))
+   else outline.lineTo(...point(s,fork(s)?.center))
+  }
+  outline.moveTo(...point(split-48))
+  for(let s=split-48;s<=merge+48;s+=2)outline.lineTo(...point(s,-(fork(s)?.center||0)))
+  return
+ }
  for(let s=0;s<=lapLength;s+=4)outline.lineTo(...point(s))
  outline.closePath()
 }
@@ -284,7 +301,7 @@ function drawMap(p,rivals,cop){
  map.save();map.translate(x,y);map.rotate(selected==='city'?-.43:0);map.fillStyle='#11162a';map.fillRect(-17,-5,34,10);map.restore()
  // Stop signs lie under everything that moves.
  for(const b of race.signs){
-  const [x,y]=point(b.s)
+  const [x,y]=point(b.s,b.x)
   map.save();map.globalAlpha=erected(race,b);map.lineJoin='round'
   for(const [tone,r] of [['#161533',11],['#fff',8.5],['#eb0707',6.5]]){
    map.beginPath();for(let i=0;i<8;i++)map.lineTo(x+r*Math.cos((i+.5)*Math.PI/4),y+r*Math.sin((i+.5)*Math.PI/4))
@@ -294,7 +311,7 @@ function drawMap(p,rivals,cop){
  }
  // So do traffic cones.
  for(const b of race.cones){
-  const [x,y]=point(b.s)
+  const [x,y]=point(b.s,b.x)
   map.save();map.globalAlpha=erected(race,b);map.lineJoin='round'
   map.beginPath();for(const [u,v] of [[0,-8],[7.5,6],[-7.5,6]])map.lineTo(x+u,y+v);map.closePath()
   for(const [tone,w] of [['#161533',8],['#fff',3.5]]){map.strokeStyle=tone;map.lineWidth=w;map.stroke()}
@@ -302,14 +319,14 @@ function drawMap(p,rivals,cop){
  }
  // And shopping carts.
  for(const b of race.carts){
-  const [x,y]=point(b.s)
+  const [x,y]=point(b.s,b.x)
   map.save();map.globalAlpha=solidity(race,b)
   for(const [tone,r] of [['#161533',9.5],['#fff',6.5]]){map.fillStyle=tone;map.fillRect(x-r,y-r,2*r,2*r)}
   map.restore()
  }
  // The Racer Chaser lies under the racers, in step with its light bar.
  if(cop){
-  const [x,y]=point(cop.s),r=9
+  const [x,y]=point(cop.s,cop.x),r=9
   map.save();map.globalAlpha=presence(race)
   map.beginPath();map.arc(x,y,r+2,0,Math.PI*2);map.fillStyle='#161533';map.fill()
   for(const [tone,from] of [['red',.5],['blue',1.5]])if(calm.matches||beacon(race)===tone){
@@ -319,7 +336,7 @@ function drawMap(p,rivals,cop){
  }
  for(let [car,col,r] of [...rivals.map((c,i)=>[c,tints[i],12]).reverse(),[p,'#ffe336',15]]){
   if(car.respawnAt&&car!==p)continue
-  const [x,y]=point(car.s)
+  const [x,y]=point(car.s,car.x)
   map.beginPath();map.arc(x,y,r,0,Math.PI*2);map.fillStyle=col;map.strokeStyle='#161533';map.lineWidth=5
   map.fill();map.stroke()
  }

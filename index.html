@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#5a37b6">
 <title>World Racers</title>
-<meta name="description" content="Race four rivals through the city, above the clouds or across a desert canyon. Press the left or right side of the screen to steer.">
+<meta name="description" content="Race four rivals through the city, above the clouds, across a desert canyon or over a pink sea. Press the left or right side of the screen to steer.">
 <link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/game.css">
 <link rel="stylesheet" href="css/home.css">
@@ -83,6 +83,13 @@
           <span class="preview"><canvas id="desertPreview" width="960" height="480" aria-hidden="true"></canvas></span>
           <span class="caption">
             <span><strong>Red Mesa</strong><small>Desert canyon · 3 laps</small></span>
+            <span class="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></span>
+          </span>
+        </button>
+        <button class="mode track" id="sugar">
+          <span class="preview"><canvas id="sugarPreview" width="960" height="480" aria-hidden="true"></canvas></span>
+          <span class="caption">
+            <span><strong>Sugar Swell</strong><small>Pink sea · 3 laps</small></span>
             <span class="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></span>
           </span>
         </button>
@@ -171,6 +178,7 @@
 <script defer src="js/render/motor.js"></script>
 <script defer src="js/render/scenery.js"></script>
 <script defer src="js/render/desert.js"></script>
+<script defer src="js/render/sugar.js"></script>
 <script defer src="js/render/city.js"></script>
 <script defer src="js/render/paint.js"></script>
 <script defer src="js/render/raster.js"></script>

@@ -47,7 +47,7 @@ async function staged(browser,track,{width,height,touch=false}={width:640,height
 const look=p=>p.evaluate(()=>{
  const box=e=>{const {left,top,right,bottom}=e.getBoundingClientRect();return {left,top,right,bottom,x:(left+right)/2,y:(top+bottom)/2}}
  const id=name=>document.getElementById(name),style=getComputedStyle
- return {online:box(id('online')),classic:box(id('classic')),tracks:!id('tracks').hidden,city:box(id('city')),kumo:box(id('kumo')),desert:box(id('desert')),level:box(id('level')),dial:box(id('dial')),rail:box(id('rail')),tools:box(id('tools')),
+ return {online:box(id('online')),classic:box(id('classic')),tracks:!id('tracks').hidden,city:box(id('city')),kumo:box(id('kumo')),desert:box(id('desert')),sugar:box(id('sugar')),level:box(id('level')),dial:box(id('dial')),rail:box(id('rail')),tools:box(id('tools')),
   stops:[...document.querySelectorAll('.stop')].map(e=>({...box(e),colour:style(e).backgroundColor,chosen:e.classList.contains('chosen')})),
   names:[...document.querySelectorAll('#names span')].map(e=>({...box(e),text:e.textContent})),
   name:id('levelName').textContent,value:id('range').value,spoken:id('range').getAttribute('aria-valuetext'),
@@ -89,7 +89,7 @@ const checks={
    assert.ok(!v.scrolls&&v.dial.bottom-v.dial.top>=44,name)
    await picture(p,`home ${name}`)
    await p.click('#classic');await p.waitForTimeout(400)
-   const picker=await look(p),cards=[picker.city,picker.kumo,picker.desert]
+   const picker=await look(p),cards=[picker.city,picker.kumo,picker.desert,picker.sugar]
    assert.ok(!picker.scrolls&&picker.tracks)
    cards.forEach((b,i)=>{
     assert.ok(b.left>=0&&b.top>=0&&b.right<=screen.width&&b.bottom<=screen.height,name)

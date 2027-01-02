@@ -13,7 +13,7 @@ const surface=(w,h)=>{
 }
 // Texture atlas for the track, buildings, signs and water. Gutters prevent
 // distant mip levels from pulling in the colour of neighbouring materials.
-function paintAsphalt(desert){
+function paintAsphalt(desert,decorate){
  const atlas=surface(2048,2048),g=atlas.getContext('2d'),rng=random(7832),tiles={}
  const rect=(col,x,y,w,h)=>{g.fillStyle=col;g.fillRect(x,y,w,h)}
  function tile(id,x,y,w,h,fn){
@@ -62,6 +62,7 @@ function paintAsphalt(desert){
    for(let j=0;j<3;j++)for(let k=0;k<24;k++)rect((j+k)%2?'#141625':'#fffafa',116+k*33,198+j*39,33,39)
   }
  })
+ if(decorate){decorate({tile,g,rect,grad,rng,atlas});return {atlas,tiles}}
  if(desert){
   // The shadow beneath the stone arch follows the same tarmac and kerbs.
   tile('arch',0,1536,1024,512,(w,h)=>{

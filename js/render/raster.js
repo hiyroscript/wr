@@ -184,7 +184,7 @@ function hardware(canvas,gl,world,models){
   gl.uniform1i(clouds,cam.kumo?1:0)
   shade.forEach(([place,girth,plane],i)=>{
    const car=cars[i]
-   const half=car&&models[car.model].half
+   const half=car&&!car.air&&models[car.model].half
    shadow(place,plane,car);gl.uniform3f(girth,half?half[0]-.25:0,half?half[1]-.24:0,half?opacity(car):0)
   })
   const {w,h,f,horizon,yaw,x,y,z}=cam

@@ -118,7 +118,52 @@ function kumoCircuit(){
  }
  return path
 }
-const circuits={city:track,kumo:kumoCircuit(),desert:circuit(desertBends,desertHills)}
+// Sugar Swell. The two long straights face opposite ways. The first
+// crosses the sea, the second carries two roads around the fountain.
+// Both branches use the same longitudinal stations, so rank and contacts
+// still work in the ordinary road coordinates.
+const sugarBends=[[0,0],[96,0],[276,.92],[422,.42],[606,1.60],[1092,1.60],[1428,3.77],[1560,3.02],[1656,2.67],[1764,pi],[1800,pi]]
+const sugarHills=[[0,16],[78,16],[304,26],[490,10],[612,16],[1092,16],[1320,28],[1584,8],[1752,16],[1800,16]]
+const ramp=804,lip=864,shore=942,sea=0,runUp=216,split=2448,merge=2832
+const meter=s=>s-lapLength*Math.floor(s/lapLength)
+const overSea=s=>course===circuits.sugar&&meter(s)>=lip&&meter(s)<shore
+const easeHill=t=>.5-.5*cos(pi*clamp(t,0,1))
+function fork(s){
+ const d=Math.min(s-split,merge-s)
+ if(d<=-48)return null
+ const inner=20*easeHill(d/168),flare=easeHill(1+d/48)
+ return {inner,outer:inner+mix(wall,12,flare),center:inner+6*flare}
+}
+// Open out the receiving end, then ease back to the normal width.
+function verge(s){
+ if(s>=shore&&s<shore+132)return wall+3*(1-easeHill((s-shore-60)/72))
+ return fork(s)?.outer??wall
+}
+const sugar={ramp,lip,shore,sea,split,merge,fork,verge}
+function sugarRumble(s,x){
+ const branch=fork(s),outer=verge(s)-x
+ const room=branch?.inner?Math.min(outer,x-branch.inner):outer
+ return clamp((2.35-room)/.68,0,1)
+}
+// Keep ground items on the same road as the car during the split.
+function itemLane(s,x,reach){
+ if(course!==circuits.sugar)return clamp(x,-reach,reach)
+ const d=meter(s),branch=fork(d),margin=wall-reach
+ return (Math.sign(x)||1)*clamp(Math.abs(x),branch?.inner?branch.inner+margin:0,verge(d)-margin)
+}
+function sugarCircuit(){
+ const path=circuit(sugarBends,sugarHills)
+ // The gap has a reference height for the camera and effects only. No
+ // surface is drawn there, and gravity takes over at the lip.
+ const slope=.34,rise=slope*(lip-ramp)/2
+ for(let s=ramp;s<shore;s++){
+  const t=path[s],f=(s-ramp)/(lip-ramp)
+  t.h+=rise*(s<lip?f*f:(shore-s)/(shore-lip))
+  t.grade=s<=lip?slope*f:0
+ }
+ return path
+}
+const circuits={sugar:sugarCircuit(),city:track,kumo:kumoCircuit(),desert:circuit(desertBends,desertHills)}
 let course=track
 function road(s,table=course){
  const n=Math.floor(s/lapLength),idx=s-n*lapLength,i=Math.floor(idx)
@@ -158,7 +203,7 @@ function gap(a,b){
 }
 function car(s,x){
  const heading=road(s).angle
- return {s,x,model:0,hitbox:null,travel:0,v:0,heading,course:heading,view:heading,yaw:0,lock:0,steer:0,slide:0,slip:0,shove:0,roll:0,sway:0,pitch:0,dive:0,rumble:0,bump:0,blocked:0,propped:0,fuel:1,spent:false,oiled:false,boost:false,boostHeld:false,flame:0,surge:0,blaze:0,petals:0,pallor:0,shell:0,veil:0,finishTime:null,ultimateAt:cooldown,ultimateStart:0,ultimateEnd:0,item:null,itemAt:-9,wheelEnd:0,rate:1,struckAt:-9,spin:0,spinWay:1,drainAt:0,canTeleport:false,canPlant:false,ghost:false,light:null,stood:false,leaks:0,leakedAt:-9,slick:0,plan:null,warpedAt:-9,wreckedAt:-9,respawnAt:0,blinkEnd:0}
+ return {s,x,air:false,lift:0,vy:0,model:0,hitbox:null,travel:0,v:0,heading,course:heading,view:heading,yaw:0,lock:0,steer:0,slide:0,slip:0,shove:0,roll:0,sway:0,pitch:0,dive:0,rumble:0,bump:0,blocked:0,propped:0,fuel:1,spent:false,oiled:false,boost:false,boostHeld:false,flame:0,surge:0,blaze:0,petals:0,pallor:0,shell:0,veil:0,finishTime:null,ultimateAt:cooldown,ultimateStart:0,ultimateEnd:0,item:null,itemAt:-9,wheelEnd:0,rate:1,struckAt:-9,spin:0,spinWay:1,drainAt:0,canTeleport:false,canPlant:false,ghost:false,light:null,stood:false,leaks:0,leakedAt:-9,slick:0,plan:null,warpedAt:-9,wreckedAt:-9,respawnAt:0,blinkEnd:0}
 }
 // Five racers line up in staggered boxes. The player starts from the back.
 // Rivals use the same controls as the player, and each has a mind of its own. LEVEL is
@@ -234,7 +279,7 @@ function circleOwner(r,ability){
  if(!r.done)return r.cars.find(c=>c.ultimate===ability&&c.ultimateEnd>0&&c.ultimateEnd-r.time>1e-9&&!c.respawnAt&&c.finishTime===null)
 }
 function inCircle(r,c,owner,radius=ringRadius){
- if(!owner||c===owner||c.ghost||c.respawnAt||c.blinkEnd||c.finishTime!==null||shielded(r,c))return false
+ if(!owner||c.air||owner.air||c===owner||c.ghost||c.respawnAt||c.blinkEnd||c.finishTime!==null||shielded(r,c))return false
  if(Math.abs(gap(c,owner))>radius+3)return false
  const a=ground(c.s),b=ground(owner.s,c.s)
  const dx=a.x+a.cos*c.x-(b.x+b.cos*owner.x),dz=a.z-a.sin*c.x-(b.z-b.sin*owner.x)
@@ -310,14 +355,16 @@ const blot={drops:[],outlines:[Array.from({length:24},(_,i)=>[2.5*sin(i*pi/12),2
 function leak(r){
  for(const c of r.cars){
   // A wreck has to wait until it respawns.
-  if(!c.leaks||c.respawnAt||c.finishTime!==null||c.ultimateEnd-r.time>leakGap*c.leaks+1e-9)continue
+  if(!c.leaks||c.respawnAt||c.air||c.finishTime!==null||c.ultimateEnd-r.time>leakGap*c.leaks+1e-9)continue
   c.leaks--
   // With a sword in its roof it is driving on its own oil already.
   if(pierced(r,c))continue
   c.leakedAt=r.time
   const shape=r.berth?blot:splash(),t=road(c.s),delta=c.heading-t.angle
   const back=Math.max(...c.hitbox.pieces.flat().map(p=>-p[1]))+Math.max(...shape.outlines.flat().map(p=>p[1]))
-  r.puddles.push({...shape,s:c.s-back*cos(delta)/(1-t.k*c.x),x:clamp(c.x-back*sin(delta),-5.5,5.5),turn:c.heading,born:r.time,end:r.time+oilLife,holder:null,across:0,along:0})
+  const s=c.s-back*cos(delta)/(1-t.k*c.x)
+  if(overSea(s))continue
+  r.puddles.push({...shape,s,x:itemLane(s,c.x-back*sin(delta),5.5),turn:c.heading,born:r.time,end:r.time+oilLife,holder:null,across:0,along:0})
  }
 }
 // The blue car's missile locks on to the next car up in the race, or to the first
@@ -506,7 +553,8 @@ function aim(r,c){
  if(car===c)return {car,s:c.s,x:c.x}
  // The circle lies on the way that the racer is going.
  const ahead=lead[0]+lead[onAutopilot(car)?2:1]*car.v,t=road(car.s)
- return {car,s:car.s+ahead,x:clamp(car.x+ahead*clamp(turned(car.course-t.angle),-.2,.2),-6,6)}
+ const s=overSea(car.s+ahead)?car.s+ahead+shore-meter(car.s+ahead):car.s+ahead
+ return {car,s,x:itemLane(s,car.x+ahead*clamp(turned(car.course-t.angle),-.2,.2),6)}
 }
 function plant(r,c){
  const {car,s,x}=aim(r,c),own=car===c
@@ -688,6 +736,7 @@ function meet(A,B,margin,was){
 // The deepest contact between two cars. BEFORE holds copies of both from the
 // start of the step.
 function contact(a,b,margin=0,before){
+ if(a.air||b.air)return null
  // Most pairs are nowhere near each other.
  const near=a.hitbox.reach+b.hitbox.reach+margin
  if(Math.abs(gap(a,b))>near+1||Math.abs(a.x-b.x)>near)return null
@@ -742,6 +791,19 @@ const tapAgain=(r,c)=>c.canTeleport||c.canPlant||c.armed&&!!quarry(r,c)
 function warp(r,c,way=1){
  const previous=c.s,turn=road(previous+way*teleportDistance).angle-road(previous).angle
  c.s+=way*teleportDistance
+ if(r.circuit==='sugar'){
+  // A warp over open water carries the car's altitude. A warp between
+  // branches follows the same side of the island.
+  const s=meter(c.s),from=fork(meter(previous)),to=fork(s)
+  if(from||to)c.x+=(Math.sign(c.x)||1)*((to?.center||0)-(from?.center||0))
+  if(overSea(c.s)||c.air&&s>=shore){
+   if(!c.air)takeoff(c)
+   c.lift+=road(previous).h-road(c.s).h
+  }else{
+   c.air=false;c.lift=c.vy=0
+   shift(c,0)
+  }
+ }
  c.heading+=turn;c.course+=turn;c.view+=turn
  c.canTeleport=false
  c.warpedAt=r.time
@@ -779,7 +841,7 @@ function expire(r,c,at=c.ultimateEnd,boost=false){
 // or one that has finished. This comes before any contact, so not even the burning
 // coupe can hurt them.
 function solid(c){
- return !c.ghost&&!c.respawnAt&&!c.blinkEnd&&c.finishTime===null
+ return !c.air&&!c.ghost&&!c.respawnAt&&!c.blinkEnd&&c.finishTime===null
 }
 // The cars in BACK have just turned solid or teleported, and each blows up every car
 // that it is inside. A shield turns the blast back on it, and so does a burning car, which
@@ -814,7 +876,10 @@ function respawn(r,c){
  // Its ultimate, its tank, its item and the light in front of it carry on as they were.
  const {model,hitbox,ultimate,ultimateAt,ultimateStart,ultimateEnd,canTeleport,canPlant,leaks,armed,tusks,fuel,spent,boostHeld,item,itemAt,wheelEnd,light}=c
  const kept={model,hitbox,ultimate,ultimateAt,ultimateStart,ultimateEnd,canTeleport,canPlant,leaks,armed,tusks,fuel,spent,boostHeld,item,itemAt,wheelEnd,light,think:0,blinkEnd:c.respawnAt+blinkTime}
- Object.assign(c,vacant(r,c.s,c.x,kept,c))
+ // A standing start on the ramp cannot clear the gap. Give wrecks on
+ // the approach and in the water enough straight road to try again.
+ const s=meter(c.s),retry=r.circuit==='sugar'&&(c.air||s>=lip-runUp&&s<shore)
+ Object.assign(c,retry?vacant(r,c.s-s+lip-runUp,0,kept,c):vacant(r,c.s,c.x,kept,c))
 }
 // Whether cone B is on the spot, or so close in front of it that a car would only run into it.
 const walled=(r,spot,b)=>standsUp(r,b)&&gap(b,spot)>-4&&gap(b,spot)<14&&Math.abs(b.x-spot.x)<spot.hitbox.wide+b.hitbox.wide+.2
@@ -823,12 +888,13 @@ const walled=(r,spot,b)=>standsUp(r,b)&&gap(b,spot)>-4&&gap(b,spot)<14&&Math.abs
 function vacant(r,s,x,kept,own){
  const others=r.cars.filter(q=>q!==own&&!q.respawnAt&&!q.recorded)
  for(let back=0;;back++){
-  const spot=Object.assign(car(s-back,0),kept)
-  const edge=clearance(spot)-.02,near=clamp(x,-edge,edge)
-  for(let i=0;i<=16*edge;i++){
+  const spot=Object.assign(car(s-back,x),kept)
+  if(overSea(spot.s))continue
+  const lo=-clearance(spot,-1)+.02,hi=clearance(spot,1)-.02,near=clamp(x,lo,hi)
+  for(let i=0;i<=8*(hi-lo);i++){
    // Work outward from X a quarter of a metre at a time, on both sides.
    spot.x=near+(i%2?1:-1)*Math.ceil(i/2)*.25
-   if(Math.abs(spot.x)<=edge&&!others.some(q=>contact(spot,q,.02))&&!r.cones.some(b=>walled(r,spot,b)))return spot
+   if(spot.x>=lo&&spot.x<=hi&&!others.some(q=>contact(spot,q,.02))&&!r.cones.some(b=>walled(r,spot,b)))return spot
   }
  }
 }
@@ -902,7 +968,13 @@ function wheelGlow(r,c){
  return clamp(Math.min((wheelDuration-left)/.45,left/1.5),0,1)
 }
 // Whether a tap on the item would do anything now.
-const canSummon=(r,c=r.player)=>!r.done&&!!c.item&&!c.respawnAt&&!c.spin&&c.finishTime===null&&(['sign','cone','cart','horn','wheel'].includes(c.item)||(c.item==='light'?!r.light&&r.cars.some(q=>q!==c&&q.finishTime===null):!r.chaser&&!leads(r,c)))
+function hasGround(c){
+ if(course!==circuits.sugar)return true
+ if(c.item==='sign')return !c.air&&!overSea(c.s-signRadius)
+ if(c.item==='cone')return !c.air&&!overSea(c.s-droppedAt)
+ return c.item!=='cart'||!c.air
+}
+const canSummon=(r,c=r.player)=>!r.done&&!!c.item&&hasGround(c)&&!c.respawnAt&&!c.spin&&c.finishTime===null&&(['sign','cone','cart','horn','wheel'].includes(c.item)||(c.item==='light'?!r.light&&r.cars.some(q=>q!==c&&q.finishTime===null):!r.chaser&&!leads(r,c)))
 function summon(r,c=r.player){
  if(!canSummon(r,c))return
  const {item}=c
@@ -949,6 +1021,7 @@ function chase(r,dt){
  pursue(r)
  const factor=chaserSpeed/topSpeed,{turn,brake}=autopilot(r,p,dt,factor),before={...p}
  drive(p,turn,dt,brake,false,factor)
+ if(p.air&&road(p.s).h+p.lift<=sea){r.chaser=null;return}
  for(const b of r.cones)ram(r,p,b,before,turn,dt)
  p.propped=propping(r,p)
  // It is not in the race, so the finish line means nothing to it.
@@ -1008,12 +1081,13 @@ const erected=(r,b)=>clamp((r.time-b.born)/rising,0,1)*clamp(1-(r.time-b.end)/si
 function putUp(r,c){
  // The circle ends right under the car.
  const s=c.s-signRadius
- r.signs.push({by:c,s,x:c.x,heading:road(s).angle,hitbox:r.placard,born:r.time,end:r.time+standing,struckAt:-9,way:1})
+ r.signs.push({by:c,s,x:itemLane(s,c.x,wall),heading:road(s).angle,hitbox:r.placard,born:r.time,end:r.time+standing,struckAt:-9,way:1})
 }
 const heldUp=(r,c)=>r.signs.some(b=>b.by!==c&&standsUp(r,b)&&inCircle(r,c,b,signRadius))
 // RATE is how fast car C drives compared with how fast it would without any signs, see
 // drive(). The speed itself changes at the edge of the circle, both on the way in and out.
 function obey(r,c){
+ if(c.air)return
  const rate=heldUp(r,c)?slowdown:1
  if(rate===c.rate)return
  c.v*=rate/c.rate;c.rate=rate
@@ -1050,7 +1124,7 @@ const firm=(r,b)=>b.firm&&standsUp(r,b)
 const onRoad=c=>!!c&&!c.respawnAt&&c.finishTime===null
 function drop(r,c){
  const s=c.s-droppedAt
- r.cones.push({by:c,s,x:c.x,heading:road(s).angle,hitbox:r.pylon,born:r.time,end:r.time+standing,firm:false})
+ r.cones.push({by:c,s,x:itemLane(s,c.x,wall),heading:road(s).angle,hitbox:r.pylon,born:r.time,end:r.time+standing,firm:false})
  harden(r)
 }
 function harden(r){
@@ -1123,7 +1197,11 @@ function trundle(b,dt){
  const t=road(b.s),far=b.v*dt,delta=b.course-t.angle,ds=far*cos(delta)/(1-t.k*b.x)
  b.s+=ds;b.x+=far*sin(delta-.5*t.k*ds);b.travel+=far
 }
-const offRoad=b=>Math.abs(b.x)>=clearance(b,Math.sign(b.x)||1)
+function offRoad(b){
+ const side=Math.sign(b.x)||1
+ return overSea(b.s)||side*b.x>=clearance(b,side)
+  ||course===circuits.sugar&&-side*b.x>=clearance(b,-side)
+}
 function roll(r,dt){
  for(const b of r.carts){
   trundle(b,dt)
@@ -1134,7 +1212,7 @@ function roll(r,dt){
   }
  }
  for(const b of r.carts)if(rolls(b))bump(r,b)
- r.carts=r.carts.filter(b=>rolls(b)||r.time-b.goneAt<tumbling-1e-9)
+ r.carts=r.carts.filter(b=>!overSea(b.s)&&(rolls(b)||r.time-b.goneAt<tumbling-1e-9))
 }
 // What cart B runs into, if anything. It is over for the cart with the first contact.
 function bump(r,b){
@@ -1286,9 +1364,24 @@ function helm(c,lane,tau=.9,slope=0){
  if(c.blocked)return -c.blocked
  if(c.propped)return c.propped
  const v=Math.max(c.v,5),t=road(c.s),k=road(c.s+.25*v).k
+ // Once alongside the island, follow the selected branch's tangent.
+ // Aim into the straight before takeoff so the car keeps its lane in air.
+ if(course===circuits.sugar){
+  const s=meter(c.s)
+  if(s>=lip-128&&s<shore+48){lane=clamp(lane,-3.6,3.6)*(1-easeHill((s-lip+128)/88));slope=0}
+  const branch=fork(s)
+  if(branch){
+   const side=Math.sign(c.x)||Math.sign(lane)||1
+   const at=d=>side*(fork(s+d)?.center||0),look=.24*v
+   const angle=d=>Math.atan((at(d+2)-at(d-2))/4)
+   const bend=(angle(look+4)-angle(look-4))/8*v
+   const aim=t.angle+angle(0)+clamp((at(0)-c.x)/(.64*v),-.18,.18)
+   return clamp(bend/agility(v)+5.5*turned(aim-c.course)-.2*(c.yaw-bend),-1,1)
+  }
+ }
  const bend=k*v/(1-k*c.x)/agility(v)
- const most=tau<.5?.32:.22,course=t.angle+slope+clamp((lane-c.x)/(tau*v),-most,most)
- return clamp(bend+5.5*turned(course-c.course)-.2*(c.yaw-t.k*v),-1,1)
+ const most=tau<.5?.32:.22,target=t.angle+slope+clamp((lane-c.x)/(tau*v),-most,most)
+ return clamp(bend+5.5*turned(target-c.course)-.2*(c.yaw-t.k*v),-1,1)
 }
 function choose(r,c,factor){
  const others=nearby(r,c),old=c.plan?.lane??clamp(c.x,-5.5,5.5)
@@ -1458,7 +1551,7 @@ const intelligence=[['Easy',1000],['Medium',1100],['Hard',1210],['Brutal',1331]]
 // many with every step. The tighter bends of Kumo cost a beginner about four seconds
 // that the rivals would not lose. Kumo and Red Mesa both start at 65% for their tighter
 // bends, with the same steps between levels.
-const sound={city:72,kumo:65,desert:65}
+const sound={city:72,kumo:65,desert:65,sugar:65}
 const soundBelow=(units,circuit='city')=>sound[circuit]*units
 const isSound=(units,draw,circuit)=>draw<soundBelow(units,circuit)
 // All other traits follow from the same number: how many seconds of traffic a driver
@@ -1536,6 +1629,7 @@ function study(table,guide,legs,period=lapLength){
  return {band,corners}
 }
 const lore=new Map([
+ [circuits.sugar,study(circuits.sugar,sugarBends,[0,lapLength/2],lapLength/2)],
  [circuits.kumo,study(circuits.kumo,kumoBends,[0,loopEnd])],
  [circuits.desert,study(circuits.desert,desertBends,[0,lapLength/2],lapLength/2)],
  [track,study(track,bends,[0,lapLength/2],lapLength/2)]
@@ -2478,6 +2572,10 @@ function act(r,c,m){
   slope=clamp((p.live(c.s+look+6)-p.live(c.s+look-6))/12,-.12,.12)
   lane=p.live(c.s+look)-slope*look
  }
+ // Pick a side before the divider while there is still room to change lanes.
+ if(r.circuit==='sugar'&&meter(c.s)>split-114&&meter(c.s)<split-48){
+  lane=4.2*Math.sign(m.taste.side);slope=0
+ }
  input.turn=helm(c,lane,p.tau,slope)
  input.brake=m.brakeUntil>now&&!c.blocked&&!c.propped
  // If full lock is not enough to stay off the rail, a dab of the brake swings the tail
@@ -2646,12 +2744,59 @@ function whirl(c,t,dt,speedFactor){
  checkFinish(c,previous)
 }
 
+// Takeoff fixes the direction of travel. Steering, road friction and
+// guardrails resume only after the tyres actually come down on pavement.
+function takeoff(c){
+ const grade=road(lip).grade
+ c.air=true;c.vy=c.v*grade/Math.hypot(1,grade)
+ c.blocked=c.rumble=c.slide=c.yaw=c.bump=0
+}
+function soar(c,dt){
+ const t=road(c.s),gravity=25,run=c.v*dt/Math.hypot(1,road(lip).grade)
+ const delta=c.course-t.angle,s=meter(c.s),deck=road(shore).h
+ const y=t.h+c.lift+(c.vy-gravity*dt/2)*dt
+ c.vy-=gravity*dt
+ c.travel+=run
+ c.s+=run*cos(delta);c.x+=run*sin(delta)
+ // A short jump stops against the front of the cake, then drops
+ // vertically. A wide miss goes past its side without hitting a rail.
+ if(s<shore&&y<deck&&meter(c.s)>shore-2.4&&Math.abs(c.x)<verge(shore)+1)
+  c.s+=shore-2.4-meter(c.s)
+ const next=road(c.s),d=meter(c.s)
+ // A wheel over the kerb can still recover if the car's centre lands
+ // on the deck. Only then may the rails push the body back inside.
+ if(d>=shore&&c.lift>=0&&y<=next.h&&Math.abs(c.x)<=verge(d)){
+  c.air=false;c.lift=c.vy=0
+  c.bump=.38;c.dive=-.7
+  shift(c,0)
+ }else c.lift=Math.max(sea,y)-next.h
+ c.view+=turned(c.course-c.view)*(1-Math.exp(-6.5*dt))
+}
 function drive(c,turn,dt,brake=false,boost=false,speedFactor=1,time=0){
+ if(course!==circuits.sugar)return driveRoad(c,turn,dt,brake,boost,speedFactor,time)
+ const s=meter(c.s)
+ if(!c.air&&overSea(c.s))takeoff(c)
+ if(c.air){
+  nitro(c,boost,dt,speedFactor>1)
+  return soar(c,dt)
+ }
+ const {x,travel}=c
+ driveRoad(c,turn,dt,brake,boost,speedFactor,time)
+ if(s<lip&&overSea(c.s)){
+  // Divide the crossing step at the lip so only the time past it is
+  // airborne. In particular, count the sideways motion just once.
+  const end=meter(c.s),fraction=(lip-s)/(end-s)
+  c.s-=end-lip;c.x=mix(x,c.x,fraction);c.travel=mix(travel,c.travel,fraction)
+  takeoff(c)
+  soar(c,dt*(1-fraction))
+ }
+}
+function driveRoad(c,turn,dt,brake,boost,speedFactor,time){
  if(c.s>finish+230)return
  // A stop sign scales the whole speed range like the ultimate does, but downwards.
  const scale=speedFactor*c.rate
  const t=road(c.s),previous=c.s,v=c.v
- const rough=clamp((Math.abs(c.x)-5.87)/.68,0,1)
+ const rough=course===circuits.sugar?sugarRumble(meter(c.s),Math.abs(c.x)):clamp((Math.abs(c.x)-5.87)/.68,0,1)
  c.rumble=rough
  c.bump=Math.max(0,c.bump-3.5*dt)
  if(c.spin)return whirl(c,t,dt,speedFactor)
@@ -2660,7 +2805,7 @@ function drive(c,turn,dt,brake=false,boost=false,speedFactor=1,time=0){
  steering(c,turn,dt,grip)
  powerslide(c,turn,brake,dt)
  nitro(c,boost,dt,speedFactor>1)
- const course=c.course,corner=cornering(c,t.angle,dt,grip)
+ const startCourse=c.course,corner=cornering(c,t.angle,dt,grip)
  // The throttle is always open unless the driver brakes. A strong launch
  // tails off toward top speed. Corners cost little, and a long slide more.
  // The ultimate scales the whole speed range, including ordinary boost.
@@ -2677,7 +2822,7 @@ function drive(c,turn,dt,brake=false,boost=false,speedFactor=1,time=0){
 
  // Project the actual distance onto the circuit. An inside line is
  // shorter, and motion across the road no longer counts as forward travel.
- const distance=(v+c.v)*.5*dt,delta=(course+c.course)*.5-t.angle
+ const distance=(v+c.v)*.5*dt,delta=(startCourse+c.course)*.5-t.angle
  const ds=distance*cos(delta)/(1-t.k*c.x)
  c.travel+=distance
  c.s+=ds
@@ -2702,10 +2847,19 @@ function checkFinish(c,previous){
 // left pointing into the barrier grinds along it, and past a shallow angle
 // the car sticks there until the driver turns away.
 function barrier(c,next,turn,dt){
- const side=Math.sign(c.x)||1,edge=clearance(c,side,next)
- const angle=turned(c.course-next.angle),nose=side*sin(c.heading-next.angle)
+ const branch=course===circuits.sugar&&fork(meter(c.s)),out=Math.sign(c.x)||1
+ const side=branch?.inner&&Math.abs(c.x)<branch.center?-out:out
+ const edge=clearance(c,side,next)
+ // Both rails on a branch bend with it. Resolve glancing blows along
+ // that rail, including a centred approach to the tip of the divider.
+ let angleAt=next.angle
+ if(branch){
+  const s=meter(c.s),rail=d=>side===out?verge(d):fork(d)?.inner||0
+  angleAt+=Math.atan(out*(rail(s+1)-rail(s-1))/2)
+ }
+ const angle=turned(c.course-angleAt),nose=side*sin(c.heading-angleAt)
  const into=c.v*side*sin(angle)
- if(Math.abs(c.x)>=edge&&(into>0||nose>0)){
+ if(side*c.x>=edge&&(into>0||nose>0)){
   // Lose the speed into the rail and carry on along it.
   c.course-=Math.abs(angle)>pi/2?angle-Math.sign(angle)*pi:angle
   c.v*=Math.abs(cos(angle))
@@ -2719,7 +2873,7 @@ function barrier(c,next,turn,dt){
   c.v=Math.max(0,c.v-drag*dt)
   if(c.yaw*side>0)c.yaw=0
   c.blocked=side
- }else if(nose<=0||c.blocked!==side||edge-Math.abs(c.x)>1.1){
+ }else if(nose<=0||c.blocked!==side||edge-side*c.x>1.1){
   // Until then, a nose still pointing into the rail is part of the same hit.
   c.blocked=0
  }
@@ -2731,6 +2885,11 @@ function clearance(c,side=1,t=road(c.s)){
  const u=side*cos(c.heading-t.angle),v=side*sin(c.heading-t.angle)
  let most=0
  for(const piece of c.hitbox.pieces)for(const p of piece)most=Math.max(most,p[0]*u+p[1]*v)
+ if(course===circuits.sugar){
+  const s=meter(c.s),branch=fork(s)
+  if(branch?.inner&&side*(Math.sign(c.x)||1)<0)return -branch.inner-most
+  return verge(s)-most
+ }
  return wall-most
 }
 // Move a car across the road as far as the rail allows. Returns the rest.
@@ -2858,6 +3017,12 @@ function step(r,turn,dt,brake=false,boost=false){
   c.boostHeld=c===p&&boost
   c.view+=turned(road(c.s).angle-c.view)*(1-Math.exp(-3*dt))
  })
+ if(r.circuit==='sugar')for(const c of cars){
+  if(c.air&&!c.respawnAt&&road(c.s).h+c.lift<=sea){
+   wreck(r,c,c)
+   c.blastSpeed=0
+  }
+ }
  if(r.waves.length)scatter(r)
  for(const key in r.contacts)r.contacts[key]=Math.max(0,r.contacts[key]-dt)
  for(const c of cars)c.shell=shielded(r,c)&&solid(c)?Math.min(1,c.shell+dt/raising):0
@@ -2909,5 +3074,5 @@ function progress(r,previous,dt){
  if(p.recorded){r.won=r.place===1;r.done=true;r.time=p.finishTime;r.sword=r.chaser=r.light=null;for(const c of cars){c.ghost=false;c.blinkEnd=0;c.item=c.light=null}}
 }
 
-return {wheelDuration,wheelGlow,hornRadius,intelligence,soundBelow,isSound,luck,brief,mind,judge,ponder,rank,odds,line,cornerAhead,road,routeFor:name=>s=>road(s,circuits[name]),clamp,lapLength,loopStart,loopEnd,smoking,gap,finish,newRace,step,activateUltimate,tapAgain,summon,canSummon,presence,flash,beacon,chaserWarning,cartWarning,cartSpeed,spinning,emerging,tumbling,solidity,rolls,chaserSpeed,signRadius,slowdown,standing,rising,sinking,standsUp,rooted,erected,heldUp,droppedAt,firm,contact,dwell,dimming,shining,mustStop,onFire,fireHeat,fireWarning,shielded,shieldRadius,shieldHeight,circleOwner,inCircle,ringRadius,inBloom,inDrain,onAutopilot,steered,lie,spread,wetness,onOil,aim,pierced,floating,bubbleSize,bubbleRows,bubbleLanes,refilling,landing,pull,plunge,vanishing,reward,ultimateDuration,cooldown,cooldownLeft,blinkTime,topSpeed,boosted,burn,refill,swell,settle,raising,wilting,fading,returning,laps,teleportDistance,sidestep,clearOf,missileNose}
+return {sugar,wheelDuration,wheelGlow,hornRadius,intelligence,soundBelow,isSound,luck,brief,mind,judge,ponder,rank,odds,line,cornerAhead,road,routeFor:name=>s=>road(s,circuits[name]),clamp,lapLength,loopStart,loopEnd,smoking,gap,finish,newRace,step,activateUltimate,tapAgain,summon,canSummon,presence,flash,beacon,chaserWarning,cartWarning,cartSpeed,spinning,emerging,tumbling,solidity,rolls,chaserSpeed,signRadius,slowdown,standing,rising,sinking,standsUp,rooted,erected,heldUp,droppedAt,firm,contact,dwell,dimming,shining,mustStop,onFire,fireHeat,fireWarning,shielded,shieldRadius,shieldHeight,circleOwner,inCircle,ringRadius,inBloom,inDrain,onAutopilot,steered,lie,spread,wetness,onOil,aim,pierced,floating,bubbleSize,bubbleRows,bubbleLanes,refilling,landing,pull,plunge,vanishing,reward,ultimateDuration,cooldown,cooldownLeft,blinkTime,topSpeed,boosted,burn,refill,swell,settle,raising,wilting,fading,returning,laps,teleportDistance,sidestep,clearOf,missileNose}
 })();
