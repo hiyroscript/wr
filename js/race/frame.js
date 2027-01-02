@@ -21,14 +21,7 @@ modules.frame=(()=>{
   }
   const right=axis(cos(a),0,-sin(a)),up=axis(0,1,0),forward=axis(sin(a),0,cos(a))
   const eye=[right,up,forward].map(d=>-d[0]*center[0]-d[1]*center[1]-d[2]*center[2])
-  // Scale the whole car, including its rotating wheels, into the mouth.
-  const basis=[...right,...up,...forward]
-  if(car.swallowed){
-   const size=car.swallowed.size
-   for(let i=0;i<3;i++)center[i]+=up[i]*.55*(1-size)
-   for(let i=0;i<9;i++)basis[i]*=size
-  }
-  return {center,eye,basis,grade:t.grade*cos(a-t.angle)}
+  return {center,eye,basis:[...right,...up,...forward],grade:t.grade*cos(a-t.angle)}
  }
  return {position,vehicle}
 })();

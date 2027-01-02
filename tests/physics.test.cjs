@@ -2,7 +2,7 @@
 const {test}=require('node:test')
 const assert=require('node:assert/strict')
 const {html,garage,fleet,signal,game,named}=require('./race.cjs')
-const coupe=named('red coupe'),halo=named('black hoop-wing car'),truck=named('flower monster truck'),turtle=named('turtle car'),raider=named('armoured muscle car'),cloud=named('cloud car'),gray=named('graphite sports car'),box=named('cardboard box car'),hotrod=named('blue hot rod'),clock=named('flying clock car'),tusker=named('tusked six-wheeler'),gobbler=named('Gobbler')
+const coupe=named('red coupe'),halo=named('black hoop-wing car'),truck=named('flower monster truck'),turtle=named('turtle car'),raider=named('armoured muscle car'),cloud=named('cloud car'),gray=named('graphite sports car'),box=named('cardboard box car'),hotrod=named('blue hot rod'),clock=named('flying clock car'),tusker=named('tusked six-wheeler')
 const {road,gap,step,seat,brief,activateUltimate,tapAgain,onFire,shielded,shieldRadius,shieldHeight,circleOwner,inBloom,inDrain,ringRadius,onAutopilot,onOil,aim,pierced,landing,pull,plunge,vanishing,reward,steered,lie,spread,wetness,cooldownLeft,blinkTime,spinning,topSpeed,boosted,burn,refill,swell,settle,laps,lapLength,finish,teleportDistance,sidestep,clearOf}=game
 // Every driver has a car by the time the countdown starts. The seed keeps the rivals'
 // decisions the same on every run. tests/intelligence.test.cjs is about those.
@@ -3367,9 +3367,7 @@ test('no mix of steering, braking and boost breaks the car or turns it round',t=
     assert.ok(Object.values(c).every(v=>typeof v!=='number'||Number.isFinite(v)))
     assert.ok(c.v>=0&&c.v<=boosted*1.1&&Math.abs(c.x)<=wall-.9&&Math.abs(c.roll)<.25)
     assert.ok(c.fuel>=0&&c.fuel<=1)
-    // A forced 360 turns the body, and a wreck can freeze it mid-spin.
-    const direction=c.spin||c.respawnAt?c.course:c.heading
-    assert.ok(Math.cos(direction-road(c.s).angle)>-.1)
+    assert.ok(Math.cos(c.heading-road(c.s).angle)>-.1)
    }
   }
  }
@@ -3503,7 +3501,7 @@ test('five-car races with every ultimate record three laps and finish with steer
     if(c.respawnAt&&!out[j])wrecks++
     if(pierced(r,c))stabbed++
     // Cars still racing never end up inside each other, however an ultimate ends.
-    const solid=c=>!c.swallowed&&!c.ghost&&!c.respawnAt&&!c.blinkEnd&&c.finishTime===null
+    const solid=c=>!c.ghost&&!c.respawnAt&&!c.blinkEnd&&c.finishTime===null
     if(solid(c))for(const q of r.cars.slice(j+1))if(solid(q))assert.ok(shared(c,q)<1e-3)
    })
   }
@@ -3513,7 +3511,7 @@ test('five-car races with every ultimate record three laps and finish with steer
   assert.equal(r.clock,r.player.finishTime-r.splits[0])
   assert.ok(r.cars.every(c=>!c.ghost&&!c.blinkEnd)&&!r.sword&&!r.missiles.length)
  })
- assert.deepEqual(seen,new Set([coupe,halo,cloud,raider,gray,truck,turtle,box,hotrod,clock,tusker,gobbler]))
+ assert.deepEqual(seen,new Set([coupe,halo,cloud,raider,gray,truck,turtle,box,hotrod,clock,tusker]))
  assert.ok(wrecks>0&&caught>0&&stabbed>0&&spun>0)
 })
 
@@ -3605,63 +3603,4 @@ test('Tusker has a single left exhaust and its boost outlet clears the rear tyre
  assert.ok(lip.length>20)
  const inside=Math.max(...Array.from({length:rear.mesh.data.length/7},(_,i)=>rear.mesh.data[i*7]))
  assert.ok(lip.every(([x,h])=>x>inside&&x<0&&Math.hypot(x+offset,h-y)<.11))
-})
-
-function hungryCar(player=true){
- const {r,ram:c,q}=charge(gray,{player,active:false,ds:nose(gobbler)+tail(gray)+.3})
- seat(c,gobbler)
- assert.equal(activateUltimate(r,c),'boost')
- return {r,c,q}
-}
-
-test('Gobbler swallows once, carries a rival through and kicks it out behind on its own lap',()=>{
- for(const player of [true,false])for(const lap of [0,lapLength]){
-  const {r,c,q}=hungryCar(player)
-  q.s+=lap
-  until(r,()=>q.swallowed)
-  assert.ok(!c.bite&&q.swallowed.by===c)
-  q.ultimateAt=0;q.item='horn'
-  assert.ok(!activateUltimate(r,q)&&!game.canSummon(r,q))
-  drive(r,.23)
-  assert.equal(q.swallowed.size,0)
-  assert.ok(Math.abs(q.s-c.s-lap)<.01)
-  until(r,()=>!q.swallowed)
-  assert.ok(gap(c,q)>tail(gobbler)+nose(gray)&&q.v<c.v&&!q.respawnAt)
-  const start=q.s,v=q.v
-  drive(r,.1)
-  assert.ok(q.s-start<v*.1-2)
-  place(q,c.s+nose(gobbler)+tail(gray)+.2,c.x,30)
-  drive(r,.1)
-  assert.ok(!q.swallowed&&c.ultimateEnd&&Object.keys(r.contacts).length)
- }
-})
-
-test('rear and side contact, ghost, shield and blink do not spend the bite',()=>{
- for(const kind of ['rear','side','ghost','shield','blink']){
-  const {r,c,q}=hungryCar()
-  if(kind==='rear')place(q,c.s-tail(gobbler)-nose(gray)-.1,0,65)
-  if(kind==='side'){
-   place(q,c.s,wide(gobbler)+wide(gray)+.1,c.v)
-   q.heading=q.course=road(q.s).angle-.15
-  }
-  if(kind==='ghost'||kind==='shield'){
-   seat(q,kind==='ghost'?cloud:turtle);q.ultimateAt=0;activateUltimate(r,q)
-  }
-  if(kind==='blink')q.blinkEnd=r.time+1
-  drive(r,.25)
-  assert.ok(c.bite&&!q.swallowed,kind)
-  if(kind==='rear'||kind==='side')assert.ok(Object.keys(r.contacts).length,kind)
- }
-})
-
-test('a sword before or during the bite window gives Gobbler one shopping cart spin',()=>{
- for(const late of [true,false]){
-  const it=late?duel(gobbler):stab(gobbler),{r,q}=it
-  answer(it)
-  if(late){plant(it);until(r,()=>q.spin)}
-  assert.equal(q.spin,spinning)
-  assert.ok(!q.bite&&q.ultimateEnd)
-  drive(r,spinning+.1)
-  assert.ok(!q.spin&&!q.bite&&q.ultimateEnd)
- }
 })
