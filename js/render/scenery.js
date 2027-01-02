@@ -58,11 +58,18 @@ function paintAsphalt(desert){
   }
   if(!desert)rect('#ececf591',507,127,10,246)
   if(i===1){
+   if(desert)rect('#180f326b',0,58,w,100)
    for(let j=0;j<3;j++)for(let k=0;k<24;k++)rect((j+k)%2?'#141625':'#fffafa',116+k*33,198+j*39,33,39)
   }
  })
- // The canyon uses only these three tiles. Its signs and flags are geometry.
- if(desert)return {atlas,tiles}
+ if(desert){
+  // The shadow beneath the stone arch follows the same tarmac and kerbs.
+  tile('arch',0,1536,1024,512,(w,h)=>{
+   g.drawImage(atlas,0,0,w,h,0,0,w,h)
+   poly(g,'#25102f73',0,21,276,58,560,40,774,69,w,58,w,403,920,387,672,426,404,392,168,432,0,413)
+  })
+  return {atlas,tiles}
+ }
  tile('gate',0,1536,1024,144,(w,h)=>{
   rect('#090b18',0,0,w,h)
   rect(grad('#394361','#101124',h),6,6,w-12,h-12)

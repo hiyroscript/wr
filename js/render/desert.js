@@ -18,7 +18,8 @@ function build({road,station,frame,quad,tri,box,beam,panel,oval,stand,batch,tile
  // chequered stripe meeting at the lap seam.
  for(let s=0;s<lapLength;s+=3){
   const A=station(s),B=station(s+3),bridge=crossing(s),inside=s>=tunnelStart&&s<tunnelEnd
-  const m=(s+6)%lapLength,[x,y,u,v]=tiles[m<12?'grid':inside?'under':'road']
+  const m=(s+6)%lapLength
+  const [x,y,u,v]=tiles[m<12?'grid':inside?'under':s>=90&&s<102?'arch':'road']
   const step=(v-y)/4,lo=v-step*(m%12)/3
   quad(B(-8.35,0),B(8.35,0),A(8.35,0),A(-8.35,0),[x,lo-step,u,lo])
   for(const side of sides){
@@ -32,6 +33,12 @@ function build({road,station,frame,quad,tri,box,beam,panel,oval,stand,batch,tile
    quad(A(rim,.69),B(rim,.69),B(rim,.38),A(rim,.38),ink)
    if(s%6===0)box(A,side*8.4,-.17,0,.33,.9,.19,ink,ink,0xdbd6d9)
    if(bridge){
+    // Reflectors on the deck posts give the driver a sense of speed
+    // along the exposed stretches without hiding the water.
+    if(s%12===0){
+     box(A,side*8.5,-.5,0,.51,1.54,.54,ink,0x65546a,cream)
+     panel(A,.36,.19,.78,-.28,sun,side*8.5)
+    }
     quad(A(rim,0),B(rim,0),B(rim,-1.65),A(rim,-1.65),0xc8ad99)
     quad(A(rim,0),B(rim,0),B(edge,0),A(edge,0),ink)
     quad(A(rim,-1.65),B(rim,-1.65),B(rim,-2),A(rim,-2),ink)
@@ -86,6 +93,10 @@ function build({road,station,frame,quad,tri,box,beam,panel,oval,stand,batch,tile
  box(tower,18,12.8,0,11,1,13,ink)
  box(tower,18,13.8,0,10,4,12,0x275174,0x33779a)
  box(tower,18,17.8,0,12,1,14,scarlet,0xbd2c23,cream)
+ for(let i=0;i<3;i++){
+  panel(tower,6.4,1.48,2.1+3.6*i,-5.04,ink,18)
+  for(let j=-1;j<=1;j++)panel(tower,1.82,1.13,2.25+3.6*i,-5.09,0x30617c,18+2.05*j)
+ }
  for(const d of sides){
   beam(tower(18+d*3.6,18,0),tower(18+d*3.6,24+d,0),.12,ink)
   for(let i=-1;i<=1;i++)beam(tower(18+4*i,13.7,6*d),tower(18+4*i,18,6*d),.17,ink)
@@ -115,6 +126,45 @@ function build({road,station,frame,quad,tri,box,beam,panel,oval,stand,batch,tile
   }
   batch(245)
  }
+
+ // A sunset over the next bend marks the halfway straight. Keep the
+ // picture readable at speed with a single cactus in silhouette.
+ function billboard(s){
+  const P=frame(station(s)(22,0),road(s).angle+.19)
+  for(const d of sides){
+   box(P,d*5,-12,0,.88,20,1.1,ink)
+   box(P,d*5,-1,0,2.1,2.4,2.2,0xa06242,0x783733,0xe48f4e)
+   beam(P(d*5,1),P(-d*5,7),.27,ink)
+  }
+  box(P,0,6.9,0,20,10.2,1.2,ink,0x523844,cream)
+  panel(P,19.15,9.32,7.34,-.66,0xebb462)
+  panel(P,18.65,8.82,7.59,-.74,0xc63126)
+  disc(P,-1,11.92,-.84,3.95,sun)
+  const ridge=(points,z,color)=>{
+   const foot=7.6
+   for(let i=1;i<points.length;i++){
+    const [x,y]=points[i-1],[u,v]=points[i]
+    quad(P(x,foot,z),P(u,foot,z),P(u,v,z),P(x,y,z),color)
+   }
+  }
+  ridge([[-9.32,8.5],[-5,11.6],[-2,9.8],[3.4,13.1],[5.2,13.1],[9.32,9.2]],-.95,0x982035)
+  ridge([[-9.32,9.7],[-6.2,10.4],[-2,8.3],[2,10.6],[4.7,9],[7,10.5],[9.32,9.6]],-1.06,ink)
+  const stem=(x,y,w,h)=>panel(P,w,h,y,-1.17,ink,x)
+  stem(-2,8.2,.74,6.1)
+  disc(P,-2,14.3,-1.17,.37,ink)
+  for(const d of sides){
+   const y=11.38+d*.42
+   stem(-2+d*.9,y,1.4,.64)
+   stem(-2+d*1.55,y,.62,1.75)
+   disc(P,-2+d*1.55,y+1.75,-1.17,.31,ink)
+  }
+  for(const x of [-6,0,6]){
+   beam(P(x,17),P(x,18,-1.35),.15,ink)
+   box(P,x,17.82,-1.38,1.44,.5,.79,ink,ink,0x888495)
+  }
+  batch(520)
+ }
+ billboard(1944)
 
  // The same uneven outline runs through each layer of sandstone. A
  // narrow pale cap and recessed red seams break up the tall cliff faces.
@@ -236,21 +286,25 @@ function build({road,station,frame,quad,tri,box,beam,panel,oval,stand,batch,tile
    arm(u,v+.048,v+.29+.12*rng(),.055)
   }
  }
- for(let s=0;s<lapLength;s+=12){
+ function saguaro(s,x,h){
+  const P=station(s),t=road(s)
+  const shadow=(u,y,z=0)=>P(x+u,y+t.grade*z,z)
+  oval(shadow,-.078,h*.27,h*.14,0xb35a30,8)
+  cactus(frame(P(x,-.19),t.angle+.44*(rng()-.5)),h)
+ }
+ // Flags and chevrons stand on 12-metre marks. Put the bigger rocks
+ // and cacti between them, and leave the start area to the pit crew.
+ for(let s=108;s<lapLength-24;s+=12){
   if(crossing(s)||s>=tunnelStart&&s<tunnelEnd)continue
   for(const side of sides){
-   if(side===1&&(s<78||s>3570)||abs(s-96)<18)continue
-   const at=s+rng()*7,P=station(at),x=side*(11.3+4.4*rng())
-   const origin=P(x,-.14),Q=frame(origin,road(at).angle+.44*(rng()-.5))
+   const at=s+4.8+rng()*2.4,P=station(at),x=side*(11.5+4.2*rng())
    if(rng()<.42){
-    const h=2.6+rng()*4.9
-    oval(Q,.12,h*.25,h*.12,0xb35a30,7)
-    cactus(Q,h)
+    saguaro(at,x,2.6+rng()*4.9)
    }else{
-    const w=1+rng()*min(4,abs(x)-10.4)
+    const w=1+rng()*min(3.7,abs(x)-10.4)
     rock(frame(P(x,-.57),road(at).angle),w,w*(.65+rng()),w*.87)
    }
-   if(rng()<.68)rock(frame(P(side*10.5,-.43,3)),1.3,.61+rng(),.86)
+   if(rng()<.68)rock(frame(station(s+2)(side*10.5,-.43)),1.3,.61+rng(),.86)
   }
   if(s%36===24||crossing(s+12)||s+12===tunnelStart)batch(245)
  }
@@ -279,10 +333,12 @@ function build({road,station,frame,quad,tri,box,beam,panel,oval,stand,batch,tile
   batch()
  }
  arch(station(96))
- for(const [s,x,h] of [[-1,-17.4,7.8],[10,-14.8,4.6],[31,-11.9,6.7],[68,-17.3,5.6],[74,12,6.3]]){
-  const P=frame(station(s)(x,-.23))
-  oval(P,.22,h*.26,h*.1,0xa44c28,7)
-  cactus(P,h)
+ // Keep the cacti beside the grid clear of the rocks and banner poles.
+ for(const [s,x,h] of [[-13,-15.6,5.6],[-1,-16.3,7.8],[10,-14.8,4.6],
+  [31,-11.9,6.7],[56,-15.4,4.8],[68,-16.8,5.6],[76,12.5,6.3]])saguaro(s,x,h)
+ for(const [s,x,w] of [[-18,-11.8,1.8],[-7,-13.6,1.5],[6,-11.5,1.4],[18,-16.5,3.3],
+  [29,-14.7,1.4],[41,-12.6,2.5],[62,-12.2,1.7],[74,-14,2.4],[80,16.1,1.9]]){
+  rock(frame(station(s)(x,-.47)),w,w*.96,w*.9)
  }
  batch(305)
 
